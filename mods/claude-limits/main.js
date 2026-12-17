@@ -7,9 +7,13 @@ const CACHE = () => `${home()}/.claude/statusline/.usage-cache.json`;
 // herdrmon's palette; mods can't import each other.
 const INK = "#484848", LINE = "#303030", PAPER = "#f8f8f8", FRAME = "#706888", HP_BACK = "#506858";
 const txt = (s, size) => div().text_size(size).text_color(INK).whitespace_nowrap().child(s);
-const usedBar = (used) => div().w_full().h(10).bg(LINE).p(2).child(div().size_full().bg(HP_BACK)
-  .child(div().h_full().w(`${used}%`).bg(used < 50 ? "#58d080" : used < 80 ? "#f8d038" : "#f85838")));
+// pace: how much of the window has passed, drawn as a tick like the statusline's pace marker.
+const usedBar = (used, pace) => div().w_full().h(10).bg(LINE).p(2).child(div().relative().size_full().bg(HP_BACK)
+  .child(div().h_full().w(`${used}%`).bg(used < 50 ? "#58d080" : used < 80 ? "#f8d038" : "#f85838"))
+  .when(pace != null, (e) => e.child(div().absolute().top(-2).size_full().flex()
+    .child(div().flex_none().w(`${pace}%`)).child(div().flex_none().w(4).h(10).bg(LINE).px(1).child(div().size_full().bg(PAPER))))));
 const two = (n) => String(n).padStart(2, "0");
+const WINDOW_MS = { fiveHour: 5 * 3600_000, sevenDay: 7 * 86400_000 };
 
 export function reading(cache, key, now) {
   const used = cache?.[key], resets = cache?.[`${key}Resets`];
@@ -17,7 +21,8 @@ export function reading(cache, key, now) {
   if (resets <= now) return { used: 0, when: "已重置" };
   const d = new Date(resets), time = `${two(d.getHours())}:${two(d.getMinutes())}`;
   const day = key === "sevenDay" ? `${d.getMonth() + 1}/${d.getDate()} ` : "";
-  return { used: Math.min(100, Math.max(0, used)), when: `${day}${time} 重置` };
+  const pace = Math.round(Math.min(100, Math.max(0, 100 - (resets - now) / WINDOW_MS[key] * 100)));
+  return { used: Math.min(100, Math.max(0, used)), pace, when: `${day}${time} 重置` };
 }
 
 export default class ClaudeLimits extends View {
@@ -40,7 +45,7 @@ export default class ClaudeLimits extends View {
     const r = reading(this.cache, key, Date.now());
     return div().flex().flex_col().gap(4)
       .child(div().flex().justify_between().child(txt(label, 14)).child(txt(r ? `已用 ${r.used}%` : "尚無資料", 14)))
-      .when(!!r, (e) => e.child(usedBar(r.used)).child(txt(r.when, 12)));
+      .when(!!r, (e) => e.child(usedBar(r.used, r.pace)).child(txt(r.when, 12)));
   }
 
   render() {

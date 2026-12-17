@@ -109,10 +109,10 @@ test("sky flights use distinct frames, strict freshness, Emerald space IDs, and 
   assert.equal(Sky.flightShiny(roll, { salt: 0 }, 0), false);
   assert.equal(Sky.flightShiny(roll, { salt: null }, 1), false);
   assert.equal(Sky.flightShiny({ ...roll, pid: (pid ^ 8) >>> 0 }, { salt: 0 }, 8192), false);
-  assert.equal(Sky.rayquazaMessage(true, "rain"), "A shiny RAYQUAZA flew across the sky!");
-  assert.equal(Sky.rayquazaMessage(false, "rain"), "RAYQUAZA flew across the sky. The weather cleared!");
-  assert.equal(Sky.rayquazaMessage(false, "drought"), "RAYQUAZA flew across the sky. The weather cleared!");
-  assert.equal(Sky.rayquazaMessage(false, "clear"), "RAYQUAZA flew across the sky!");
+  assert.equal(Sky.rayquazaMessage(true, "rain"), "異色的 RAYQUAZA 飛越了天空！");
+  assert.equal(Sky.rayquazaMessage(false, "rain"), "RAYQUAZA 飛越了天空。天氣放晴了！");
+  assert.equal(Sky.rayquazaMessage(false, "drought"), "RAYQUAZA 飛越了天空。天氣放晴了！");
+  assert.equal(Sky.rayquazaMessage(false, "clear"), "RAYQUAZA 飛越了天空！");
   assert.equal(Sky.afterWorkDue(true, true, { working: 0, blocked: 0 }), true);
   assert.equal(Sky.afterWorkDue(false, true, { working: 0, blocked: 0 }), false);
   assert.equal(Sky.afterWorkDue(true, false, { working: 0, blocked: 0 }), false);
@@ -670,7 +670,7 @@ test("dialogue chooses prompt, agent status and shell emotes without reviving an
   assert.equal(emoteFor(acknowledged), "zzz");
   assert.equal(hasSomethingToSay(acknowledged), true);
   assert.equal(dialogueTextFor(acknowledged), blocked.speech);
-  assert.equal(dialogueTextFor({ ...acknowledged, speech: "" }), "Waiting for your command…");
+  assert.equal(dialogueTextFor({ ...acknowledged, speech: "" }), "正在等待你的指令…");
   assert.equal(emoteFor({ ...blocked, status: "working" }), "dots");
   assert.equal(emoteFor({ ...blocked, status: "working" }, false), null);
   assert.equal(emoteFor({ ...blocked, status: "working", speech: "" }), null);
@@ -685,12 +685,12 @@ test("dialogue chooses prompt, agent status and shell emotes without reviving an
 
 test("shell dialogue distinguishes a running command, known exit codes, unknown exit and ready", () => {
   const shell = { kind: "shell", status: "idle", progName: "zsh" };
-  assert.equal(Dialogue.dialogueTextFor(shell), "zsh is ready.");
-  assert.equal(Dialogue.dialogueTextFor({ ...shell, status: "working" }), "Running command…");
-  assert.equal(Dialogue.dialogueTextFor({ ...shell, shellOutcome: { kind: "success" } }), "Done");
+  assert.equal(Dialogue.dialogueTextFor(shell), "zsh 準備好了。");
+  assert.equal(Dialogue.dialogueTextFor({ ...shell, status: "working" }), "指令執行中…");
+  assert.equal(Dialogue.dialogueTextFor({ ...shell, shellOutcome: { kind: "success" } }), "完成");
   const shellRun = { cmd: "test", output: "one\ntwo" };
-  assert.equal(Dialogue.dialogueTextFor({ ...shell, shellRun }), "$ test\nRunning command…\none\ntwo");
-  for (const [exitCode, badge] of [[0, "✓ exit 0"], [1, "✕ exit 1"], [-3, "✕ exit -3"], [null, "Done"]]) {
+  assert.equal(Dialogue.dialogueTextFor({ ...shell, shellRun }), "$ test\n指令執行中…\none\ntwo");
+  for (const [exitCode, badge] of [[0, "✓ 執行成功"], [1, "✕ 結束代碼 1"], [-3, "✕ 結束代碼 -3"], [null, "完成"]]) {
     assert.equal(Dialogue.dialogueTextFor({ ...shell, shellRun: { ...shellRun, finished: true, exitCode } }), `$ test\n${badge}\none\ntwo`);
   }
 });
@@ -945,7 +945,7 @@ test("World observes a parallel crossing before the level write and drives sprit
   assert.equal(entries.t1.at, 20 + Evo.EVO_LEAD_MS);
   assert.equal(entries.t1.at, entries.t2.at);
   assert.equal(f.sharedState.get("herdrmon.levels").t1, 16);
-  assert.equal(f.world.messageAt(20).text, "TORCHIC grew to Lv. 16!");
+  assert.equal(f.world.messageAt(20).text, "TORCHIC 升到 Lv. 16 了！");
   assert.equal(f.nodes.has("hm-evolution-stop"), false);
   assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["torchic", false]);
   // The next task during lead still hops and attacks as the old icon.
@@ -1174,11 +1174,11 @@ test("World consumes fresh tokens only in visible towns and freezes shiny art an
   assert.equal(f.nodes.get("hm-ray").styles.transition, undefined);
   assert.equal(f.nodes.get("hm-ray-bob").styles?.loop, undefined);
   assert.deepEqual(f.nodes.get("hm-ray-test-palette").kids, ["shiny:static"]);
-  assert.equal(f.world.messageAt(2800).text, "A shiny RAYQUAZA flew across the sky!");
+  assert.equal(f.world.messageAt(2800).text, "異色的 RAYQUAZA 飛越了天空！");
   sharedState.set("herdrmon.shinyOdds", 0);
   f.render(2801);
   assert.deepEqual(f.nodes.get("hm-ray-test-palette").kids, ["shiny:static"]);
-  assert.equal(f.world.messageAt(2801).text, "A shiny RAYQUAZA flew across the sky!");
+  assert.equal(f.world.messageAt(2801).text, "異色的 RAYQUAZA 飛越了天空！");
   const reload = f.makeWorld();
   f.render(2802, reload);
   assert.equal(reload.ray, null, "fresh-by-age but pre-reload tokens are ignored");
@@ -1188,7 +1188,7 @@ test("World consumes fresh tokens only in visible towns and freezes shiny art an
   phase.fn(f.cx);
   end.fn(f.cx);
   assert.equal(f.world.ray.phase, 0, "old callbacks cannot move or clear the newer flight");
-  assert.equal(f.world.messageAt(2900).text, "RAYQUAZA flew across the sky. The weather cleared!");
+  assert.equal(f.world.messageAt(2900).text, "RAYQUAZA 飛越了天空。天氣放晴了！");
   f.after.filter(({ ms }) => ms === 150).at(-1).fn(f.cx);
   assert.equal(f.world.ray.phase, 1);
   f.after.filter(({ ms }) => ms === Sky.FLIGHT_MS).at(-1).fn(f.cx);
@@ -1260,7 +1260,7 @@ test("Sanctuary speech is one bottom dialogue box with REPLY / OPEN PANES, one s
   view.speech = { a: { text: "Running the tests." } };
   view.selected = "b";
   assert.ok(talk(people));
-  assert.deepEqual(words(f.nodes.get("hm-sanc-talk")).filter((w) => w !== "▼"), ["MIGRATE DB: Mudkip needs you!"]);
+  assert.deepEqual(words(f.nodes.get("hm-sanc-talk")).filter((w) => w !== "▼"), ["MIGRATE DB: Mudkip 需要你！"]);
   assert.ok(f.nodes.has("hm-sanc-choice-reply") && f.nodes.has("hm-sanc-choice-open-panes"));
   f.nodes.get("hm-sanc-talk").styles.on_click[0]({}, { stop_propagation() {}, notify() {} });
   talk(people);
@@ -1287,13 +1287,13 @@ test("Sanctuary overlay and tab consume the same flight without replay; reduced 
   assert.equal(f.nodes.get("hm-sanc-rayquaza").styles.loop, undefined);
   assert.deepEqual(f.nodes.get("hm-sanc-rayquaza-test-palette").kids, ["shiny:static"]);
   const announcement = () => f.nodes.get("hm-sanc-ray-notice").kids[0].kids[0];
-  assert.equal(announcement(), "A shiny RAYQUAZA flew across the sky!");
+  assert.equal(announcement(), "異色的 RAYQUAZA 飛越了天空！");
   state.tab = true;
   f.render(104);
   assert.equal(view.ray.token, overlay.ray.token);
   sharedState.set("herdrmon.shinyOdds", 0);
   f.render(105);
-  assert.equal(announcement(), "A shiny RAYQUAZA flew across the sky!");
+  assert.equal(announcement(), "異色的 RAYQUAZA 飛越了天空！");
   const reload = f.make();
   f.render(106, reload);
   assert.equal(reload.ray, null);
@@ -1308,7 +1308,7 @@ test("Sanctuary overlay and tab consume the same flight without replay; reduced 
   sharedState.delete("herdrmon.emu");
   f.render(109);
   assert.equal(view.ray.token, "108:4");
-  assert.equal(announcement(), "RAYQUAZA flew across the sky. The weather cleared!");
+  assert.equal(announcement(), "RAYQUAZA 飛越了天空。天氣放晴了！");
   const [, , phase, end] = f.after.filter(({ ms }) => ms === 150 || ms === Sky.FLIGHT_MS);
   phase.fn(f.cx);
   end.fn(f.cx);
@@ -1704,7 +1704,7 @@ test("a shell dialogue holds the KO owner's result through travel until it close
   world.syncShellStatus([{ ...shell, focused: true }], true, Date.now());
   assert.equal(world.shellOutcome.t2.at, 3, "the arrival does not clear an expired result held by the intent");
   world.syncDialogue(shell, true, Date.now(), cx);
-  assert.equal(world.dialogue.text, "✓ exit 0\nOK");
+  assert.equal(world.dialogue.text, "✓ 執行成功\nOK");
   world.syncShellStatus([{ ...shell, focused: true }], true, Date.now());
   assert.equal(world.shellOutcome.t2.at, 3);
   world.closeDialogue(cx);
@@ -1721,7 +1721,7 @@ test("demo actors offer local dialogue on click but initial demo and check World
   assert.equal(demo.world.demoSelectedAddr, "demo4");
   demo.world.render(demo.cx);
   assert.equal(demo.world.player.targetAddr, "demo4");
-  assert.match(demo.world.dialogue.text, /cargo test --workspace\nRunning command…/);
+  assert.match(demo.world.dialogue.text, /cargo test --workspace\n指令執行中…/);
   assert.equal(demo.world.dialogueFocus, null);
   assert.equal(demo.every.length + demo.after.length + demo.commands.length, 0);
 
@@ -1792,7 +1792,7 @@ test("greeting policy picks a focused or last active-space shell and gates on ar
     assert.equal(greetingDisposition(pending, { ...context, ...drop }), "drop");
   }
   const spec = makeGreetingSpec(last, 500, "before", first);
-  assert.equal(spec.text, "Hello! What can I do for you?");
+  assert.equal(spec.text, "你好！需要我做什麼嗎？");
   assert.equal(spec.choices, Dialogue.DEFAULT_CHOICES);
   assert.equal(spec.expiresAt, 6500);
   assert.equal(spec.focusAddress, undefined);
@@ -2004,7 +2004,7 @@ test("a welcome draws both facing turns without overwriting a different visit or
   f.setSplit(false);
   f.setPeople(first);
   f.render();
-  assert.equal(f.world.dialogue.text, "zsh is ready.");
+  assert.equal(f.world.dialogue.text, "zsh 準備好了。");
   const visit = f.world.facingVisit;
   f.world.closeDialogue(f.cx);
   f.setPeople(first, next);
@@ -2554,7 +2554,7 @@ test("Options' demo and check cards never read the live frame or space or write 
     options.init({ section: "tools", demo }, {}, { focus_handle: () => ({ focus() {} }), spawn: unexpected });
     options.trainerCard();
     options.setPreference("herdrmon.shinyOdds", 0);
-    assert.deepEqual(children.filter((x) => typeof x === "string"), ["Trainer Card", "ID No. 00000", "Frame 0 · Seed 0x00000000"]);
+    assert.deepEqual(children.filter((x) => typeof x === "string"), ["訓練家卡", "ID No. 00000", "Frame 0 · Seed 0x00000000"]);
   }
 });
 
@@ -3552,7 +3552,7 @@ test("game colorways keep legacy sprite keys while exposing version names and di
   assert.equal(fs.existsSync(appearanceModule), true, "appearance.js must define testable visual preferences");
   const A = await import(pathToFileURL(appearanceModule));
   assert.deepEqual(A.COLORWAY_KEYS, ["green", "red", "blue"]);
-  assert.deepEqual(A.COLORWAY_KEYS.map((key) => A.colorway(key).label), ["Emerald", "Ruby", "Sapphire"]);
+  assert.deepEqual(A.COLORWAY_KEYS.map((key) => A.colorway(key).label), ["綠寶石", "紅寶石", "藍寶石"]);
   assert.equal(A.colorway("unknown").key, "green");
   assert.equal(new Set(A.COLORWAY_KEYS.map((key) => A.colorway(key).chrome)).size, 3);
   assert.equal(new Set(A.COLORWAY_KEYS.map((key) => A.colorway(key).bright)).size, 3);
@@ -3566,7 +3566,7 @@ test("game colorways keep legacy sprite keys while exposing version names and di
   const optionsSource = fs.readFileSync(path.join(modDir, "options.js"), "utf8");
   assert.equal(modSources.some((source) => /\bP\.emerald(?:Lo)?\b/.test(source)), false);
   assert.match(fs.readFileSync(path.join(modDir, "bar.js"), "utf8"), /\.bg\(P\.versionLo\)/);
-  assert.match(optionsSource, /"Game color"/);
+  assert.match(optionsSource, /"遊戲配色"/);
   assert.match(optionsSource, /needsCompactColorPicker\(uiSize\(\)\)/);
   assert.match(optionsSource, /"hm-opt-tc-current"/);
   assert.match(optionsSource, /X\.art\.walkers\[`\$\{key\}_\$\{trainerColor\}`\]/);
@@ -3833,7 +3833,7 @@ test("Herdrmon settings and keys expose concise, meaningful groups", async () =>
   assert.equal(fs.existsSync(settingsModelModule), true, "settings-model.js must define testable settings navigation");
   const model = await import(pathToFileURL(settingsModelModule));
   assert.deepEqual(model.OPTION_SECTIONS.map(({ id }) => id), ["look", "work", "sound", "tools"]);
-  assert.deepEqual(model.OPTION_SECTIONS.map(({ label }) => label), ["LOOK", "WORK", "SOUND", "TOOLS"]);
+  assert.deepEqual(model.OPTION_SECTIONS.map(({ label }) => label), ["外觀", "工作", "聲音", "工具"]);
   assert.equal(new Set(model.OPTION_SECTIONS.map(({ species }) => species)).size, model.OPTION_SECTIONS.length);
   assert.deepEqual(model.KEY_GROUPS.map(({ id }) => id), ["navigation", "world", "music", "settings"]);
   assert.equal(model.KEY_GROUPS.every(({ entries }) => entries.length >= 5), true);
@@ -3843,13 +3843,13 @@ test("Herdrmon settings and keys expose concise, meaningful groups", async () =>
   const keysSource = fs.readFileSync(path.join(root, "mods", "herdrmon", "keys.js"), "utf8");
   const barSource = fs.readFileSync(path.join(root, "mods", "herdrmon", "bar.js"), "utf8");
   const partySource = fs.readFileSync(path.join(root, "mods", "herdrmon", "party.js"), "utf8");
-  assert.match(optionsSource, /"HERDRMON SETTINGS"/);
+  assert.match(optionsSource, /"HERDRMON 設定"/);
   assert.match(optionsSource, /OPTION_SECTIONS/);
   assert.match(keysSource, /KEY_GROUPS/);
   assert.match(keysSource, /EMULATOR_KEY_GROUPS/);
   assert.match(barSource, /role: "keys"[\s\S]*kind: "dialog"[\s\S]*width: 900[\s\S]*height: 640/);
-  assert.match(optionsSource, /"Top-bar panels"/);
-  assert.match(optionsSource, /"Rayquaza after work"/);
+  assert.match(optionsSource, /"上方列面板"/);
+  assert.match(optionsSource, /"收工時召喚 Rayquaza"/);
   assert.match(barSource, /planBarTabs\(/);
   assert.match(barSource, /hm-tabs[\s\S]*overflow_hidden\(\)/);
   assert.match(barSource, /hm-tabs-row[\s\S]*hm-tabs-more[\s\S]*hm-tab-new/);
@@ -3894,7 +3894,7 @@ test("parseStatus and gitState expose detailed, non-color-only Git status", () =
   const status = S.gitState({ ...S.parseStatus(out), top: "/repo", checkedAt: 900 }, { now: 1000 });
   assert.equal(status.kind, "conflict");
   assert.match(status.text, /^!1/);
-  assert.match(status.detail, /Conflicts 1 · Staged 2 · Modified 1 · Untracked 1/);
+  assert.match(status.detail, /衝突 1 · 已暫存 2 · 已修改 1 · 未追蹤 1/);
   assert.equal(S.gitState(null, { known: false }), null);
   assert.equal(S.gitState(null, { known: true }), null);
   assert.equal(S.gitState({ top: "/repo", branch: "main", dirty: 0, ahead: 0, behind: 0, checkedAt: 0 }), null);
@@ -3902,7 +3902,7 @@ test("parseStatus and gitState expose detailed, non-color-only Git status", () =
   assert.equal(stale.kind, "dirty");
   assert.equal(stale.text, "●2 ↑1");
   assert.equal(stale.stale, true);
-  assert.match(stale.detail, /refreshing…/);
+  assert.match(stale.detail, /更新中…/);
   assert.equal(S.gitState({ dirty: 0, ahead: 0, behind: 0, checkedAt: 1 }, { now: 2 }).text, "✓");
 });
 
@@ -4289,7 +4289,7 @@ test("extractLastAgentMessage parses Claude Code, Cursor Agent, and blocked prom
     "  → Add a follow-up",
     " ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀",
   ].join("\n");
-  assert.equal(extractLastAgentMessage(workingToolOnly, { status: "working" }), "Running: node --test tools/spaces.test.mjs");
+  assert.equal(extractLastAgentMessage(workingToolOnly, { status: "working" }), "執行中：node --test tools/spaces.test.mjs");
 });
 
 test("extractShellCommandResult tracks running output, exit codes, and prompt stripping", () => {
@@ -4813,7 +4813,7 @@ test("Issue #87: Sootopolis settings demo runs deterministically, respects reduc
   // Settings UI exposes Play Sootopolis demo; World ignores stale startup tokens and isolates demo state.
   const optionsSource = fs.readFileSync(path.join(root, "mods", "herdrmon", "options.js"), "utf8");
   const worldSource = fs.readFileSync(path.join(root, "mods", "herdrmon", "world.js"), "utf8");
-  assert.match(optionsSource, /hm-opt-sootopolis-demo[\s\S]*Play Sootopolis demo/);
+  assert.match(optionsSource, /hm-opt-sootopolis-demo[\s\S]*播放 Sootopolis 展示/);
   assert.match(worldSource, /ignoredDemoToken/);
   assert.match(worldSource, /sootopolisDemoGen/);
   assert.match(worldSource, /hm-sootopolis-demo-replay[\s\S]*hm-sootopolis-demo-exit/);
@@ -4829,13 +4829,13 @@ test("PC Boxes fill 6 × 5 Boxes per group with Emerald's wallpapers, markings a
   const many = Array.from({ length: 31 }, (_, i) => agent(i, i === 3 ? { status: "blocked" } : {}));
   const ungrouped = M.pcBoxes([{ key: "all", label: "ALL POKéMON", people: many }], "none");
   assert.deepEqual(ungrouped.map(({ name, wallpaper, count, needs }) => [name, wallpaper, count, needs]),
-    [["BOX 1", "forest", 30, 1], ["BOX 2", "city", 1, 0]]);
+    [["盒子 1", "forest", 30, 1], ["盒子 2", "city", 1, 0]]);
   assert.equal(ungrouped[0].slots.length, M.BOX_SLOTS);
   assert.equal(ungrouped[1].slots[1], null);
   const byTown = M.pcBoxes([{ key: "LAVARIDGE TOWN", label: "LAVARIDGE TOWN", people: many.slice(0, 2) },
     { key: "HOENN", label: "Hoenn", people: [agent(9, { townKey: null })] }], "town");
   assert.deepEqual(byTown.map(({ name, wallpaper }) => [name, wallpaper]), [["LAVARIDGE TOWN", "volcano"], ["HOENN", "city"]]);
-  assert.equal(M.pcBoxes([], "none")[0].name, "BOX 1", "an empty PC still shows Box 1");
+  assert.equal(M.pcBoxes([], "none")[0].name, "盒子 1", "an empty PC still shows Box 1");
   assert.equal(M.DEFAULT_WALLPAPERS.length, 16);
   assert.deepEqual(M.pcMarks({ status: "blocked", shiny: true }).map(({ on }) => on), [false, true, false, true]);
   assert.deepEqual(M.pcMarks({ status: "error" }).map(({ on }) => on), [false, true, false, false]);
@@ -4880,7 +4880,7 @@ test("PC renders the hand on the selected agent, and its menu replies to or open
   const render = () => { nodes.clear(); return renderPC(view, { groups: [{ key: "all", label: "ALL", people }], grouping: "none",
     filtered: people, fullHerd: people, vw: 960, vh: 640 }); };
   const first = render();
-  assert.equal(first.info, "BOX 1/1 · 8/8");
+  assert.equal(first.info, "盒子 1/1 · 8/8");
   assert.equal(view.pcSlot, 7, "the hand starts on the selected agent");
   assert.equal(JSON.stringify(view.speechTargets), JSON.stringify([{ address: "t7", status: "blocked" }]), "only the agent under the hand is read");
   assert.ok(nodes.has("hm-pc-hand") && nodes.has("hm-pc-slot-29") && nodes.has("hm-pc-preview"));
@@ -4930,8 +4930,8 @@ test("the Global view setting switches the Sanctuary role to the PC and back", (
   assert.equal(demo.demoView, "pc");
   assert.equal(realShared.get(PcModel.GLOBAL_VIEW_KEY), "pc", "a demo switch stays local");
   const options = runtimeSource("options.js");
-  assert.match(options, /row\("hm-opt-global-view", "Global view"/);
-  assert.match(runtimeSource("bar.js"), /Open the PC Boxes/);
+  assert.match(options, /row\("hm-opt-global-view", "全域檢視"/);
+  assert.match(runtimeSource("bar.js"), /開啟電腦盒子/);
 });
 
 test("Gym and Arena scenes pick a baked map: the town's own Gym, else a stable one per terminal or group", () => {

@@ -7,7 +7,7 @@
     19
   ],
   "theme": "Herdrmon-Emerald",
-  "font": "JetBrains Mono",
+  "font": "Andale Mono",
   "ui_font": "JetBrains Mono",
   "terminal_padding": [
     8,
@@ -52,13 +52,23 @@
               "edition": "emerald"
             }
           }
+        },
+        {
+          "id": "claude-limits",
+          "type": "block",
+          "size": {
+            "px": 164
+          },
+          "content": {
+            "mod": "claude-limits"
+          }
         }
       ]
     },
     {
       "id": "workspace",
       "type": "column",
-      "resizable": false,
+      "resizable": true,
       "children": [
         {
           "id": "bar",
@@ -73,7 +83,9 @@
               "role": "bar",
               "edition": "emerald"
             }
-          }
+          },
+          "min": 40,
+          "max": 40
         },
         {
           "id": "middle",
@@ -250,7 +262,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "min": 200
         },
         {
           "id": "world",
@@ -267,7 +280,13 @@
             }
           }
         }
-      ]
+      ],
+      "divider": {
+        "width": 4,
+        "color": "#303030",
+        "hover": "#f87050"
+      }
     }
-  ]
+  ],
+  "font_size": 16
 }

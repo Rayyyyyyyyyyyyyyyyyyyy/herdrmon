@@ -128,7 +128,7 @@ export default class TabsMenu {
       }
       listChildren.push(renderSlot(tabs.length));
     } else {
-      listChildren.push(div().p(12).font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child("No tabs in this space."));
+      listChildren.push(div().p(12).font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child("這個空間沒有分頁。"));
     }
 
     return div().id("hm-tabs-menu").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line)
@@ -144,13 +144,13 @@ export default class TabsMenu {
         else if (e.key === "enter") pick(tabs[this.sel]);
       })
       .child(div().flex_none().flex().items_center().justify_between().px(10).py(6).bg(P.versionLo).border_b(2).border_color(P.line)
-        .child(txt(`${shown?.name ? `${clip(shown.name.toUpperCase(), 14)} · ` : ""}TABS`, { size: 14, color: P.paper, shadow: P.line }))
+        .child(txt(`${shown?.name ? `${clip(shown.name.toUpperCase(), 14)} · ` : ""}分頁`, { size: 14, color: P.paper, shadow: P.line }))
         .child(div().flex().items_center().gap(6)
           .child(div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child(`${tabs.length}`))
           .when(!!shown, (e) => e.child(div().id("hm-tm-new").px(6).py(1).rounded(3).bg(P.seaLo).border(1).border_color(P.line).cursor_pointer()
             .hover((s) => s.bg(P.seaHi))
             .on_click(() => { closeOverlay(p.overlay); if (!this.demo) run("tab.new", { space: shown.id }); })
-            .child(div().font_family(ui).text_size(uiSz(11)).text_color(P.paper).child("+ New"))))))
+            .child(div().font_family(ui).text_size(uiSz(11)).text_color(P.paper).child("+ 新增"))))))
       .child(div().id("hm-tm-list").flex_1().min_h(0).flex().flex_col().p(6).overflow_y_scroll().track_scroll(this.scroll)
         .children(listChildren));
   }

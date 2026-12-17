@@ -70,7 +70,7 @@ export async function setAgentsConnected(on) {
   return loadHookAgents();
 }
 
-export const HOOKS_HELP = "Turn on Connect my agents above.";
+export const HOOKS_HELP = "請先開啟上方的「連接我的 agent」。";
 
 async function writePolicy(worktrees) {
   const dir = `${appHome()}/herdrmon`;
@@ -102,7 +102,7 @@ function notifyPendingApprovals() {
     const notified = shared(NOTIFIED_KEY) ?? {};
     if (notified[agent] === hookState.pendingSince?.[agent]) continue;
     notify({
-      title: `Herdrmon: one step left for ${agentLabel(agent)}`,
+      title: `Herdrmon：${agentLabel(agent)} 還差一步`,
       body: hint,
       level: "info",
       timeout: 20000,

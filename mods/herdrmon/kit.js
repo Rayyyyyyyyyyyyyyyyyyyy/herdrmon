@@ -615,10 +615,10 @@ export function hpBar(ratio, w = 96) {
 
 // What each status means, in words, and its colour.
 export const STATE = {
-  working: { word: "Working", color: P.working },
-  blocked: { word: "Needs you!", color: P.blocked },
-  done: { word: "Done", color: P.done },
-  idle: { word: "Idle", color: P.idle },
+  working: { word: "工作中", color: P.working },
+  blocked: { word: "需要你！", color: P.blocked },
+  done: { word: "完成", color: P.done },
+  idle: { word: "閒置", color: P.idle },
 };
 export const stateWord = (status, size = 12) => {
   const s = STATE[status] ?? STATE.idle;

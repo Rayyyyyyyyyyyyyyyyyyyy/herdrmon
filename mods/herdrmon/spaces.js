@@ -72,10 +72,10 @@ export function flyDestinations({ query = "", townFilter = null, legendsActive =
     short: dest.short,
     name: dest.name,
     subtitle: legendsActive
-      ? "Legends arbitration active"
+      ? "傳說對決進行中"
       : visitingSootopolis
-        ? "Currently visiting · clear skies"
-        : "Hoenn crater city · clear skies",
+        ? "正在造訪 · 晴朗"
+        : "Hoenn 的火山口城市 · 晴朗",
     active: Boolean(visitingSootopolis || legendsActive),
     legendsActive: Boolean(legendsActive),
   }];
@@ -220,10 +220,10 @@ export function topStatus(rows) {
 }
 
 export const SPACE_SORTS = Object.freeze([
-  { key: "manual", label: "Manual" },
-  { key: "recent", label: "Recent" },
-  { key: "name", label: "Name" },
-  { key: "status", label: "Status" },
+  { key: "manual", label: "手動" },
+  { key: "recent", label: "最近" },
+  { key: "name", label: "名稱" },
+  { key: "status", label: "狀態" },
 ]);
 
 export const pinKeyOf = (r) => (r?.ghost ? memberKey(r) : (r?.w?.id ?? null));
@@ -321,9 +321,9 @@ export function placeText({ name, repo, branch, tree }) {
 
 const ageText = (ms) => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 60) return `${seconds} 秒前`;
   const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ago`;
+  return minutes < 60 ? `${minutes} 分鐘前` : `${Math.floor(minutes / 60)} 小時前`;
 };
 
 export function gitProbeDue({
@@ -354,20 +354,20 @@ export function gitState(g, { known = true, now = Date.now(), staleAfter = 90 * 
   const ahead = g.ahead ?? 0;
   const behind = g.behind ?? 0;
   const statusLine = conflicts > 0
-    ? `Conflicts ${conflicts} · Staged ${staged} · Modified ${modified} · Untracked ${untracked}`
+    ? `衝突 ${conflicts} · 已暫存 ${staged} · 已修改 ${modified} · 未追蹤 ${untracked}`
     : (g.dirty ?? 0) > 0
       ? (staged || modified || untracked
-          ? `Staged ${staged} · Modified ${modified} · Untracked ${untracked}`
-          : `${g.dirty} uncommitted change${g.dirty === 1 ? "" : "s"}`)
-      : "Working tree clean";
+          ? `已暫存 ${staged} · 已修改 ${modified} · 未追蹤 ${untracked}`
+          : `${g.dirty} 個未提交的變更`)
+      : "沒有未提交的變更";
   const details = [
-    g.top ? `Repository: ${g.top}` : null,
-    g.branch ? `Branch: ${g.branch}` : null,
+    g.top ? `Repo：${g.top}` : null,
+    g.branch ? `分支：${g.branch}` : null,
     statusLine,
     g.upstream
-      ? `Upstream: ${g.upstream} · Ahead ${ahead} · Behind ${behind}`
-      : (ahead || behind ? `Ahead ${ahead} · Behind ${behind}` : "Up to date"),
-    `Checked ${ageText(now - g.checkedAt)}${stale ? " (refreshing…)" : ""}`,
+      ? `上游：${g.upstream} · 領先 ${ahead} · 落後 ${behind}`
+      : (ahead || behind ? `領先 ${ahead} · 落後 ${behind}` : "已是最新"),
+    `${ageText(now - g.checkedAt)}檢查${stale ? "（更新中…）" : ""}`,
   ].filter(Boolean);
   const detail = details.join("\n");
   const sync = `${ahead > 0 ? ` ↑${ahead}` : ""}${behind > 0 ? ` ↓${behind}` : ""}`;
@@ -436,21 +436,21 @@ export function parsePr(json) {
 
 export function gymBadge(pr) {
   if (!pr) return null;
-  if (pr.state === "merged") return { text: `★#${pr.number}`, tone: "merged", label: "Badge earned (merged)" };
-  if (pr.state === "closed") return { text: `#${pr.number}`, tone: "closed", label: "Closed" };
+  if (pr.state === "merged") return { text: `★#${pr.number}`, tone: "merged", label: "取得徽章（已合併）" };
+  if (pr.state === "closed") return { text: `#${pr.number}`, tone: "closed", label: "已關閉" };
   const glyph = pr.checks === "fail" ? "✕" : pr.checks === "pending" ? "⚔" : "";
-  if (pr.state === "draft") return { text: `${glyph}#${pr.number}`, tone: "draft", label: "Draft PR" };
-  if (pr.checks === "fail") return { text: `✕#${pr.number}`, tone: "fail", label: "Gym battle lost (checks failing)" };
-  if (pr.checks === "pending") return { text: `⚔#${pr.number}`, tone: "pending", label: "Gym battle (checks running)" };
-  if (pr.checks === "pass") return { text: `✓#${pr.number}`, tone: "pass", label: "Gym cleared (checks passing)" };
-  return { text: `#${pr.number}`, tone: "open", label: "Challenging Gym (open PR)" };
+  if (pr.state === "draft") return { text: `${glyph}#${pr.number}`, tone: "draft", label: "草稿 PR" };
+  if (pr.checks === "fail") return { text: `✕#${pr.number}`, tone: "fail", label: "道館戰落敗（檢查失敗）" };
+  if (pr.checks === "pending") return { text: `⚔#${pr.number}`, tone: "pending", label: "道館戰進行中（檢查執行中）" };
+  if (pr.checks === "pass") return { text: `✓#${pr.number}`, tone: "pass", label: "道館戰獲勝（檢查通過）" };
+  return { text: `#${pr.number}`, tone: "open", label: "挑戰道館中（PR 開啟中）" };
 }
 
 export function prTip(pr) {
   if (!pr) return null;
   const g = gymBadge(pr);
   const bits = [`PR #${pr.number}${pr.title ? `: ${pr.title}` : ""}`, g?.label];
-  if (pr.review) bits.push({ approved: "approved", changes: "changes requested", required: "review required" }[pr.review]);
+  if (pr.review) bits.push({ approved: "已核准", changes: "要求修改", required: "需要審查" }[pr.review]);
   return bits.filter(Boolean).join(" · ");
 }
 

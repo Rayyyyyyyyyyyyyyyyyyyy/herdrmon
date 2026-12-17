@@ -1,10 +1,10 @@
 // Pure dialogue layout, input and lifecycle policy. All host calls live in World.
 export const LINES_PER_PAGE = 2;
 export const DEFAULT_CHOICES = Object.freeze([
-  Object.freeze({ id: "reply", label: "REPLY" }),
-  Object.freeze({ id: "open-panes", label: "OPEN PANES" }),
+  Object.freeze({ id: "reply", label: "回覆" }),
+  Object.freeze({ id: "open-panes", label: "開啟終端" }),
 ]);
-export const GREETING_TEXT = "Hello! What can I do for you?";
+export const GREETING_TEXT = "你好！需要我做什麼嗎？";
 export const GREET_MS = 6000;
 export const GREET_PENDING_MS = 6000;
 export const GREET_MAX_KNOWN = 512;
@@ -112,6 +112,10 @@ function glyphs(word) {
   return out;
 }
 
+// A CJK glyph is a full em; a column is 0.72 em.
+const WIDE = /[\u1100-\u115f\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3ffff}]/u;
+const glyphCols = (unit) => (WIDE.test(unit) ? 1.4 : 1);
+
 function lineRecords(text, cols) {
   const width = Math.max(1, Math.floor(cols) || 1);
   const lines = [];
@@ -121,14 +125,14 @@ function lineRecords(text, cols) {
     const flush = () => { lines.push({ text: line, start }); line = ""; size = 0; };
     for (const match of para.matchAll(/\S+/gu)) {
       const units = glyphs(match[0]);
-      if (size && size + 1 + units.length > width) flush();
+      if (size && !WIDE.test(match[0]) && size + 1 + units.length > width) flush();
       if (size) { line += " "; size++; }
       let offset = base + match.index;
       for (const unit of units) {
-        if (size === width) flush();
+        if (size && size + glyphCols(unit) > width) flush();
         if (!size) start = offset;
         line += unit;
-        size++;
+        size += glyphCols(unit);
         offset += unit.length;
       }
     }
@@ -174,15 +178,15 @@ export function hasSomethingToSay(p) {
 
 export function dialogueTextFor(p) {
   if (!p) return "";
-  const ready = `${p.progName || (p.kind === "shell" ? "Shell" : "Agent")} is ready.`;
+  const ready = `${p.progName || (p.kind === "shell" ? "Shell" : "Agent")} 準備好了。`;
   if (p.kind !== "shell") {
-    return p.speech?.trim() || (p.rawStatus === "blocked" || p.status === "blocked" ? "Waiting for your command…" : ready);
+    return p.speech?.trim() || (p.rawStatus === "blocked" || p.status === "blocked" ? "正在等待你的指令…" : ready);
   }
   const sr = p.shellRun;
   let status = "";
-  if (sr?.finished) status = sr.exitCode === 0 ? "✓ exit 0" : sr.exitCode != null ? `✕ exit ${sr.exitCode}` : "Done";
-  else if (shellRunning(p)) status = "Running command…";
-  else if (p.shellOutcome) status = "Done";
+  if (sr?.finished) status = sr.exitCode === 0 ? "✓ 執行成功" : sr.exitCode != null ? `✕ 結束代碼 ${sr.exitCode}` : "完成";
+  else if (shellRunning(p)) status = "指令執行中…";
+  else if (p.shellOutcome) status = "完成";
   return [sr?.cmd && `$ ${sr.cmd}`, status, sr?.output?.trim()].filter(Boolean).join("\n") || ready;
 }
 

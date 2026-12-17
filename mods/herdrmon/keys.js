@@ -1,5 +1,5 @@
 // The key list, a popup from the bar's Keys button (or herdrmon.keys): what each of herdrmon's
-// commands is bound to in keys.json, read live from Herdr, and "not bound" for the ones that aren't.
+// commands is bound to in keys.json, read live from Herdr, and "未設定" for the ones that aren't.
 
 import { div } from "gpui-kit";
 import { checking, keys, props } from "herdr";
@@ -44,7 +44,7 @@ export default class Keys {
       .child(entry.bindings.length
         ? div().flex().gap(4).children(entry.bindings.slice(0, 2).map((x) => div().px(6).py(1).bg(P.seaLo).border(2).border_color(P.line).rounded(3)
           .child(div().font_family(ui).text_size(uiSz(13)).text_color(P.gold).child(pretty(x.keys)))))
-        : div().font_family(ui).text_size(uiSz(12)).text_color("#a8c0d8").child("not bound"));
+        : div().font_family(ui).text_size(uiSz(12)).text_color("#a8c0d8").child("未設定"));
     const groupCard = (group) => {
       const entries = checking() ? group.entries.slice(0, 1) : group.entries;
       return div().id(`hm-key-group-${group.id}`).flex().flex_col().min_w(0)
@@ -77,25 +77,25 @@ export default class Keys {
     };
     const emulatorSection = div().flex().flex_col().gap(6)
       .child(div().flex().items_center().justify_between()
-        .child(txt("EMULATOR CONTROLS", { size: 13, color: P.paper, shadow: P.line }))
+        .child(txt("模擬器操作", { size: 13, color: P.paper, shadow: P.line }))
         .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child("GB · GBC · GBA")))
       .child(div().flex().items_start().gap(8).children(emuGroups.map(emuCard)));
 
     if (scope === "emu") {
       return div().id("hm-keys").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line)
         .child(div().flex().items_center().justify_between().px(12).py(7).bg(P.versionLo).border_b(2).border_color(P.line)
-          .child(txt("EMULATOR KEYS", { size: 16, color: P.paper, shadow: P.line }))
-          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child("GROUPED BY PURPOSE")))
+          .child(txt("模擬器按鍵", { size: 16, color: P.paper, shadow: P.line }))
+          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child("依用途分組")))
         .child(div().flex_1().min_h(0).overflow_y_scroll().p(10).child(emulatorSection))
         .child(div().px(10).py(6).bg(P.seaLo).border_t(2).border_color(P.line)
           .child(div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").whitespace_normal()
-            .child("Remap buttons in ~/.config/herdr-app/keys.json with \"herdrmon.emu_<btn>\". Click inside the game screen when playing in Window mode.")));
+            .child("在 ~/.config/herdr-app/keys.json 用 \"herdrmon.emu_<btn>\" 重新設定按鍵。用視窗模式玩時，請先點一下遊戲畫面。")));
     }
 
     return div().id("hm-keys").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line)
       .child(div().flex().items_center().justify_between().px(12).py(7).bg(P.versionLo).border_b(2).border_color(P.line)
-        .child(txt("HERDRMON KEYS", { size: 16, color: P.paper, shadow: P.line }))
-        .child(div().font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child(`${bound}/${flatEntries.length} bound`)))
+        .child(txt("HERDRMON 快捷鍵", { size: 16, color: P.paper, shadow: P.line }))
+        .child(div().font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child(`${bound}/${flatEntries.length} 已設定`)))
       .child(div().flex_1().min_h(0).overflow_y_scroll().p(10).flex().flex_col().gap(10)
         .child(div().flex().items_start().gap(10)
           .child(div().flex_1().min_w(0).flex().flex_col().gap(10)
@@ -107,7 +107,7 @@ export default class Keys {
         .child(emulatorSection))
       .child(div().px(10).py(6).bg(P.seaLo).border_t(2).border_color(P.line)
         .child(div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").whitespace_normal().child(bound < flatEntries.length
-          ? "Not bound: ask your agent to merge KEYS.json into ~/.config/herdr-app/keys.json (README, Keys). Every action also runs as `herdr-app do herdrmon.<command>`."
-          : "Change them in ~/.config/herdr-app/keys.json. Every action also runs as `herdr-app do herdrmon.<command>`.")));
+          ? "未設定：請 agent 把 KEYS.json 合併到 ~/.config/herdr-app/keys.json。每個動作也能用 `herdr-app do herdrmon.<command>` 執行。"
+          : "可在 ~/.config/herdr-app/keys.json 修改。每個動作也能用 `herdr-app do herdrmon.<command>` 執行。")));
   }
 }

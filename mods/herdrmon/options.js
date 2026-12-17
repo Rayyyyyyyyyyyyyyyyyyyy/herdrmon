@@ -24,10 +24,10 @@ import * as emu from "./emu.js";
 const stop = (_e, cx) => cx.stop_propagation();
 const SHINY_PRESETS = [
   { odds: SHINY_ODDS, label: "1/128" },
-  { odds: 8192, label: "Emerald 1/8192" },
-  { odds: 0, label: "Off" },
+  { odds: 8192, label: "原版 1/8192" },
+  { odds: 0, label: "關" },
 ];
-const RNG_TIP = "Emerald starts at seed 0x0 and advances at 60 Hz plus draws. Click here or run herdrmon.rng to sample the live frame and seed, then time a new pane's appearance.";
+const RNG_TIP = "綠寶石從 seed 0x0 開始，以 60 Hz 加上抽取次數推進。點這裡或執行 herdrmon.rng 取得目前的 frame 與 seed，再抓時機開新終端機。";
 const DEMO_RNG = { tid: 0, frame: 0, seed: 0 };
 
 export default class Options {
@@ -72,10 +72,10 @@ export default class Options {
     return div().id("hm-opt-trainer-card").flex().items_center().justify_between().gap(8).px(10).py(6).bg(P.sea)
       .when(!staticCard, (e) => e.cursor_pointer().hover((s) => s.bg(P.seaHi)).on_click(() => run("herdrmon.rng", {})))
       .tooltip(RNG_TIP)
-      .child(div().font_family(ui).text_size(uiSz(12.5)).text_color(P.paper).child("Trainer Card"))
+      .child(div().font_family(ui).text_size(uiSz(12.5)).text_color(P.paper).child("訓練家卡"))
       .child(div().flex().flex_col().items_end().font_family(ui).text_size(uiSz(11)).text_color(P.gold)
         .child(div().child(formatTrainerId(tid)))
-        .child(div().text_color("#d4e8fc").child(report ? formatRngPosition(report) : "Run herdrmon.rng to sample")));
+        .child(div().text_color("#d4e8fc").child(report ? formatRngPosition(report) : "執行 herdrmon.rng 取樣")));
   }
 
   openTracks() {
@@ -154,13 +154,13 @@ export default class Options {
           .child(div().font_family(ui).text_size(uiSz(11)).text_color(P.gold).child(value)));
       return div().id("hm-options-menu").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line)
         .child(div().px(10).py(5).bg(P.versionLo).border_b(2).border_color(P.line)
-          .child(txt("HERDRMON SETTINGS", { size: 13, color: P.paper, shadow: P.line })))
+          .child(txt("HERDRMON 設定", { size: 13, color: P.paper, shadow: P.line })))
         .child(div().id("hm-opt-music-empty").px(10).py(6).bg(P.sea)
-          .child(div().font_family(ui).text_size(uiSz(12.5)).text_color(P.paper).child("Soundtrack · No soundtrack")))
+          .child(div().font_family(ui).text_size(uiSz(12.5)).text_color(P.paper).child("配樂 · 沒有配樂")))
         .when(this.section === "tools", (e) => e.child(this.trainerCard())
-          .child(checkRow("hm-opt-ray-after-work", "Rayquaza after work", "Off")))
-        .child(checkRow("hm-opt-net", "PRs & git fetch", "Off"))
-        .child(checkRow("hm-opt-frame", "Window frame", "1 / 20"));
+          .child(checkRow("hm-opt-ray-after-work", "收工時召喚 Rayquaza", "關")))
+        .child(checkRow("hm-opt-net", "PR 與 git fetch", "關"))
+        .child(checkRow("hm-opt-frame", "視窗外框", "1 / 20"));
     }
     const n = X.frameN?.() ?? 1;
     const pref = animPref();
@@ -183,11 +183,11 @@ export default class Options {
     };
     const agentNames = (hookAgents ?? []).map(agentLabel).join(", ");
     const agentsNote = connected
-      ? [`Connected: ${agentNames}. Herdrmon shows what they and their helpers are doing. Restart agents that were already open.`,
+      ? [`已連接：${agentNames}。Herdrmon 會顯示它們與 subagent 正在做什麼。已經開著的 agent 請重新啟動。`,
         ...hooks.pending.map(({ agent, hint }) => `${agentLabel(agent)}: ${hint}`)].join("\n")
       : hooks.available || this.demo
-        ? "Off. Turn it on so Herdrmon can show your agents' helpers and pass them the worktree rule below."
-        : "Run the Herdrmon installer once to add this.";
+        ? "已關閉。開啟後 Herdrmon 才能顯示 agent 的 subagent，並把下方的 worktree 規則交給它們。"
+        : "要先執行一次 Herdrmon 安裝程式才能使用。";
     const panelShortcuts = readPanelShortcuts(shared(PANEL_SHORTCUTS_KEY));
     const gender = shared("herdrmon.trainerGender") === "may" ? "may" : "brendan";
     const currentTrainerColor = colorway(shared("herdrmon.trainerColor"));
@@ -203,9 +203,9 @@ export default class Options {
     const sortCur = SPACE_SORTS[sortIdx];
     const stepSort = (delta) => this.setPreference("herdrmon.sort", SPACE_SORTS[(sortIdx + delta + SPACE_SORTS.length) % SPACE_SORTS.length].key);
     const PANE_MODES = [
-      { key: "hidden", label: "Hidden", tip: "Hide terminal panes (overworld only)" },
-      { key: "split", label: "Split", tip: "Show terminal panes and overworld together" },
-      { key: "maximized", label: "Max", tip: "Maximize terminal panes (hide overworld)" },
+      { key: "hidden", label: "隱藏", tip: "隱藏終端機（只看世界）" },
+      { key: "split", label: "並排", tip: "同時顯示終端機與世界" },
+      { key: "maximized", label: "最大", tip: "終端機最大化（隱藏世界）" },
     ];
     const curPaneMode = paneMode();
     const panelStyle = readPanelStyle(shared(PANEL_STYLE_KEY));
@@ -261,12 +261,12 @@ export default class Options {
 
     const gameColorControls = compactColorPicker
       ? div().flex().items_center().gap(3)
-        .child(pill("hm-opt-tc-prev", "◂", (_e, cx) => { cx.stop_propagation(); stepTrainerColor(-1); }, { tip: "Previous game color" }))
+        .child(pill("hm-opt-tc-prev", "◂", (_e, cx) => { cx.stop_propagation(); stepTrainerColor(-1); }, { tip: "上一個配色" }))
         .child(div().id("hm-opt-tc-current").flex().items_center().gap(4).px(6).py(1).rounded(3)
           .bg(P.seaLo).border(1).border_color(P.gold)
           .child(div().w(7).h(7).rounded(4).bg(currentTrainerColor.bright).border(1).border_color(P.line))
           .child(div().font_family(ui).text_size(uiSz(11)).text_color(P.paper).child(currentTrainerColor.label)))
-        .child(pill("hm-opt-tc-next", "▸", (_e, cx) => { cx.stop_propagation(); stepTrainerColor(1); }, { tip: "Next game color" }))
+        .child(pill("hm-opt-tc-next", "▸", (_e, cx) => { cx.stop_propagation(); stepTrainerColor(1); }, { tip: "下一個配色" }))
       : div().flex().items_center().gap(3).children(TRAINER_COLORS.map(colorChoice));
 
     const musicBlock = () => {
@@ -274,10 +274,10 @@ export default class Options {
       if (!ix) {
         return div().id("hm-opt-music-empty").px(10).py(6).bg(P.sea).flex().items_center().justify_between().gap(8)
           .when(this.loaded, (e) => e.cursor_pointer().hover((s) => s.bg(P.seaHi)).on_click(() => this.openTracks())
-            .tooltip("Click to see how to add your soundtrack (single file, --tracks, or folder)"))
-          .child(div().font_family(ui).text_size(uiSz(12.5)).text_color(P.paper).child("Soundtrack"))
+            .tooltip("點擊查看如何加入配樂（單一檔案、--tracks 或資料夾）"))
+          .child(div().font_family(ui).text_size(uiSz(12.5)).text_color(P.paper).child("配樂"))
           .child(div().font_family(ui).text_size(uiSz(11)).text_color(this.loaded ? P.gold : "#a8c0d8")
-            .child(this.loaded ? "No soundtrack: see README ›" : "Loading…"));
+            .child(this.loaded ? "沒有配樂：看說明 ›" : "載入中…"));
       }
       const p = music.position(ix), t = ix.tracks[p.n];
       const muted = p.muted || p.vol === 0;
@@ -287,22 +287,22 @@ export default class Options {
           .rounded(4).px(6).py(3).bg(P.seaLo).border(1).border_color("#4a88c8")
           .hover((s) => s.bg(P.seaHi).border_color(P.gold))
           .on_click(() => this.openTracks())
-          .tooltip("Open full soundtrack list")
+          .tooltip("開啟完整曲目清單")
           .child(div().flex().items_center().gap(5).min_w(0).flex_1()
             .child(div().font_family(ui).text_size(uiSz(11)).text_color(p.playing ? P.gold : "#a8c0d8").child(p.playing ? "▶" : "⏸"))
             .child(div().font_family(ui).text_size(uiSz(12)).text_color(P.paper).truncate()
               .child(`${String(t.n).padStart(3, "0")} ${clip(upper(t.name), 22)}`)))
-          .child(div().font_family(ui).text_size(uiSz(10.5)).text_color(P.gold).flex_none().child("Tracks ›")))
+          .child(div().font_family(ui).text_size(uiSz(10.5)).text_color(P.gold).flex_none().child("曲目 ›")))
         .child(div().flex().items_center().justify_between().gap(6)
           .child(div().flex().items_center().gap(3)
-            .child(pill("hm-opt-tr-prev", "⏮", (e, cx) => { cx.stop_propagation(); music.skip(ix, -1); }, { tip: "Previous track" }))
-            .child(pill("hm-opt-tr-play", p.playing ? "⏸" : "▶", (e, cx) => { cx.stop_propagation(); music.toggle(ix); }, { active: p.playing, tip: p.playing ? "Pause" : "Play" }))
-            .child(pill("hm-opt-tr-next", "⏭", (e, cx) => { cx.stop_propagation(); music.skip(ix, 1); }, { tip: "Next track" })))
+            .child(pill("hm-opt-tr-prev", "⏮", (e, cx) => { cx.stop_propagation(); music.skip(ix, -1); }, { tip: "上一首" }))
+            .child(pill("hm-opt-tr-play", p.playing ? "⏸" : "▶", (e, cx) => { cx.stop_propagation(); music.toggle(ix); }, { active: p.playing, tip: p.playing ? "暫停" : "播放" }))
+            .child(pill("hm-opt-tr-next", "⏭", (e, cx) => { cx.stop_propagation(); music.skip(ix, 1); }, { tip: "下一首" })))
           .child(div().flex().items_center().gap(3)
-            .child(pill("hm-opt-tr-mute", speaker, (e, cx) => { cx.stop_propagation(); music.toggleMute(ix); }, { tip: muted ? "Unmute" : "Mute" }))
-            .child(pill("hm-opt-tr-vdown", "−", (e, c) => { c.stop_propagation(); music.setVolume(ix, p.vol - 10, c); }, { tip: "Volume down" }))
+            .child(pill("hm-opt-tr-mute", speaker, (e, cx) => { cx.stop_propagation(); music.toggleMute(ix); }, { tip: muted ? "取消靜音" : "靜音" }))
+            .child(pill("hm-opt-tr-vdown", "−", (e, c) => { c.stop_propagation(); music.setVolume(ix, p.vol - 10, c); }, { tip: "調低音量" }))
             .child(div().w(34).flex().justify_center().font_family(ui).text_size(uiSz(11)).text_color(muted ? "#88a8c8" : P.paper).child(`${p.vol}%`))
-            .child(pill("hm-opt-tr-vup", "+", (e, c) => { c.stop_propagation(); music.setVolume(ix, p.vol + 10, c); }, { tip: "Volume up" }))));
+            .child(pill("hm-opt-tr-vup", "+", (e, c) => { c.stop_propagation(); music.setVolume(ix, p.vol + 10, c); }, { tip: "調高音量" }))));
     };
 
     const separator = () => div().h(1).bg(P.seaLo);
@@ -322,25 +322,25 @@ export default class Options {
 
     const sections = {
       look: [
-        row("hm-opt-trainer", "Trainer",
+        row("hm-opt-trainer", "訓練家",
           div().flex().items_center().gap(3)
             .child(trainerPill("brendan", "Brendan"))
             .child(trainerPill("may", "May")),
           () => this.setPreference("herdrmon.trainerGender", gender === "brendan" ? "may" : "brendan"))
-          .tooltip("Player trainer in the overworld (Brendan or May)"),
+          .tooltip("你在世界裡的角色（Brendan 或 May）"),
         separator(),
-        row("hm-opt-trainer-color", "Game color", gameColorControls, () => stepTrainerColor(1))
-          .tooltip("Emerald, Ruby, or Sapphire colors for the trainer outfit and Herdrmon chrome"),
+        row("hm-opt-trainer-color", "遊戲配色", gameColorControls, () => stepTrainerColor(1))
+          .tooltip("訓練家服裝與介面的配色：綠寶石、紅寶石或藍寶石"),
         separator(),
-        row("hm-opt-sprites", "Agent sprites…",
-          div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("Gen 1–3 / custom"),
+        row("hm-opt-sprites", "Agent 圖像…",
+          div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("第 1–3 世代／自訂"),
           () => this.openSprites()),
         separator(),
-        row("hm-opt-fonts", "Fonts…",
-          div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("Region / Pixel / UI / Term"),
+        row("hm-opt-fonts", "字型…",
+          div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("地區／像素／介面／終端機"),
           () => this.openFonts()),
         separator(),
-        row("hm-opt-frame", "Window frame",
+        row("hm-opt-frame", "視窗外框",
           div().flex().items_center().gap(4)
             .child(pill("hm-opt-fr-prev", "◂", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.frame", ((n + 18) % 20) + 1); }))
             .child(div().w(48).flex().justify_center().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).child(`${n} / 20`))
@@ -348,84 +348,84 @@ export default class Options {
           () => this.setPreference("herdrmon.frame", (n % 20) + 1)),
       ],
       work: [
-        row("hm-opt-panes", "Panes",
+        row("hm-opt-panes", "終端機",
           div().flex().items_center().gap(3)
             .children(PANE_MODES.map((m) => pill(`hm-opt-pane-${m.key}`, m.label, (_e, cx) => {
               cx.stop_propagation();
               if (!this.demo && !checking()) setPaneMode(m.key);
             }, { active: curPaneMode === m.key, tip: m.tip }))),
-          stepPaneMode).tooltip("Terminal panes layout: Hidden (overworld only), Split (both), or Max (panes only)"),
+          stepPaneMode).tooltip("終端機版面：隱藏（只看世界）、並排（兩者）或最大（只看終端機）"),
         separator(),
-        row("hm-opt-sort", "Sort spaces",
+        row("hm-opt-sort", "空間排序",
           div().flex().items_center().gap(4)
             .child(pill("hm-opt-sort-prev", "◂", (_e, cx) => { cx.stop_propagation(); stepSort(-1); }))
             .child(div().w(56).flex().justify_center().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).child(sortCur.label))
             .child(pill("hm-opt-sort-next", "▸", (_e, cx) => { cx.stop_propagation(); stepSort(1); })),
-          () => stepSort(1)).tooltip("Order of spaces: Manual, Recent, Name, or Status (pinned always stay first)"),
+          () => stepSort(1)).tooltip("空間的順序：手動、最近、名稱或狀態（釘選的永遠在前）"),
         separator(),
-        row("hm-opt-panel-shortcuts", "Top-bar panels",
+        row("hm-opt-panel-shortcuts", "上方列面板",
           div().flex().items_center().gap(3)
-            .child(pill("hm-opt-panel-files", "Files", (_e, cx) => {
+            .child(pill("hm-opt-panel-files", "檔案", (_e, cx) => {
               cx.stop_propagation();
               this.setPreference(PANEL_SHORTCUTS_KEY, setPanelShortcut(panelShortcuts, "files", !panelShortcuts.files));
-            }, { active: panelShortcuts.files, tip: "Show Files in the top bar" }))
-            .child(pill("hm-opt-panel-changes", "Changes", (_e, cx) => {
+            }, { active: panelShortcuts.files, tip: "在上方列顯示「檔案」" }))
+            .child(pill("hm-opt-panel-changes", "變更", (_e, cx) => {
               cx.stop_propagation();
               this.setPreference(PANEL_SHORTCUTS_KEY, setPanelShortcut(panelShortcuts, "changes", !panelShortcuts.changes));
-            }, { active: panelShortcuts.changes, tip: "Show Changes in the top bar" })),
-          () => {}).tooltip("Optional shortcuts only; ctrl-shift-1/2 keep working when hidden"),
+            }, { active: panelShortcuts.changes, tip: "在上方列顯示「變更」" })),
+          () => {}).tooltip("只是捷徑；隱藏時 ctrl-shift-1/2 仍可使用"),
         // Their look only matters once a top-bar panel is on, so it sits right below them.
         ...(panelShortcuts.files || panelShortcuts.changes ? [
           separator(),
-          row("hm-opt-panel-style", "Files & Changes",
+          row("hm-opt-panel-style", "檔案與變更",
             div().flex().items_center().gap(3)
               .children(PANEL_STYLES.map((style) => pill(`hm-opt-panel-style-${style.key}`, style.label, (_e, cx) => {
                 cx.stop_propagation();
                 this.setPreference(PANEL_STYLE_KEY, style.key);
               }, { active: panelStyle === style.key, tip: style.tip }))),
-            stepPanelStyle).tooltip("How the Files and Changes panels look: Classic, a Bag list, or a whole Bag screen"),
+            stepPanelStyle).tooltip("檔案與變更面板的樣式：經典、背包清單或完整背包畫面"),
         ] : []),
         separator(),
-        row("hm-opt-global-view", "Global view",
+        row("hm-opt-global-view", "全域檢視",
           div().flex().items_center().gap(3)
             .children(GLOBAL_VIEWS.map((view) => pill(`hm-opt-global-view-${view.key}`, view.label, (_e, cx) => {
               cx.stop_propagation();
               this.setPreference(GLOBAL_VIEW_KEY, view.key);
             }, { active: globalView === view.key, tip: view.tip }))),
           () => this.setPreference(GLOBAL_VIEW_KEY, globalView === "pc" ? "sanctuary" : "pc"))
-          .tooltip("What N working (ctrl-shift-v) opens: the Route 117 Sanctuary or the PC Boxes"),
+          .tooltip("「N 工作中」（ctrl-shift-v）開啟的畫面：117 號道路保護區或電腦盒子"),
         separator(),
-        row("hm-opt-anim", "Animations",
-          pill("hm-opt-anim-pill", pref ? "On" : "Off", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.animations", !pref); }, { active: pref }),
+        row("hm-opt-anim", "動畫",
+          pill("hm-opt-anim-pill", pref ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.animations", !pref); }, { active: pref }),
           () => this.setPreference("herdrmon.animations", !pref)),
         separator(),
-        row("hm-opt-net", "PRs & git fetch",
-          pill("hm-opt-net-pill", netOn ? "On" : "Off", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.net", !netOn); }, { active: netOn, tip: netOn ? "PR checks & git fetch enabled" : "PR checks & git fetch disabled" }),
+        row("hm-opt-net", "PR 與 git fetch",
+          pill("hm-opt-net-pill", netOn ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.net", !netOn); }, { active: netOn, tip: netOn ? "PR 檢查與 git fetch 已開啟" : "PR 檢查與 git fetch 已關閉" }),
           () => this.setPreference("herdrmon.net", !netOn)),
         separator(),
-        row("hm-opt-agents", "Connect my agents",
-          pill("hm-opt-agents-pill", this.connecting ? "…" : connected ? "On" : "Off", (_e, cx) => { cx.stop_propagation(); toggleAgents(cx); },
-            { active: connected, tip: connected ? "Remove Herdrmon's hooks from your agents" : "Add Herdrmon's hooks to the agents on this computer" }),
+        row("hm-opt-agents", "連接我的 agent",
+          pill("hm-opt-agents-pill", this.connecting ? "…" : connected ? "開" : "關", (_e, cx) => { cx.stop_propagation(); toggleAgents(cx); },
+            { active: connected, tip: connected ? "從你的 agent 移除 Herdrmon 的 hook" : "在這台電腦的 agent 加入 Herdrmon 的 hook" }),
           (_e, cx) => toggleAgents(cx)),
         div().id("hm-opt-agents-note").px(10).pb(6).bg(P.sea)
           .child(copyText("hm-opt-agents-text", agentsNote, { size: 10.5, color: hooks.pending.length && connected ? P.gold : "#d4e8fc" })),
         separator(),
-        row("hm-opt-worktrees", "Agents use worktrees",
+        row("hm-opt-worktrees", "Agent 使用 worktree",
           div().flex().items_center().gap(6)
-            .when(noHooks, (e) => e.child(div().id("hm-opt-worktrees-nohooks").font_family(ui).text_size(uiSz(11)).text_color(P.gold).child("Connect agents first")))
-            .child(pill("hm-opt-worktrees-pill", worktreesOn ? "On" : "Off", (_e, cx) => { cx.stop_propagation(); this.setPreference(WORKTREES_KEY, !worktreesOn); }, { active: worktreesOn && !noHooks, tip: noHooks ? `No agent hooks are installed, so no agent gets this. ${HOOKS_HELP}` : worktreesOn ? "Agents do feature work in a git worktree" : "Agents work wherever they are started" })),
+            .when(noHooks, (e) => e.child(div().id("hm-opt-worktrees-nohooks").font_family(ui).text_size(uiSz(11)).text_color(P.gold).child("請先連接 agent")))
+            .child(pill("hm-opt-worktrees-pill", worktreesOn ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference(WORKTREES_KEY, !worktreesOn); }, { active: worktreesOn && !noHooks, tip: noHooks ? `還沒安裝 agent hook，所以不會套用到任何 agent。${HOOKS_HELP}` : worktreesOn ? "Agent 會在 git worktree 裡開發功能" : "Agent 在啟動時的資料夾工作" })),
           () => this.setPreference(WORKTREES_KEY, !worktreesOn)),
         div().id("hm-opt-worktrees-note").px(10).pb(6).bg(P.sea)
           .child(copyText("hm-opt-worktrees-text", noHooks
-            ? "Agents do feature and fix work in their own git worktree, under Herdr's worktree folder. Needs Connect my agents."
-            : "Agents do feature and fix work in their own git worktree, under Herdr's worktree folder. New sessions get it; OpenCode and Pi at their next prompt.",
+            ? "Agent 開發與修正時使用各自的 git worktree，放在 Herdr 的 worktree 資料夾。需要先連接 agent。"
+            : "Agent 開發與修正時使用各自的 git worktree，放在 Herdr 的 worktree 資料夾。新的 session 會套用；OpenCode 與 Pi 在下一次輸入時套用。",
           { size: 10.5, color: "#d4e8fc" })),
       ],
       sound: [
         musicBlock(),
         separator(),
-        row("hm-opt-sfx", "Sound effects",
-          pill("hm-opt-sfx-pill", sfxOn ? "On" : "Off", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.sfx", !sfxOn); }, { active: sfxOn, tip: "Play Herdr attention sounds (done / blocked) on agent events" }),
+        row("hm-opt-sfx", "音效",
+          pill("hm-opt-sfx-pill", sfxOn ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.sfx", !sfxOn); }, { active: sfxOn, tip: "agent 完成或卡住時播放 Herdr 提示音" }),
           () => this.setPreference("herdrmon.sfx", !sfxOn)),
       ],
       tools: () => {
@@ -438,47 +438,47 @@ export default class Options {
         return [
           this.trainerCard(),
           separator(),
-          row("hm-opt-shiny-odds", "Shiny odds",
-            pill("hm-opt-shiny-preset", SHINY_PRESETS[preset]?.label ?? `Custom 1/${odds}`, (_e, c) => {
+          row("hm-opt-shiny-odds", "異色機率",
+            pill("hm-opt-shiny-preset", SHINY_PRESETS[preset]?.label ?? `自訂 1/${odds}`, (_e, c) => {
               c.stop_propagation(); stepOdds();
-            }), stepOdds).tooltip("Cycle 1/128 → Emerald 1/8192 → Off. Changes apply to existing PID rolls."),
+            }), stepOdds).tooltip("依序切換 1/128 → 原版 1/8192 → 關。會套用到現有的 PID 結果。"),
           separator(),
-          row("hm-opt-ray-after-work", "Rayquaza after work",
-            pill("hm-opt-ray-after-work-pill", afterWork ? "On" : "Off", (_e, c) => {
+          row("hm-opt-ray-after-work", "收工時召喚 Rayquaza",
+            pill("hm-opt-ray-after-work-pill", afterWork ? "開" : "關", (_e, c) => {
               c.stop_propagation(); toggleAfterWork();
             }, { active: afterWork }), toggleAfterWork)
-            .tooltip("Also summon Rayquaza when the last working agent stops and nobody is blocked."),
+            .tooltip("最後一個工作中的 agent 停下、而且沒有人卡住時，也召喚 Rayquaza。"),
           separator(),
-          row("hm-opt-evolution-demo", "Play evolution demo",
-            pill("hm-opt-evolution-play", "Play", (_e, cx) => {
+          row("hm-opt-evolution-demo", "播放進化展示",
+            pill("hm-opt-evolution-play", "播放", (_e, cx) => {
               cx.stop_propagation();
               this.startEvolutionDemo();
-            }, { active: true, tip: "Preview shiny Treecko evolving into Grovyle" }), () => this.startEvolutionDemo())
-            .tooltip("Preview an evolution without modifying any live partners"),
+            }, { active: true, tip: "預覽異色 Treecko 進化成 Grovyle" }), () => this.startEvolutionDemo())
+            .tooltip("預覽進化，不會改動你的夥伴"),
           separator(),
-          row("hm-opt-sootopolis-demo", "Play Sootopolis demo",
+          row("hm-opt-sootopolis-demo", "播放 Sootopolis 展示",
             (() => {
               const demoActive = !this.demo && shared("herdrmon.sootopolisDemo")?.action === "play";
               return div().flex().items_center().gap(4)
-                .child(pill("hm-opt-sootopolis-play", demoActive ? "Replay" : "Play", (_e, cx) => {
+                .child(pill("hm-opt-sootopolis-play", demoActive ? "重播" : "播放", (_e, cx) => {
                   cx.stop_propagation();
                   this.startSootopolisDemo();
-                }, { active: true, tip: "Play the deterministic Groudon / Kyogre / Rayquaza Sootopolis sequence" }))
-                .when(demoActive, (e) => e.child(pill("hm-opt-sootopolis-stop", "Stop", (_e, cx) => {
+                }, { active: true, tip: "播放 Groudon／Kyogre／Rayquaza 的 Sootopolis 劇情" }))
+                .when(demoActive, (e) => e.child(pill("hm-opt-sootopolis-stop", "停止", (_e, cx) => {
                   cx.stop_propagation();
                   this.stopSootopolisDemo();
-                }, { tip: "Exit the Sootopolis demo and restore your previous view" })));
+                }, { tip: "離開展示，回到原本的畫面" })));
             })(),
             () => this.startSootopolisDemo())
-            .tooltip("Play the lore-accurate Sootopolis Legends demo without changing live terminals"),
+            .tooltip("播放忠於原作的 Sootopolis 傳說展示，不影響終端機"),
           separator(),
-          row("hm-opt-emu", "Play ROM…",
+          row("hm-opt-emu", "玩 ROM…",
             div().font_family(ui).text_size(uiSz(11)).text_color(activeEmu?.terminal ? P.gold : "#d4e8fc")
               .child(activeEmu?.terminal ? `${activeEmu.system}: ${clip(activeEmu.name, 16)}` : "GB · GBC · GBA"),
-            () => this.openEmulator()).tooltip("Play your own .gb / .gbc / .gba ROM inside Herdrmon"),
+            () => this.openEmulator()).tooltip("在 Herdrmon 裡玩你自己的 .gb／.gbc／.gba ROM"),
           separator(),
-          row("hm-opt-keys", "Key bindings…",
-            div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("Grouped shortcuts"),
+          row("hm-opt-keys", "快捷鍵…",
+            div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("分組列表"),
             () => this.openKeys()),
         ];
       },
@@ -489,7 +489,7 @@ export default class Options {
       .track_focus(this.focus)
       .on_key_down((e) => { if (e.key === "escape") closeOverlay(props()?.overlay); })
       .child(div().px(10).py(5).bg(P.versionLo).border_b(2).border_color(P.line)
-        .child(txt("HERDRMON SETTINGS", { size: 13, color: P.paper, shadow: P.line })))
+        .child(txt("HERDRMON 設定", { size: 13, color: P.paper, shadow: P.line })))
       .child(div().flex().gap(4).p(5).bg(P.seaLo).border_b(2).border_color(P.line)
         .children(OPTION_SECTIONS.map(sectionTab)))
       .child(div().flex().items_center().gap(6).px(10).py(4).bg(P.versionLo).border_b(1).border_color(P.line)

@@ -282,7 +282,7 @@ export default class World {
             if (!r || r.code !== 0 || !r.stdout) continue;
             const parsed = JSON.parse(r.stdout);
             const extracted = extractLastAgentMessage(parsed?.text ?? "", { status, maxChars: 240 });
-            const text = extracted || (status === "blocked" ? "Waiting for your command…" : "");
+            const text = extracted || (status === "blocked" ? "正在等待你的指令…" : "");
             const prev = this.speech[address];
             if (!prev || prev.text !== text || prev.status !== status) changed = true;
             this.speech[address] = { text, status, at: Date.now() };
@@ -433,7 +433,7 @@ export default class World {
     const width = this.size.width / zoom, height = this.size.height / zoom;
     const compact = !!this.dialogueContext?.split && height < 210;
     const padding = frameT() + (compact ? 1 : 4);
-    const menuWidth = (size) => 2 * padding + 14 + size * (1 + 0.8 * Math.max(...choices.map((choice) => choice.label.length)));
+    const menuWidth = (size) => 2 * padding + 14 + size * (1 + Math.max(...choices.map((choice) => choice.label.length)));
     const inset = (size, row) => 16 + 2 * padding + size + (row ? 2 + menuWidth(size) : 0);
     const naturalSize = compact && height < 132 ? Math.min(pxSz(16), 13) : pxSz(16);
     const row = compact && !!choices.length && dialogueCols(width, naturalSize * 0.72, inset(naturalSize, true)) >= 16;
@@ -884,12 +884,12 @@ export default class World {
       .child(div().min_w(0).children(wrapText(box.text, cols).map((line) => txt(line, { size, scale: false }))))
       .when(!!box.target, (e) => e.child(div().id("hm-evolution-stop").self_end().px(5).rounded(3)
         .bg(P.cream).border(1).border_color(P.line).cursor_pointer().hover((s) => s.bg(P.gold))
-        .tooltip(`Stop ${upper(monLabel(box.target.evoDisplay.from))}'s evolution`)
+        .tooltip(`停止 ${upper(monLabel(box.target.evoDisplay.from))} 的進化`)
         .on_mouse_down("left", stop).on_click((_e, cx) => {
           cx.stop_propagation();
           this.stopEvolution(box.target, cx);
         })
-        .child(txt("Stop (B)", { size: Math.max(10, size - 3), scale: false })))))
+        .child(txt("停止 (B)", { size: Math.max(10, size - 3), scale: false })))))
       .id("hm-dialogue-box").p(padding).on_mouse_down("left", stop)
       .on_click((_e, cx) => { if (box.target) this.focusEvolution(box.target, cx); }));
   }
@@ -934,7 +934,7 @@ export default class World {
       if (p.kind !== "agent") {
         if (wasKind === "agent" && p.kind === "shell" && p.ko) {
           sfxBlocked = true;
-          this.say(`Oh no! ${upper(p.ko.displaySpecies ?? p.ko.species)} fainted!`, now);
+          this.say(`糟了！${upper(p.ko.displaySpecies ?? p.ko.species)} 倒下了！`, now);
         }
         delete this.prev[p.address];
         continue;
@@ -949,7 +949,7 @@ export default class World {
         if (p.status === "done") sfxDone = true;
         const label = p.line && !p.evolveStopped ? monLabel(speciesAt(p.line, before)) : p.displaySpecies ?? p.species;
         const evolution = animated ? detectEvolution(p, before, after, now) : null;
-        this.say(`${upper(label)} grew to Lv. ${after}!`, now, { leadUntil: evolution?.at });
+        this.say(`${upper(label)} 升到 Lv. ${after} 了！`, now, { leadUntil: evolution?.at });
         if (evolution) {
           entries[p.address] = evolution;
           evoChanged = true;
@@ -957,7 +957,7 @@ export default class World {
       }
       if (p.status === "blocked") {
         sfxBlocked = true;
-        this.say(`${upper(p.displaySpecies ?? p.species)} is waiting for your command…`, now);
+        this.say(`${upper(p.displaySpecies ?? p.species)} 正在等待你的指令…`, now);
       }
     }
     if (evoChanged) setShared(EVOLVING_KEY, evolutionState(entries));
@@ -1113,7 +1113,7 @@ export default class World {
         restorePaneMode: cmd.restorePaneMode ?? null,
         rayAnnounced: false,
       };
-      this.say("A clash of titans awakens in Sootopolis!", now, { demo: true });
+      this.say("巨獸的對決在 Sootopolis 展開了！", now, { demo: true });
       if (animated) {
         const tickStep = (c) => {
           if (this.sootopolisDemo?.gen !== gen) return;
@@ -1140,7 +1140,7 @@ export default class World {
     if (stage.phase === "ray" && !this.sootopolisDemo.rayAnnounced) {
       this.sootopolisDemo.rayAnnounced = true;
       this.msgs = this.msgs.filter((m) => !m.demo);
-      this.say("RAYQUAZA descended from the sky! The weather cleared!", now, { demo: true });
+      this.say("RAYQUAZA 從天而降！天氣放晴了！", now, { demo: true });
     }
     return stage;
   }
@@ -1172,25 +1172,25 @@ export default class World {
         : this.renderSceneActor(item.sceneActor, anim)))
       .children(this.renderSceneEffects(frame, anim));
     const msg = this.demo ? { text: stage.phase === "ray"
-      ? "RAYQUAZA descended from the sky! The weather cleared!" : "A clash of titans awakens in Sootopolis!" } : this.messageAt(now, true);
+      ? "RAYQUAZA 從天而降！天氣放晴了！" : "巨獸的對決在 Sootopolis 展開了！" } : this.messageAt(now, true);
     const ui = uiFont();
     return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
       .on_size_change((size, c) => { this.size = size; c.notify(); })
       .child(mapEl)
       .when(frame.weather === "rain", (e) => e.children(this.rain(vw, vh, anim, false)))
       .child(div().id("hm-sootopolis-demo-badge").absolute().left(10).top(10).px(8).py(4).bg("#000000c0").border(2).border_color(P.gold)
-        .child(txt("SOOTOPOLIS · LEGENDS (DEMO)", { size: 13, color: P.paper, shadow: P.line })))
+        .child(txt("SOOTOPOLIS · 傳說（展示）", { size: 13, color: P.paper, shadow: P.line })))
       .child(div().id("hm-sootopolis-demo-controls").absolute().right(10).top(10).flex().items_center().gap(6)
         .child(div().id("hm-sootopolis-demo-replay").px(8).py(3).rounded(3).bg(P.seaLo).border(2).border_color(P.gold).cursor_pointer()
           .hover((s) => s.bg(P.seaHi))
           .on_mouse_down("left", (_e, c) => c.stop_propagation())
           .on_click((_e, c) => { this.startSootopolisDemo(); c.notify(); })
-          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).child("Replay")))
+          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).child("重播")))
         .child(div().id("hm-sootopolis-demo-exit").px(8).py(3).rounded(3).bg(P.blocked).border(2).border_color(P.line).cursor_pointer()
           .hover((s) => s.bg("#e84838"))
           .on_mouse_down("left", (_e, c) => c.stop_propagation())
           .on_click((_e, c) => { this.stopSootopolisDemo({ writeShared: true }); c.notify(); })
-          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).child("Exit"))))
+          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).child("離開"))))
       .when(!!msg, (e) => e.child(div().absolute().left(8).right(8).bottom(8).child(
         textWindow(X, this.frameN(), txt(msg.text, { size: 16 }).whitespace_normal()))));
   }
@@ -2057,9 +2057,9 @@ export default class World {
     return div().id("hm-arena-pages").absolute().right(8).top(8).flex().items_center().gap(4)
       .bg(P.seaLo).border(2).border_color(P.gold)
       .child(button("hm-arena-prev", "‹", -1))
-      .child(txt(`${frame.page + 1}/${frame.pages} · ${frame.offPage.length} off-page links`,
+      .child(txt(`${frame.page + 1}/${frame.pages} · ${frame.offPage.length} 條跨頁連線`,
         { size: 12, color: P.paper, shadow: P.line })
-        .tooltip(frame.offPage.map(({ a, b }) => `${a} ↔ ${b}`).join("\n") || "No links leave this page"))
+        .tooltip(frame.offPage.map(({ a, b }) => `${a} ↔ ${b}`).join("\n") || "沒有連到其他頁的連線"))
       .child(button("hm-arena-next", "›", 1));
   }
 
@@ -2165,26 +2165,26 @@ export default class World {
               .child("×"))))
         .child(div().px(8).py(5).flex().flex_col().gap(3)
           .child(div().font_family(ui).text_size(uiSz(11)).text_color(P.seaLo).truncate()
-            .child(`${sourceLabel}${sub.model ? ` · ${sub.model}` : ""} · parent ${sub.parent}`))
+            .child(`${sourceLabel}${sub.model ? ` · ${sub.model}` : ""} · 上層 ${sub.parent}`))
           .when(hasTask, (e) => e.child(div().font_family(ui).text_size(uiSz(11.5)).text_color(P.line).whitespace_normal()
             .child(clip(sub.task, 140)))))
         .child(div().px(7).py(4).bg(P.cream).border_t(1).border_color(P.shade).flex().items_center().justify_between().gap(4)
           .child(div().flex().items_center().gap(4)
-            .child(actionBtn("hm-subb-inspect", "Inspect", P.seaHi, P.paper, (e) => {
+            .child(actionBtn("hm-subb-inspect", "檢視", P.seaHi, P.paper, (e) => {
               if (!this.demo) openSubagentInspector(sub, { edition: X.key, anchor: e?.bounds ?? null });
-            }, "Open floating transcript/output inspector"))
-            .child(actionBtn("hm-subb-pane", "Pane ▸", P.seaLo, P.paper, () => {
+            }, "開啟浮動的對話紀錄／輸出視窗"))
+            .child(actionBtn("hm-subb-pane", "窗格 ▸", P.seaLo, P.paper, () => {
               if (!this.demo) openSubagentPane(sub, { edition: X.key, place: "right" });
-            }, isHook ? "Open transcript inspector in a split pane" : "Open sub-agent terminal in a split pane")))
+            }, isHook ? "在分割窗格開啟對話紀錄" : "在分割窗格開啟 subagent 終端機")))
           .child(div().flex().items_center().gap(4)
-            .child(actionBtn("hm-subb-reply", "Reply…", P.versionLo, P.paper, (e) => {
+            .child(actionBtn("hm-subb-reply", "回覆…", P.versionLo, P.paper, (e) => {
               dialogWithSubagent(sub, { edition: X.key, anchor: e?.bounds ?? null, demo: this.demo });
-            }, isHook ? `Send message to parent (${sub.parent})` : `Send message to ${sub.subagentId}`))
-            .child(actionBtn("hm-subb-stop", "Stop", "#9c3024", P.paper, async (_e, c) => {
+            }, isHook ? `傳訊息給上層（${sub.parent}）` : `傳訊息給 ${sub.subagentId}`))
+            .child(actionBtn("hm-subb-stop", "停止", "#9c3024", P.paper, async (_e, c) => {
               if (!this.demo) await stopSubagent(sub);
               this.selectedSub = null;
               c?.notify?.();
-            }, isHook ? `Interrupt parent turn (${sub.parent})` : `Interrupt sub-agent ${sub.subagentId}`)))))];
+            }, isHook ? `中斷上層 agent（${sub.parent}）` : `中斷 subagent ${sub.subagentId}`)))))];
   }
 
   renderPlayer(target, ps, look, anim) {
@@ -2376,7 +2376,7 @@ export default class World {
     let el = div().id(actor.id).absolute().left(left).top(top).child(body);
     if (actor.subParent && actor.person) {
       el = el.on_mouse_down("left", (_e, cx) => cx?.stop_propagation?.())
-        .tooltip(`${actor.person.name || shortSubId(actor.person)} · ${actor.person.status}\nClick for actions (open pane, reply, stop)`);
+        .tooltip(`${actor.person.name || shortSubId(actor.person)} · ${STATE[actor.person.status]?.word ?? actor.person.status}\n點擊顯示動作（開啟窗格、回覆、停止）`);
     }
     if (focus) el = el.cursor_pointer().on_click(focus);
     if (anim && !evolving && (actor.mode === "roam" || actor.sprite === "rayquaza")) {
@@ -2540,7 +2540,7 @@ export default class World {
       const subTarget = allowEncounters ? subBattle(sub, s, i, interactingVisible) : null;
       const subFace = interactionFaces.get(sub.address) ?? subFaceAt(s, sb, subTarget, playerPos, allowEncounters);
       out.push(div().id(`${id}-s${i}`).absolute().left(sx).top(sy).cursor_pointer()
-        .tooltip(`${sub.name || shortSubId(sub)} · ${sub.status}\nClick for actions (open pane, reply, stop)`)
+        .tooltip(`${sub.name || shortSubId(sub)} · ${STATE[sub.status]?.word ?? sub.status}\n點擊顯示動作（開啟窗格、回覆、停止）`)
         .on_mouse_down("left", (_e, c) => c?.stop_propagation?.())
         .on_click((_e, c) => {
           c?.stop_propagation?.();

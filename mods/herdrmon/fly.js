@@ -26,7 +26,7 @@ export default class Fly {
     this.query = "";
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
-    this.input = InputState.new({ placeholder: "Filter space, town, branch, PR…" });
+    this.input = InputState.new({ placeholder: "篩選空間、城鎮、分支、PR…" });
     this.input.on("change", () => {
       this.query = String(this.input.value() ?? "");
       this.sel = 0;
@@ -128,7 +128,7 @@ export default class Fly {
       const town = this.X.towns[0];
       return div().id("hm-fly").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line)
         .child(div().px(10).py(6).bg(P.versionLo).border_b(2).border_color(P.line)
-          .child(txt(`${this.X.region} TOWN MAP · FLY`, { size: 16, color: P.paper, shadow: P.line })))
+          .child(txt(`${this.X.region} 城鎮地圖 · 飛行`, { size: 16, color: P.paper, shadow: P.line })))
         .child(div().flex().items_center().gap(10).p(10)
           .child(div().id("hm-check-fly-map").w(120).h(80).bg("#2468b8").border(2).border_color(P.line)
             .child(div().m(24).w(16).h(16).bg(P.gold).border(2).border_color(P.paper)))
@@ -171,7 +171,7 @@ export default class Fly {
         return div().id(`hm-fly-pin-${t.key}`).absolute().left(pos.x * CELL + 2).top(pos.y * CELL + 2).w(CELL - 4).h(CELL - 4)
           .bg(fill).border(2).border_color(hasActive && !visitingSootopolis ? P.paper : P.line).rounded(2)
           .when(!!group, (e) => e.cursor_pointer().hover((s) => s.border_color(P.gold)).on_click(() => this.flyTo(group.target)))
-          .tooltip(here.length ? `${t.name}: ${here.map((s) => s.name).join(", ")}` : `${t.name} (empty)`)
+          .tooltip(here.length ? `${t.name}: ${here.map((s) => s.name).join(", ")}` : `${t.name}（空的）`)
           .when(here.length > 1, (e) => e.child(div().size_full().flex().items_center().justify_center()
             .font_family(uiFont()).text_size(uiSz(9)).text_color(P.line).child(String(here.length))))
           .when(hasBlocked, (e) => e.child(div().absolute().right(-4).top(-5).w(8).h(8).rounded(4).bg(P.blocked).border(1).border_color(P.paper)));
@@ -182,7 +182,7 @@ export default class Fly {
         .border(2).border_color(visitingSootopolis || legendsActive ? P.paper : P.line).rounded(2)
         .cursor_pointer().hover((s) => s.border_color(P.gold))
         .on_click(() => this.flyToSootopolis())
-        .tooltip(legendsActive ? "SOOTOPOLIS CITY · Legends arbitration active" : "SOOTOPOLIS CITY · Fly to Sootopolis"));
+        .tooltip(legendsActive ? "SOOTOPOLIS CITY · 傳說對決進行中" : "SOOTOPOLIS CITY · 飛往 Sootopolis"));
 
     const ui = uiFont();
     const prToneColor = { merged: "#c084fc", closed: P.blocked, draft: "#9aa4b2", pass: P.working, pending: P.gold, fail: P.blocked, open: "#78c0f8", gold: P.gold, dim: "#9aa4b2" };
@@ -199,7 +199,7 @@ export default class Fly {
             .child(txt(dest.name, { size: 14, color: P.paper, shadow: P.line }))
             .child(div().px(4).rounded(3).bg(P.line).font_family(ui).text_size(uiSz(10))
               .text_color(legendsActive ? P.blocked : "#48c8a8")
-              .child(legendsActive ? "LEGENDS" : "DESTINATION")))
+              .child(legendsActive ? "傳說" : "目的地")))
           .child(div().font_family(ui).text_size(uiSz(11)).text_color("#a8c0d8").truncate().child(dest.subtitle)));
     };
     const worst = (rows) => ["blocked", "working", "done", "idle"].find((st) => rows.some((r) => r.w.status === st)) ?? null;
@@ -215,12 +215,12 @@ export default class Fly {
           .cursor_pointer().rounded(3).hover((s) => s.bg(P.seaLo))
           .font_family(ui).text_size(uiSz(15)).text_color(P.gold)
           .on_click((_e, cx) => { cx.stop_propagation(); this.toggleTown(town.key, cx); })
-          .tooltip(open ? "Hide spaces" : "Show spaces")
+          .tooltip(open ? "隱藏空間" : "顯示空間")
           .child(open ? "▾" : "▸"))
         .child(div().flex_1().min_w(0).flex().flex_col().gap(1)
           .child(txt(upper(town.name), { size: 14, color: P.paper, shadow: P.line }))
           .child(div().font_family(ui).text_size(uiSz(11)).text_color("#a8c0d8").truncate()
-            .child(`${rows.length} space${rows.length === 1 ? "" : "s"} · ${target.ghost ? `opens ${target.w.name}` : `flies to ${target.w.name}`}`)))
+            .child(`${rows.length} 個空間 · ${target.ghost ? `開啟 ${target.w.name}` : `飛往 ${target.w.name}`}`)))
         .when(!!status, (e) => e.child(spaceStatus(X, status, `hm-fltown-${town.key}`, anim)));
     };
     const rowEl = (r, i) => {
@@ -244,7 +244,7 @@ export default class Fly {
             .when(!!tail, (e) => e.child(div().min_w(0).truncate().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child(tail)))
             .when(!!gb, (e) => e.child(div().px(4).rounded(3).bg(P.line).font_family(ui).text_size(uiSz(10)).text_color(prToneColor[gb.tone] ?? P.paper).child(gb.text))))
           .child(div().font_family(ui).text_size(uiSz(11)).text_color("#a8c0d8").truncate()
-            .child(r.ghost ? "Not open · fly here to open a terminal" : `${t?.name ?? "HOENN"}${route ? ` · ${route}` : ""}`)))
+            .child(r.ghost ? "未開啟 · 飛過去會開啟終端機" : `${t?.name ?? "HOENN"}${route ? ` · ${route}` : ""}`)))
         .when(!!w.status, (e) => e.child(spaceStatus(X, w.status, `hm-flst-${w.id}`, anim)));
     };
 
@@ -268,18 +268,18 @@ export default class Fly {
         }
       })
       .child(div().flex().items_center().justify_between().px(10).py(6).bg(P.versionLo).border_b(2).border_color(P.line)
-        .child(txt(`${X.region} TOWN MAP · FLY`, { size: 16, color: P.paper, shadow: P.line }))
-        .child(div().font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child(`${all.length} spaces`)))
+        .child(txt(`${X.region} 城鎮地圖 · 飛行`, { size: 16, color: P.paper, shadow: P.line }))
+        .child(div().font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child(`${all.length} 個空間`)))
       .child(div().flex().items_center().gap(10).p(8).bg(P.seaLo).border_b(2).border_color(P.line)
         .child(mapBox)
         .child(div().flex_1().min_w(0).flex().flex_col().gap(6)
-          .child(txt("PICK A TOWN", { size: 14, color: P.gold, shadow: P.line }))
+          .child(txt("選擇城鎮", { size: 14, color: P.gold, shadow: P.line }))
           .child(div().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).whitespace_normal()
-            .child("Click a town to fly there; ▸ shows its spaces. Filter below (↑ ↓ ← → Enter Esc)."))
+            .child("點城鎮就會飛過去；▸ 顯示它的空間。可在下方篩選（↑ ↓ ← → Enter Esc）。"))
           .child(Input.new(this.input).h(28).px(8).rounded(4).border(2).border_color(P.line).bg(P.paper).text_size(uiSz(12)).text_color(P.ink))))
       .child(div().id("hm-fly-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll)
         .children(listRows.length
           ? listRows
-          : [div().p(16).font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child("No matching spaces.")]));
+          : [div().p(16).font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child("沒有符合的空間。")]));
   }
 }

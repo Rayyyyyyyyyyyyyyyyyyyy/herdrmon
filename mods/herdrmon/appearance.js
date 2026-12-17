@@ -4,21 +4,21 @@
 export const COLORWAYS = Object.freeze({
   green: Object.freeze({
     key: "green",
-    label: "Emerald",
+    label: "綠寶石",
     bright: "#38b870",
     chrome: "#186840",
     dim: "#1b5839",
   }),
   red: Object.freeze({
     key: "red",
-    label: "Ruby",
+    label: "紅寶石",
     bright: "#e84838",
     chrome: "#883028",
     dim: "#682820",
   }),
   blue: Object.freeze({
     key: "blue",
-    label: "Sapphire",
+    label: "藍寶石",
     bright: "#3888f8",
     chrome: "#184878",
     dim: "#183860",

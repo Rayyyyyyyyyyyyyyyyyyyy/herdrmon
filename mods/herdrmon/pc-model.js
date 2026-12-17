@@ -3,8 +3,8 @@
 
 export const GLOBAL_VIEW_KEY = "herdrmon.globalView";
 export const GLOBAL_VIEWS = Object.freeze([
-  { key: "sanctuary", label: "Sanctuary", tip: "Route 117 Sanctuary: every agent on one meadow" },
-  { key: "pc", label: "PC", tip: "PC Boxes: every agent in 6 × 5 Boxes, like Lanette's PC" },
+  { key: "sanctuary", label: "保護區", tip: "117 號道路保護區：所有 agent 在同一片草原" },
+  { key: "pc", label: "電腦盒子", tip: "電腦盒子：所有 agent 放在 6 × 5 的盒子裡" },
 ]);
 export const normalizeGlobalView = (value) => GLOBAL_VIEWS.some(({ key }) => key === value) ? value : "sanctuary";
 
@@ -37,7 +37,7 @@ export function pcBoxes(groups, grouping = "none") {
     for (let part = 0; part < chunks; part++) {
       const members = people.slice(part * BOX_SLOTS, (part + 1) * BOX_SLOTS);
       const index = boxes.length;
-      const name = grouping === "none" ? `BOX ${index + 1}` : `${group.label}${part ? ` ${part + 1}` : ""}`;
+      const name = grouping === "none" ? `盒子 ${index + 1}` : `${group.label}${part ? ` ${part + 1}` : ""}`;
       const town = grouping === "none" ? null : people[0]?.townKey;
       boxes.push({
         key: `${group.key}:${part}`,
@@ -49,17 +49,17 @@ export function pcBoxes(groups, grouping = "none") {
       });
     }
   }
-  return boxes.length ? boxes : [{ key: "empty", name: "BOX 1", wallpaper: DEFAULT_WALLPAPERS[0],
+  return boxes.length ? boxes : [{ key: "empty", name: "盒子 1", wallpaper: DEFAULT_WALLPAPERS[0],
     slots: Array(BOX_SLOTS).fill(null), count: 0, needs: 0 }];
 }
 
 /** Gen 3 markings, read as status: ● working, ▲ needs you, ■ done, ♥ shiny. */
 export function pcMarks(person) {
   return [
-    { glyph: "●", on: person?.status === "working", tip: "Working" },
-    { glyph: "▲", on: needsYou(person), tip: "Needs you" },
-    { glyph: "■", on: person?.status === "done", tip: "Done" },
-    { glyph: "♥", on: !!person?.shiny, tip: "Shiny" },
+    { glyph: "●", on: person?.status === "working", tip: "工作中" },
+    { glyph: "▲", on: needsYou(person), tip: "需要你" },
+    { glyph: "■", on: person?.status === "done", tip: "完成" },
+    { glyph: "♥", on: !!person?.shiny, tip: "異色" },
   ];
 }
 

@@ -226,7 +226,7 @@ function extractWorkingFallback(lines) {
     const t = lines[i].trim();
     if (!t || RULE_RE.test(t) || BRAILLE_SPINNER_RE.test(t) || /^[─━═|┌├└│─┬┴┼┐┤┘]+$/.test(t)) continue;
     if (/^[▎|]\s/.test(t) || /^…\s+\d+\s+/.test(t)) continue;
-    if (/^\$\s+/.test(t)) return `Running: ${t.replace(/^\$\s+/, "")}`;
+    if (/^\$\s+/.test(t)) return `執行中：${t.replace(/^\$\s+/, "")}`;
     if (/^(?:Running|Ran|Read|Edited|Created|Updated|Wrote|Grepped|Globbed|Explored|Monitoring|Waited for|Finished)\b/i.test(t)) {
       return t;
     }

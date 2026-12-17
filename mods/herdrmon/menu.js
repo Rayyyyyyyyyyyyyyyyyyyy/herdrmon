@@ -20,26 +20,26 @@ export default class SpaceMenu {
     const shut = new Set(JSON.parse(JSON.stringify(p.shutList ?? [])));
     const list = [];
     if (p.ghost) {
-      list.push([p.pinned ? "Unpin space" : "Pin space", () => this.togglePin(p.pinKey)]);
-      list.push([p.shut ? "Expand worktrees" : "Collapse worktrees", () => this.toggleShut(p.key, p.shut)]);
-      if (p.folder) list.push([`Open ${p.name ?? "repo"}`, () => run("space.new", { folder: p.folder, machine: p.machine ?? "" })]);
-      list.push(["New worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: p.first, folder: p.folder ?? undefined, action: "new" } })]);
+      list.push([p.pinned ? "取消釘選" : "釘選空間", () => this.togglePin(p.pinKey)]);
+      list.push([p.shut ? "展開 worktree" : "收合 worktree", () => this.toggleShut(p.key, p.shut)]);
+      if (p.folder) list.push([`開啟 ${p.name ?? "repo"}`, () => run("space.new", { folder: p.folder, machine: p.machine ?? "" })]);
+      list.push(["新增 worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: p.first, folder: p.folder ?? undefined, action: "new" } })]);
       return list;
     }
-    list.push([p.pinned ? "Unpin space" : "Pin space", () => this.togglePin(p.pinKey)]);
-    if (p.collapsible) list.push([p.shut ? "Expand worktrees" : "Collapse worktrees", () => this.toggleShut(p.key, p.shut)]);
-    if (p.prUrl) list.push([`Open PR #${p.prNum} in browser`, () => openUrl(p.prUrl)]);
+    list.push([p.pinned ? "取消釘選" : "釘選空間", () => this.togglePin(p.pinKey)]);
+    if (p.collapsible) list.push([p.shut ? "展開 worktree" : "收合 worktree", () => this.toggleShut(p.key, p.shut)]);
+    if (p.prUrl) list.push([`在瀏覽器開啟 PR #${p.prNum}`, () => openUrl(p.prUrl)]);
     if (p.git) {
-      list.push(["New worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: p.id, action: "new" } })]);
-      list.push(["Open worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: p.id, action: "open" } })]);
+      list.push(["新增 worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: p.id, action: "new" } })]);
+      list.push(["開啟 worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: p.id, action: "open" } })]);
     }
-    list.push(["Rename space…", () => run("space.rename", { id: p.id })]);
-    list.push([netEnabled() ? "PRs & git fetch: On" : "PRs & git fetch: Off", () => setShared("herdrmon.net", !netEnabled())]);
+    list.push(["重新命名空間…", () => run("space.rename", { id: p.id })]);
+    list.push([netEnabled() ? "PR 與 git fetch：開" : "PR 與 git fetch：關", () => setShared("herdrmon.net", !netEnabled())]);
     list.push(["—"]);
     if (p.linked) {
-      list.push(["Remove worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: p.id, action: "remove" } }), true]);
+      list.push(["移除 worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: p.id, action: "remove" } }), true]);
     }
-    list.push([this.armedClose ? "Click again to close space" : "Close space", (cx) => {
+    list.push([this.armedClose ? "再點一次關閉空間" : "關閉空間", (cx) => {
       if (!this.armedClose) {
         this.armedClose = true;
         cx.timer.after(3000, (cx) => { this.armedClose = false; cx.notify(); });

@@ -205,7 +205,7 @@ export default class SubagentView {
               .child(div().px(4).py(0).rounded(3).bg(P.seaLo).border(1).border_color("#4a88c8")
                 .child(div().font_family(ui).text_size(uiSz(10)).text_color("#c8dcf0").child(shortId))))
             .child(div().font_family(ui).text_size(uiSz(10.5)).text_color("#d4e8fc").truncate()
-              .child([isHook ? sourceLabel : "hc terminal", sub.model || null, elapsed ? `elapsed ${elapsed}` : null].filter(Boolean).join(" · ")))))
+              .child([isHook ? sourceLabel : "hc terminal", sub.model || null, elapsed ? `已過 ${elapsed}` : null].filter(Boolean).join(" · ")))))
         .child(div().flex().items_center().gap(5).flex_none()
           .child(div().px(6).py(1).rounded(3).bg(st.color).border(1).border_color(P.line)
             .child(div().font_family(ui).text_size(uiSz(10.5)).text_color(P.line).child(st.word)))
@@ -220,8 +220,8 @@ export default class SubagentView {
         .when(entries.length === 0, (e) => e.child(div().p(8).rounded(4).bg(P.seaLo).border(1).border_color("#4a88c8")
           .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#c8dcf0").whitespace_normal()
             .child(isHook
-              ? (sub.transcriptPath ? "Waiting for subagent transcript entries…" : "No transcript path recorded yet for this subagent.")
-              : "Waiting for terminal output…"))))
+              ? (sub.transcriptPath ? "等待 subagent 的對話紀錄…" : "這個 subagent 還沒有對話紀錄。")
+              : "等待終端機輸出…"))))
         .children(entries.map((entry, idx) => div().id(`hm-subv-e-${idx}`).flex_none().px(7).py(4).rounded(4)
           .bg(entry.kind === "text" ? P.paper : P.seaLo)
           .border(1).border_color(entry.kind === "text" ? P.shade : "#3e76b0")
@@ -234,36 +234,36 @@ export default class SubagentView {
         .child(copyText(`hm-subv-note-${sub.subagentId}`, this.actionNote, { size: 10.5, color: P.gold }))))
       .child(div().flex_none().px(8).py(6).bg(P.seaLo).border_t(2).border_color(P.line).flex().items_center().justify_between().gap(6)
         .child(div().flex().items_center().gap(5)
-          .when(!inPane, (e) => e.child(btn("hm-subv-pane", "Open pane ▸", P.seaHi, P.paper, () => {
+          .when(!inPane, (e) => e.child(btn("hm-subv-pane", "開啟窗格 ▸", P.seaHi, P.paper, () => {
             if (p.overlay) closeOverlay(p.overlay);
             openSubagentPane(sub, { edition: X.key, place: "right" });
-          }, isHook ? "Open this subagent inspector in a split pane" : "Open this sub-agent terminal in a split pane")))
-          .child(btn("hm-subv-parent", "Parent", P.seaHi, P.paper, () => {
+          }, isHook ? "在分割窗格開啟這個檢視" : "在分割窗格開啟這個 subagent 終端機")))
+          .child(btn("hm-subv-parent", "上層", P.seaHi, P.paper, () => {
             if (sub.parent) run("agent.focus", { terminal: sub.parent });
-          }, `Focus parent agent (${sub.parent})`))
-          .child(btn("hm-subv-reply", "Reply…", P.versionLo, P.paper, (e) => {
+          }, `切到上層 agent（${sub.parent}）`))
+          .child(btn("hm-subv-reply", "回覆…", P.versionLo, P.paper, (e) => {
             dialogWithSubagent(sub, { edition: X.key, anchor: e.bounds ?? null, demo: this.demo });
-          }, isHook ? `Send a message to parent agent (${sub.parent})` : `Send a message directly to ${sub.subagentId}`)))
+          }, isHook ? `傳訊息給上層 agent（${sub.parent}）` : `直接傳訊息給 ${sub.subagentId}`)))
         .child(div().flex().items_center().gap(5)
-          .child(btn("hm-subv-stop", isHook ? "Interrupt parent" : "Stop", "#9c3024", P.paper, async (_e, cx) => {
+          .child(btn("hm-subv-stop", isHook ? "中斷上層" : "停止", "#9c3024", P.paper, async (_e, cx) => {
             const ok = await stopSubagent(sub);
             this.actionNote = ok
-              ? (isHook ? `Sent interrupt to parent ${sub.parent}.` : `Sent interrupt to ${sub.subagentId}.`)
-              : "Interrupt failed.";
+              ? (isHook ? `已對上層 ${sub.parent} 送出中斷。` : `已對 ${sub.subagentId} 送出中斷。`)
+              : "中斷失敗。";
             cx.notify();
-          }, isHook ? "In-process subagents share the parent process — sends Esc/interrupt to parent" : `Send interrupt to ${sub.subagentId}`))
-          .when(!isHook, (e) => e.child(btn("hm-subv-kill", "Kill", P.blocked, P.line, async (_e, cx) => {
+          }, isHook ? "這類 subagent 與上層共用行程 — 會對上層送出 Esc／中斷" : `對 ${sub.subagentId} 送出中斷`))
+          .when(!isHook, (e) => e.child(btn("hm-subv-kill", "強制結束", P.blocked, P.line, async (_e, cx) => {
             const ok = await stopSubagent(sub, { kill: true });
-            this.actionNote = ok ? `Killed ${sub.subagentId}.` : "Kill failed.";
+            this.actionNote = ok ? `已結束 ${sub.subagentId}。` : "強制結束失敗。";
             cx.notify();
-          }, `Terminate sub-agent ${sub.subagentId}`)))
-          .when(isHook, (e) => e.child(btn("hm-subv-dismiss", "Hide", P.seaHi, P.paper, async () => {
+          }, `結束 subagent ${sub.subagentId}`)))
+          .when(isHook, (e) => e.child(btn("hm-subv-dismiss", "隱藏", P.seaHi, P.paper, async () => {
             await subagentsStore.dismiss(sub.parent, sub.subagentId);
             if (p.overlay) closeOverlay(p.overlay);
             else if (p.pane) run("pane.close", { pane: p.pane });
-          }, "Hide this subagent from TEAM and the overworld")))
-          .when(inPane && !!p.pane, (e) => e.child(btn("hm-subv-close-pane", "Close", P.seaHi, P.paper, () => {
+          }, "從隊伍與世界隱藏這個 subagent")))
+          .when(inPane && !!p.pane, (e) => e.child(btn("hm-subv-close-pane", "關閉", P.seaHi, P.paper, () => {
             run("pane.close", { pane: p.pane });
-          }, "Close this inspector pane")))));
+          }, "關閉這個檢視窗格")))));
   }
 }

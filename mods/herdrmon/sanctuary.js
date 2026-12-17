@@ -39,6 +39,8 @@ const BUSY_KEY = "herdrmon.sanctuaryBusy";
 const BACK_KEY = "herdrmon.sanctuaryBack";
 const FILTER_KEY = "herdrmon.sanctuaryFilter";
 const GROUP_KEY = "herdrmon.sanctuaryGroup";
+const FILTER_ZH = { all: "全部", blocked: "需要你", working: "工作中" };
+const GROUP_ZH = { none: "不分組", space: "空間", town: "城鎮" };
 const stop = (_event, cx) => cx.stop_propagation();
 const headerButton = (id, label, onClick, tip) => div().id(id).px(7).py(2).bg(P.seaLo).border(1).border_color(P.line).rounded(3)
   .cursor_pointer().hover((state) => state.bg(P.seaHi).border_color(P.gold)).on_mouse_down("left", stop).on_click(onClick)
@@ -151,7 +153,7 @@ export default class Sanctuary {
             const result = await hc(["read", address, "--lines", "160", "--json"]);
             if (result?.code !== 0 || !result?.stdout) continue;
             const text = extractLastAgentMessage(JSON.parse(result.stdout)?.text ?? "", { status, maxChars: 220 })
-              || (status === "blocked" ? "Waiting for your command…" : "");
+              || (status === "blocked" ? "正在等待你的指令…" : "");
             if (this.speech[address]?.text !== text || this.speech[address]?.status !== status) changed = true;
             this.speech[address] = { text, status, at: Date.now() };
           } catch { /* terminal may have closed */ }
@@ -526,9 +528,9 @@ export default class Sanctuary {
     if (!person) return null;
     const X = this.X, n = X.frameN(), size = 16;
     const name = person.displaySpecies ?? person.species;
-    const said = this.speech[person.address]?.text || (person.status === "blocked" ? `${name} needs you!`
-      : `${name} is ${STATE[person.status]?.word?.toLowerCase() ?? "resting"}.`);
-    const menuW = 2 * (frameT() + 4) + 14 + size * (1 + 0.8 * Math.max(...DEFAULT_CHOICES.map((c) => c.label.length)));
+    const said = this.speech[person.address]?.text || (person.status === "blocked" ? `${name} 需要你！`
+      : `${name} ${STATE[person.status]?.word ?? "休息中"}。`);
+    const menuW = 2 * (frameT() + 4) + 14 + size * (1 + Math.max(...DEFAULT_CHOICES.map((c) => c.label.length)));
     const lines = wrapText(`${upper(person.tabName || person.name)}: ${said}`, dialogueCols(vw - menuW - 24, size * 0.72));
     const shown = lines.slice(0, LINES_PER_PAGE);
     if (lines.length > LINES_PER_PAGE) shown[LINES_PER_PAGE - 1] = clip(`${shown[LINES_PER_PAGE - 1]}…`, shown[LINES_PER_PAGE - 1].length);
@@ -574,15 +576,15 @@ export default class Sanctuary {
       })
       .child(div().flex_none().h(HEADER).px(10).flex().items_center().justify_between().gap(8).bg(P.versionLo).border_b(2).border_color(P.line)
         .child(div().flex().items_center().gap(8).min_w(0)
-          .child(txt("LANETTE'S PC", { size: 15, color: P.paper, shadow: P.line }))
+          .child(txt("LANETTE 的電腦", { size: 15, color: P.paper, shadow: P.line }))
           .child(div().font_family(uiFont()).text_size(uiSz(10.5)).text_color(P.gold).truncate().child(info)))
         .child(div().flex().items_center().gap(5).flex_none()
-          .child(headerButton("hm-sanc-filter", `Filter: ${filter}`, (_event, c) => this.cycleState(FILTER_KEY, SANCTUARY_FILTERS, filter, c), "F · All / Blocked / Working"))
-          .child(headerButton("hm-sanc-group", `Group: ${grouping}`, (_event, c) => this.cycleState(GROUP_KEY, SANCTUARY_GROUPS, grouping, c), "G · Boxes: none / per space / per town"))
-          .child(headerButton("hm-view-switch", "⇄ Sanctuary", (_event, c) => this.switchView(c), "V · Show the Route 117 Sanctuary instead"))
-          .child(headerButton("hm-pc-jump", "Jump", (_event, c) => { this.pcMenu = { kind: "jump", index: this.pcBox ?? 0 }; c.notify(); }, "J · Jump to another Box"))
-          .when(!this.demo, (element) => element.child(headerButton("hm-sanc-space", own?.active ? "↩ Back" : "⧉ Space", (_event, c) => toggleSanctuarySpace(X, c), "Toggle dedicated Pokemons space")))
-          .when(!!overlay, (element) => element.child(headerButton("hm-sanc-close", "✕", () => closeOverlay(overlay), "Close")))))
+          .child(headerButton("hm-sanc-filter", `篩選：${FILTER_ZH[filter] ?? filter}`, (_event, c) => this.cycleState(FILTER_KEY, SANCTUARY_FILTERS, filter, c), "F · 全部／需要你／工作中"))
+          .child(headerButton("hm-sanc-group", `分組：${GROUP_ZH[grouping] ?? grouping}`, (_event, c) => this.cycleState(GROUP_KEY, SANCTUARY_GROUPS, grouping, c), "G · 盒子：不分組／依空間／依城鎮"))
+          .child(headerButton("hm-view-switch", "⇄ 保護區", (_event, c) => this.switchView(c), "V · 改看 117 號道路保護區"))
+          .child(headerButton("hm-pc-jump", "跳到", (_event, c) => { this.pcMenu = { kind: "jump", index: this.pcBox ?? 0 }; c.notify(); }, "J · 跳到另一個盒子"))
+          .when(!this.demo, (element) => element.child(headerButton("hm-sanc-space", own?.active ? "↩ 返回" : "⧉ 空間", (_event, c) => toggleSanctuarySpace(X, c), "切換專用的 Pokemons 空間")))
+          .when(!!overlay, (element) => element.child(headerButton("hm-sanc-close", "✕", () => closeOverlay(overlay), "關閉")))))
       .child(body);
   }
 
@@ -616,7 +618,7 @@ export default class Sanctuary {
     const grouping = normalizeSanctuaryGroup(this.demo ? "none" : shared(GROUP_KEY));
     const filtered = filterSanctuary(fullHerd, filter);
     const grouped = groupSanctuary(filtered, grouping);
-    const groups = grouped.length ? grouped : [{ key: "all", label: "Pasture", people: [] }];
+    const groups = grouped.length ? grouped : [{ key: "all", label: "牧場", people: [] }];
     this.view = normalizeGlobalView(this.demo ? this.demoView : shared(GLOBAL_VIEW_KEY));
     if (this.view === "pc") return this.renderPCView({ groups, grouping, filter, filtered, fullHerd, allSpaces });
     const map = X.art.locations?.[X.sanctuaryLocation] ?? X.art.towns[X.towns[0].key];
@@ -713,18 +715,18 @@ export default class Sanctuary {
       })
       .child(div().flex_none().h(HEADER).px(10).flex().items_center().justify_between().gap(8).bg(P.versionLo).border_b(2).border_color(P.line)
         .child(div().flex().items_center().gap(8).min_w(0)
-          .child(txt("POKéMON SANCTUARY", { size: 15, color: P.paper, shadow: P.line }))
+          .child(txt("寶可夢保護區", { size: 15, color: P.paper, shadow: P.line }))
           .child(div().font_family(ui).text_size(uiSz(10.5)).text_color(P.gold).truncate()
-            .child(`${page.groupLabel} · PASTURE ${this.page + 1}/${pages.length} · ${filtered.length}/${fullHerd.length}`)))
+            .child(`${page.groupLabel} · 牧場 ${this.page + 1}/${pages.length} · ${filtered.length}/${fullHerd.length}`)))
         .child(div().flex().items_center().gap(5).flex_none()
-          .child(button("hm-view-switch", "⇄ PC", (_event, c) => this.switchView(c), "V · Show the PC Boxes instead"))
-          .child(button("hm-sanc-filter", `Filter: ${filter}`, (_event, c) => this.cycleState(FILTER_KEY, SANCTUARY_FILTERS, filter, c), "F · All / Blocked / Working"))
-          .child(button("hm-sanc-group", `Group: ${grouping}`, (_event, c) => this.cycleState(GROUP_KEY, SANCTUARY_GROUPS, grouping, c), "G · None / Space / Town"))
+          .child(button("hm-view-switch", "⇄ 電腦", (_event, c) => this.switchView(c), "V · 改看電腦盒子"))
+          .child(button("hm-sanc-filter", `篩選：${FILTER_ZH[filter] ?? filter}`, (_event, c) => this.cycleState(FILTER_KEY, SANCTUARY_FILTERS, filter, c), "F · 全部／需要你／工作中"))
+          .child(button("hm-sanc-group", `分組：${GROUP_ZH[grouping] ?? grouping}`, (_event, c) => this.cycleState(GROUP_KEY, SANCTUARY_GROUPS, grouping, c), "G · 不分組／空間／城鎮"))
           .when(pages.length > 1, (element) => element
-            .child(button("hm-sanc-prev", "‹", (_event, c) => { this.page = (this.page + pages.length - 1) % pages.length; this.selected = Object.keys(pages[this.page].out)[0] ?? null; c.notify(); }, "Previous real-map pasture"))
-            .child(button("hm-sanc-next", "›", (_event, c) => { this.page = (this.page + 1) % pages.length; this.selected = Object.keys(pages[this.page].out)[0] ?? null; c.notify(); }, "Next real-map pasture")))
-          .when(!this.demo, (element) => element.child(button("hm-sanc-space", own?.active ? "↩ Back" : "⧉ Space", (_event, c) => toggleSanctuarySpace(X, c), "Toggle dedicated Pokemons space")))
-          .when(!!overlay, (element) => element.child(button("hm-sanc-close", "✕", () => closeOverlay(overlay), "Close")))))
+            .child(button("hm-sanc-prev", "‹", (_event, c) => { this.page = (this.page + pages.length - 1) % pages.length; this.selected = Object.keys(pages[this.page].out)[0] ?? null; c.notify(); }, "上一個牧場"))
+            .child(button("hm-sanc-next", "›", (_event, c) => { this.page = (this.page + 1) % pages.length; this.selected = Object.keys(pages[this.page].out)[0] ?? null; c.notify(); }, "下一個牧場")))
+          .when(!this.demo, (element) => element.child(button("hm-sanc-space", own?.active ? "↩ 返回" : "⧉ 空間", (_event, c) => toggleSanctuarySpace(X, c), "切換專用的 Pokemons 空間")))
+          .when(!!overlay, (element) => element.child(button("hm-sanc-close", "✕", () => closeOverlay(overlay), "關閉")))))
       .child(div().relative().flex_1().min_h(0).overflow_hidden()
         .child(anim ? field.transition("left", { duration: 700, easing: "ease-out" }).transition("top", { duration: 700, easing: "ease-out" }) : field)
         .child(div().absolute().left(10).top(10).px(7).py(3).bg("#000000a8").border(2).border_color(P.gold)
@@ -736,7 +738,7 @@ export default class Sanctuary {
           .child(div().absolute().left(0).right(0).top(0).bottom(0).bg("#2878c833"))
           .child(div().absolute().right(18).bottom(18).opacity(0.85).child(front(X, "kyogre", 92))))
         .when(!filtered.length, (element) => element.child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center()
-          .child(txt("NO POKéMON MATCH THIS FILTER", { size: 15, color: P.paper, shadow: P.line }))))
+          .child(txt("沒有符合篩選的寶可夢", { size: 15, color: P.paper, shadow: P.line }))))
         .when(!!talk, (element) => element.child(talk))
         .when(!!this.ray, (element) => element.child(this.renderRayquaza(vw, vh, anim))
           .child(div().id("hm-sanc-ray-notice").absolute().left(8).right(8).bottom(8).child(textWindow(X, X.frameN(),

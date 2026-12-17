@@ -6,7 +6,7 @@
 import { div, svg } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, focused, machines, openOverlay, panes, run, setShared, shared, spaces, window } from "herdr";
-import { P, animOn, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
+import { P, STATE, animOn, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
 import { pickAttack } from "./attacks.js";
 import { cast, demoSpaces, demoTown, effectiveSpaces, towns } from "./model.js";
 import { gitStore } from "./git.js";
@@ -48,11 +48,11 @@ export class PartyHead {
         .child(txt(X.region, { size: regionSize(), color: P.gold, shadow: P.line, font: regionFont(), scale: false })))
       .child(empty
         ? div().flex_none().flex().items_center().gap(4).pr(8)
-          .child(miniBtn("hm-ph-fly", "Fly", () => toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: X.key }, kind: "popup", width: 660, height: 480 })), {
-            tip: "Town Map (Fly) — jump to a space",
+          .child(miniBtn("hm-ph-fly", "飛行", () => toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: X.key }, kind: "popup", width: 660, height: 480 })), {
+            tip: "城鎮地圖（飛行）— 跳到某個空間",
             onMouseDown: () => armOverlayToggle("fly"),
           }))
-          .child(miniBtn("hm-ph-new", "+ New", () => run("space.new", {}), { tip: "New space" }))
+          .child(miniBtn("hm-ph-new", "+ 新增", () => run("space.new", {}), { tip: "新增空間" }))
         : div().w(gutter).flex_none());
   }
 }
@@ -151,7 +151,7 @@ export default class Party {
     if (checking()) {
       return div().id("hm-party").size_full().p(6).bg(P.versionLo)
         .child(div().size_full().flex().flex_col().gap(5).p(6).bg(P.sea)
-          .child(this.title("team", "TEAM", "LITTLEROOT", "check fixture", false, "icons/agent.svg"))
+          .child(this.title("team", "隊伍", "LITTLEROOT", "check fixture", false, "icons/agent.svg"))
           .child(div().id("hm-check-party-agent").px(8).py(5).bg(P.seaHi).border(2).border_color(P.gold).rounded(6)
             .child(txt("TREECKO  Lv 5", { size: 14, color: P.paper, shadow: P.line })))
           .child(this.spacesHeader(1, false, "manual"))
@@ -228,7 +228,7 @@ export default class Party {
         .on_click((_e, cx) => { folded ? this.foldedMachines.delete(m) : this.foldedMachines.add(m); cx.notify(); })
         .child(div().flex().items_center().gap(4).min_w(0)
           .child(chevron(folded, { size: 14, color: "#c8dcf0" }))
-          .child(small(m ?? "This computer", "#c8dcf0", 11)))
+          .child(small(m ?? "這台電腦", "#c8dcf0", 11)))
         .child(small(String(mine.filter((r) => !r.ghost).length), "#a8c0d8", 11));
       return [head, ...(folded ? [] : mine.map((r) => this.spaceRow(r, map, ps, all, demoData, rowOpts)))];
     });
@@ -264,12 +264,12 @@ export default class Party {
           }
         })
         .child(div().flex_none().flex().flex_col().gap(4)
-          .child(this.title("team", "TEAM", townLabel, shutTeam ? `${teamCount} agent${teamCount === 1 ? "" : "s"}` : "agents in this space", shutTeam, "icons/agent.svg"))
+          .child(this.title("team", "隊伍", townLabel, shutTeam ? `${teamCount} 個 agent` : "這個空間的 agent", shutTeam, "icons/agent.svg"))
           .when(!shutTeam, (e) => e.child(wrapGuide(div().id("hm-slots").flex_none().flex().flex_col().gap(4)
             .children(teamGroups.map((g) => (g.length > 1 ? this.tabGroup(g, anim) : this.slot(g[0], anim))))
-            .when(!teamGroups.length, (el) => el.child(div().p(8).bg(P.seaHi).border(1).border_color("#68aaf0").rounded(6).child(small("No agent in this space yet. Start one and its Pokémon joins the team.", P.paper)).whitespace_normal()))))))
+            .when(!teamGroups.length, (el) => el.child(div().p(8).bg(P.seaHi).border(1).border_color("#68aaf0").rounded(6).child(small("這個空間還沒有 agent。啟動一個，它的寶可夢就會加入隊伍。", P.paper)).whitespace_normal()))))))
         .when(folkGroups.length > 0, (e) => e.child(div().flex_none().flex().flex_col().gap(4)
-          .child(this.title("folk", "TOWNSFOLK", "", shutFolk ? `${folkCount} shell${folkCount === 1 ? "" : "s"}` : "shells in this space", shutFolk, "icons/shell.svg"))
+          .child(this.title("folk", "居民", "", shutFolk ? `${folkCount} 個 shell` : "這個空間的 shell", shutFolk, "icons/shell.svg"))
           .when(!shutFolk, (e) => e.child(wrapGuide(div().flex_none().flex().flex_col().gap(3)
             .children(folkGroups.map((g) => (g.length > 1 ? this.tabGroup(g, anim) : this.townsperson(g[0], anim)))))))))
         .child(div().when(!shutSpaces, (e) => e.flex_1().min_h(0)).when(shutSpaces, (e) => e.flex_none()).flex().flex_col().gap(4)
@@ -277,12 +277,12 @@ export default class Party {
           .when(!shutSpaces, (e) => e.child(div().flex_1().min_h(0).ml(9).pl(7).py(1).border_l(2).border_color("#5aa0e6").flex().flex_col().gap(4)
             .child(div().id("hm-towns").flex_1().min_h(0).pr(4).flex().flex_col().gap(3).overflow_y_scroll().track_scroll(this.scroll)
               .on_mouse_up("left", (_e, cx) => { if (this.pressed) { this.pressed = null; this.over = null; cx.notify(); } })
-              .children(spaceEls.length ? spaceEls : [div().p(8).child(small("No spaces open yet.", "#c8dcf0", 12))])))))
+              .children(spaceEls.length ? spaceEls : [div().p(8).child(small("還沒有開啟任何空間。", "#c8dcf0", 12))])))))
         .when(shutSpaces, (e) => e.child(div().flex_1())));
   }
 
   spacesHeader(count, shut, sortMode = "manual") {
-    const sortLabel = SPACE_SORTS.find((s) => s.key === sortMode)?.label ?? "Manual";
+    const sortLabel = SPACE_SORTS.find((s) => s.key === sortMode)?.label ?? "手動";
     return div().id("hm-sp-head").flex_none().flex().flex_col().px(8).py(4).bg(P.seaLo).border(2).border_color(P.line).rounded(4)
       .cursor_pointer().hover((s) => s.bg(P.slot))
       .on_click((_e, cx) => this.toggleSection("spaces", cx))
@@ -290,14 +290,14 @@ export default class Party {
         .child(div().flex().items_center().gap(5)
           .child(chevron(shut, { size: 15, color: "#c8dcf0" }))
           .child(svg("mods/herdrmon/icons/folder.svg").size(13).flex_none().text_color(P.gold))
-          .child(txt("SPACES", { size: 15, color: P.paper, shadow: P.line })))
+          .child(txt("空間", { size: 15, color: P.paper, shadow: P.line })))
         .child(div().flex().items_center().gap(3)
-          .child(actionBtn("hm-sp-fly", "Fly", () => { if (!this.demo) this.openFly(); }, {
-            tip: "Town Map (Fly) — jump to a space",
+          .child(actionBtn("hm-sp-fly", "飛行", () => { if (!this.demo) this.openFly(); }, {
+            tip: "城鎮地圖（飛行）— 跳到某個空間",
             onMouseDown: () => { if (!this.demo) armOverlayToggle("fly"); },
           }))
-          .child(actionBtn("hm-sp-new", "+ New", () => { if (!this.demo) run("space.new", {}); }, { tip: "New space" }))))
-      .child(small(`${this.X.region} · ${count} space${count === 1 ? "" : "s"}${sortMode !== "manual" ? ` · ${sortLabel}` : ""}`, "#a8c0d8", 11));
+          .child(actionBtn("hm-sp-new", "+ 新增", () => { if (!this.demo) run("space.new", {}); }, { tip: "新增空間" }))))
+      .child(small(`${this.X.region} · ${count} 個空間${sortMode !== "manual" ? ` · ${sortLabel}` : ""}`, "#a8c0d8", 11));
   }
 
   title(key, left, right, hint, shut = false, iconPath = null) {
@@ -322,19 +322,19 @@ export default class Party {
       if (p.paneName) return p.paneName;
       const t = (p.kind === "agent" || !p.program?.shell) ? cleanTitle(p.title) : "";
       if (t && t !== tabTitle) return t;
-      return `Pane ${i + 1} · ${p.program?.name ?? (p.kind === "agent" ? "agent" : "shell")}`;
+      return `窗格 ${i + 1} · ${p.program?.name ?? (p.kind === "agent" ? "agent" : "shell")}`;
     };
     return div().id(`hm-tabgrp-${tabId}`).flex_none().flex().flex_col().gap(3).p(4)
       .bg("#1e4878").border(2).border_color(anyFocused ? P.gold : "#5aa0e6").rounded(6)
       .child(div().id(`hm-tabgrp-head-${tabId}`).flex().items_center().justify_between().gap(4).px(4).py(2).rounded(4).cursor_pointer()
         .hover((s) => s.bg("#295c94"))
-        .tooltip(`${tabTitle}\n${group.length} split panes · click to focus tab`)
+        .tooltip(`${tabTitle}\n${group.length} 個分割窗格 · 點擊切到分頁`)
         .on_click(() => { if (!this.demo && tabId) run("tab.select", { id: tabId }); })
         .child(div().flex().items_center().gap(5).min_w(0).flex_1()
           .child(svg(hasAgent ? "icons/agent.svg" : "icons/shell.svg").size(11).flex_none().text_color(anyFocused ? P.gold : "#a8c0d8"))
           .child(small(clip(tabTitle, 22), anyFocused ? P.gold : P.paper, 11.5)))
         .child(div().flex_none().px(4).py(1).bg(P.seaLo).border(1).border_color("#4a88c8").rounded(3)
-          .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color("#c8dcf0").child(`${group.length} panes`))))
+          .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color("#c8dcf0").child(`${group.length} 個窗格`))))
       .children(group.map((p, i) => (p.kind === "agent"
         ? this.slot(p, anim, { title: paneTitleOf(p, i) })
         : this.townsperson(p, anim, { title: paneTitleOf(p, i) }))));
@@ -347,10 +347,10 @@ export default class Party {
     const move = p.status === "working" && !p.evolving ? pickAttack(p.species, p.customFile, p.address) : null;
     const tip = [
       title,
-      `${upper(p.displaySpecies ?? p.species)}${star} Lv ${p.level} · ${p.program?.name ?? "agent"} (${p.status}${move ? ` · ${move.name}` : ""})`,
-      p.evolveStopped ? "Evolve: Off for this terminal · reset or change the partner in Sprites to resume" : null,
-      p.subs.length ? `+${p.subs.length} sub-agent${p.subs.length > 1 ? "s" : ""}` : null,
-      `${p.address} · pane ${p.pane}`,
+      `${upper(p.displaySpecies ?? p.species)}${star} Lv ${p.level} · ${p.program?.name ?? "agent"} (${STATE[p.status]?.word ?? p.status}${move ? ` · ${move.name}` : ""})`,
+      p.evolveStopped ? "這個終端機已停止進化 · 到 Agent 圖像重設或更換夥伴即可恢復" : null,
+      p.subs.length ? `+${p.subs.length} 個 subagent` : null,
+      `${p.address} · 窗格 ${p.pane}`,
       p.cwd || null,
     ].filter(Boolean).join("\n");
     const face = p.status === "working" ? "right" : "left";
@@ -409,9 +409,9 @@ export default class Party {
           const elapsed = sub.startedAt ? formatElapsedMs((sub.finishedAt ?? Date.now()) - sub.startedAt) : null;
           const label = sub.name || shortId;
           const subTip = [
-            `${label} (${shortId}) · ${sub.status}${elapsed ? ` · ${elapsed}` : ""}`,
+            `${label} (${shortId}) · ${STATE[sub.status]?.word ?? sub.status}${elapsed ? ` · ${elapsed}` : ""}`,
             sub.task || null,
-            isHook ? `Click to inspect transcript · ${sourceLabel}` : "Click to inspect · hc run sub-agent",
+            isHook ? `點擊檢視對話紀錄 · ${sourceLabel}` : "點擊檢視 · hc run subagent",
           ].filter(Boolean).join("\n");
           return div().id(`hm-sub-${sub.address}`).flex_none().flex().items_center().justify_between().gap(4).px(5).py(2)
             .bg("#235488").border(1).border_color(sub.status === "working" ? "#68c890" : "#4a88c8").rounded(4).cursor_pointer()
@@ -429,15 +429,15 @@ export default class Party {
                   .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color("#a8c8ea").flex_none().child(shortId)))
                 .when(!!sub.task, (e) => e.child(small(clip(sub.task, 24), "#c8dcf0", 9.5)))))
             .child(div().flex().items_center().gap(2).flex_none()
-              .child(subBtn(`hm-sub-pane-${sub.address}`, "Pane", () => {
+              .child(subBtn(`hm-sub-pane-${sub.address}`, "窗格", () => {
                 if (!this.demo) openSubagentPane(sub, { edition: X.key, place: "right" });
-              }, isHook ? "Open transcript inspector in a split pane" : (sub.pane ? "Focus sub-agent pane" : "Open sub-agent terminal in a split pane")))
-              .child(subBtn(`hm-sub-chat-${sub.address}`, "Chat", (e) => {
+              }, isHook ? "在分割窗格開啟對話紀錄" : (sub.pane ? "切到 subagent 的窗格" : "在分割窗格開啟 subagent 終端機")))
+              .child(subBtn(`hm-sub-chat-${sub.address}`, "對話", (e) => {
                 if (!this.demo) dialogWithSubagent(sub, { edition: X.key, anchor: e.bounds ?? null });
-              }, isHook ? `Message parent agent (${sub.parent})` : `Send message to ${sub.subagentId}`))
+              }, isHook ? `傳訊息給上層 agent（${sub.parent}）` : `傳訊息給 ${sub.subagentId}`))
               .child(subBtn(`hm-sub-stop-${sub.address}`, "×", () => {
                 if (!this.demo) stopSubagent(sub);
-              }, isHook ? `Interrupt parent turn (${sub.parent})` : `Interrupt sub-agent ${sub.subagentId}`, "#882c24")));
+              }, isHook ? `中斷上層 agent（${sub.parent}）` : `中斷 subagent ${sub.subagentId}`, "#882c24")));
         })));
   }
 
@@ -449,15 +449,15 @@ export default class Party {
       && p.program.key.toLowerCase() !== String(bin).toLowerCase();
     const binLabel = keyDiff ? `${bin} (${p.program.key})` : bin;
     const statusLine = ko
-      ? `${upper(ko.displaySpecies ?? ko.species)} KO · back in ${bin}`
-      : p.status === "working" ? `running ${bin}` : `idle · ${bin}`;
+      ? `${upper(ko.displaySpecies ?? ko.species)} 倒下了 · 回到 ${bin}`
+      : p.status === "working" ? `執行中 ${bin}` : `閒置 · ${bin}`;
     const tip = [
       title,
-      ko ? `${upper(ko.displaySpecies ?? ko.species)} fainted (session crashed back to ${binLabel})` : null,
+      ko ? `${upper(ko.displaySpecies ?? ko.species)} 倒下了（session 結束，回到 ${binLabel}）` : null,
       !ko && (p.status === "working"
-        ? `running ${binLabel}${p.shellBin && p.shellBin !== bin ? ` (in ${p.shellBin})` : ""}`
-        : `idle · ${binLabel}`),
-      `${p.address} · pane ${p.pane}`,
+        ? `執行中 ${binLabel}${p.shellBin && p.shellBin !== bin ? `（在 ${p.shellBin}）` : ""}`
+        : `閒置 · ${binLabel}`),
+      `${p.address} · 窗格 ${p.pane}`,
       p.cwd || null,
     ].filter(Boolean).join("\n");
     const koMon = ko ? div().id(`hm-fko-m-${p.address}`).absolute().left(1).top(4)
@@ -498,13 +498,13 @@ export default class Party {
       : gitState(this.demo && g ? { ...g, checkedAt: Date.now() } : g, { known: this.demo || r.gitKnown === true });
     const place = g ? placeText({ name: w.name, repo: g.name, branch: g.branch, tree }) : { tail: "", tip: null };
     const location = tree ? (r.route ?? "Route") : (t?.name ?? "ROUTE");
-    const subText = r.ghost ? "Repository group" : [place.tail, location].filter(Boolean).join(" · ");
+    const subText = r.ghost ? "Repo 群組" : [place.tail, location].filter(Boolean).join(" · ");
     const tipParts = [
       w.folder || g?.top,
-      w.machine ? `Machine: ${w.machine}` : "This computer",
+      w.machine ? `機器：${w.machine}` : "這台電腦",
       state?.detail,
-      `${agents} tab${agents === 1 ? "" : "s"}`,
-      r.kids ? `${r.kids} worktree${r.kids === 1 ? "" : "s"}` : null,
+      `${agents} 個分頁`,
+      r.kids ? `${r.kids} 個 worktree` : null,
       prTip(pr),
     ].filter(Boolean);
     const tip = tipParts.join("\n") || null;
@@ -581,13 +581,13 @@ export default class Party {
         .hover((s) => s.bg(P.slot))
         .on_mouse_down("left", stop)
         .on_click((_e, cx) => { this.toggleShut(memberKey(r), r.shut); cx.notify(); })
-        .tooltip(r.shut ? `Expand ${r.hidden} worktree${r.hidden === 1 ? "" : "s"}` : `Collapse ${r.kids} worktree${r.kids === 1 ? "" : "s"}`)
+        .tooltip(r.shut ? `展開 ${r.hidden} 個 worktree` : `收合 ${r.kids} 個 worktree`)
         .child(chevron(r.shut, { size: 15, color: r.shut ? P.gold : "#c8dcf0" }))))
       .child(div().flex().flex_col().flex_1().min_w(0)
         .child(div().flex().items_center().gap(4).min_w(0)
           .when(pinned, (e) => e.child(div().id(`hm-pin-${w.id}`).flex_none().p(1).rounded(3).cursor_pointer()
             .hover((s) => s.bg(P.slot))
-            .tooltip("Pinned — click to unpin")
+            .tooltip("已釘選 — 點擊取消")
             .on_mouse_down("left", stop)
             .on_click((_e, cx) => { cx.stop_propagation(); if (!this.demo) this.togglePin(pinKey); })
             .child(svg("mods/herdrmon/icons/pin.svg").size(11).text_color(P.gold))))
@@ -597,7 +597,7 @@ export default class Party {
         .when(!!gb, (e) => e.child(div().id(`hm-pr-${w.id}`).flex_none().px(4).py(1).rounded(3).bg(P.line)
           .border(1).border_color(prToneColor[gb.tone] ?? "#4a88c8").cursor_pointer()
           .hover((s) => s.bg(P.slot))
-          .tooltip(pr ? `${prTip(pr)}${pr.url ? "\nClick to open on GitHub" : ""}` : null)
+          .tooltip(pr ? `${prTip(pr)}${pr.url ? "\n點擊在 GitHub 開啟" : ""}` : null)
           .on_mouse_down("left", stop)
           .on_click((_e, cx) => { cx.stop_propagation(); if (pr?.url) openUrl(pr.url); })
           .child(div().font_family(ui).font_semibold().text_size(uiSz(10)).text_color(prToneColor[gb.tone] ?? P.paper).child(gb.text))))

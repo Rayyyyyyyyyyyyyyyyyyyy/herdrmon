@@ -270,8 +270,8 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
 export function weather(list) {
   const working = list.filter((p) => p.kind === "agent" && p.status === "working").length;
   const blocked = list.filter((p) => p.kind === "agent" && p.status === "blocked").length;
-  if (blocked >= 2) return { kind: "rain", working, blocked, text: "It started to rain heavily!" };
-  if (working >= 3) return { kind: "drought", working, blocked, text: "The sunlight is extremely harsh!" };
+  if (blocked >= 2) return { kind: "rain", working, blocked, text: "開始下起大雨了！" };
+  if (working >= 3) return { kind: "drought", working, blocked, text: "日照變得非常強烈！" };
   return { kind: "clear", working, blocked, text: "" };
 }
 

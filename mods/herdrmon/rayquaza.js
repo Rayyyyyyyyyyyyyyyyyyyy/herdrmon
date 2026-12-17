@@ -38,9 +38,9 @@ export function flightToShow(f, { now, lastToken, bootAt }) {
 export const flightShiny = (f, rolls, odds) => shinyOfPid(f.pid, f.spaceKey, rolls.salt, odds);
 
 export function rayquazaMessage(shiny, weatherKind) {
-  if (shiny) return "A shiny RAYQUAZA flew across the sky!";
-  return weatherKind !== "clear" ? "RAYQUAZA flew across the sky. The weather cleared!"
-    : "RAYQUAZA flew across the sky!";
+  if (shiny) return "異色的 RAYQUAZA 飛越了天空！";
+  return weatherKind !== "clear" ? "RAYQUAZA 飛越了天空。天氣放晴了！"
+    : "RAYQUAZA 飛越了天空！";
 }
 
 export const afterWorkDue = (enabled, wasBusy, { working, blocked }) =>

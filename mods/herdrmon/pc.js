@@ -13,9 +13,9 @@ const SCREEN_W = 240, SCREEN_H = 160, PANEL_W = 80, BOX_X = 80, BOX_Y = 8;
 // The Box interior spans y 24–136 inside its 160 × 144 wallpaper; icons are 32 × 32 in 24 × 22 cells.
 const CELL_W = 24, CELL_H = 22, GRID_X = 8, GRID_Y = 27;
 const MENU = Object.freeze([
-  { key: "reply", label: "REPLY" },
-  { key: "open-panes", label: "OPEN PANES" },
-  { key: "cancel", label: "CANCEL" },
+  { key: "reply", label: "回覆" },
+  { key: "open-panes", label: "開啟終端" },
+  { key: "cancel", label: "取消" },
 ]);
 const stop = (_event, cx) => cx.stop_propagation();
 
@@ -117,7 +117,7 @@ function preview(view, person, s, speech) {
           .child(line(`Lv${person.level ?? 5}`)))
         .child(marks(person, s))
         .child(div().flex().flex_col()
-          .child(line("ITEM", { size: 5 * s, color: "#806838", shadow: null }))
+          .child(line("道具", { size: 5 * s, color: "#806838", shadow: null }))
           .child(div().truncate().child(line(person.program?.name || person.shellBin || "—"))))
         .when(!!speech, (el) => el.child(div().overflow_hidden().max_h(28 * s)
           .child(copyText(`hm-pc-speech-${person.key ?? person.name ?? "agent"}`, speech, { size: 5.5 * s, color: P.ink }))))));
@@ -154,7 +154,7 @@ function box(view, boxes, s, anim) {
     .child(div().id("hm-pc-box-name").absolute().left(18 * s).top(3 * s).w(124 * s).h(18 * s).flex().items_center().justify_center()
       .cursor_pointer().on_mouse_down("left", stop)
       .on_click((_event, cx) => { view.pcMenu = { kind: "jump", index: view.pcBox }; cx.notify(); })
-      .tooltip("J · Jump to another Box")
+      .tooltip("J · 跳到另一個盒子")
       .child(txt(current.name, { size: 8 * s, color: "#303030", shadow: "#f8f8f8", scale: false })))
     .when(boxes.length > 1, (e) => e.child(arrow("hm-pc-prev", "◀", -1, 2)).child(arrow("hm-pc-next", "▶", 1, 146)))
     .children(cells)
@@ -181,7 +181,7 @@ function menuWindow(view, boxes, person, s) {
       .child(div().w(6 * s).text_size(7 * s).text_color(P.line).child(i === menu.index ? "▶" : ""))
       .child(txt(item.label, { size: 7.5 * s, color: P.ink, shadow: P.shade, scale: false })))
     .when(!!item.extra, (e) => e.child(txt(item.extra, { size: 6.5 * s, color: item.extra.includes("▲") ? "#e83828" : P.ink, shadow: null, scale: false }))));
-  const title = menu.kind === "jump" ? "JUMP TO WHICH BOX?" : `${String(person?.tabName || person?.name || "").toUpperCase()} IS SELECTED.`;
+  const title = menu.kind === "jump" ? "要跳到哪個盒子？" : `${String(person?.tabName || person?.name || "").toUpperCase()} 已選取。`;
   return div().id("hm-pc-menu").absolute().right(4 * s).bottom(4 * s).max_w(150 * s).flex().flex_col().gap(2 * s)
     .p(4 * s).bg("#f8f8f8").border(2).border_color("#506878").rounded(3 * s)
     .on_mouse_down("left", stop)
@@ -200,7 +200,7 @@ export function renderPC(view, { groups, grouping, filtered, fullHerd, vw, vh })
   const speech = person ? view.speech[person.address]?.text ?? "" : "";
   // Only the agent under the hand is read, so a full PC stays as cheap as one card.
   view.speechTargets = person?.kind === "agent" && person.status !== "idle" ? [{ address: person.address, status: person.status }] : [];
-  const info = `BOX ${view.pcBox + 1}/${boxes.length} · ${filtered.length}/${fullHerd.length}`;
+  const info = `盒子 ${view.pcBox + 1}/${boxes.length} · ${filtered.length}/${fullHerd.length}`;
   return {
     info,
     body: div().id("hm-pc").relative().flex_1().min_h(0).overflow_hidden().flex().items_center().justify_center().bg("#203848")
@@ -209,7 +209,7 @@ export function renderPC(view, { groups, grouping, filtered, fullHerd, vw, vh })
         .child(box(view, boxes, s, anim))
         .when(!filtered.length, (e) => e.child(div().absolute().left(BOX_X * s).top(BOX_Y * s).w(160 * s).h(144 * s)
           .flex().items_center().justify_center()
-          .child(txt("NO POKéMON MATCH THIS FILTER", { size: 7 * s, color: P.paper, shadow: P.line, scale: false }))))
+          .child(txt("沒有符合篩選的寶可夢", { size: 7 * s, color: P.paper, shadow: P.line, scale: false }))))
         .when(!!view.pcMenu, (e) => e.child(menuWindow(view, boxes, person, s)))),
   };
 }

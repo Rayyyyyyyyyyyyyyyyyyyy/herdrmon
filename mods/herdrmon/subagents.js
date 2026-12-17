@@ -466,7 +466,7 @@ export function dialogWithSubagent(sub, { edition = "emerald", anchor = null, de
       progName: isHook ? parentLabel : (sub.program?.name || "Sub-agent"),
       lastSaid: sub.task || "",
       subagentNote: isHook
-        ? `${sourceLabel} (${shortId}) shares the parent terminal. Message sends to ${sub.parent}.`
+        ? `${sourceLabel} (${shortId}) 與上層共用終端機，訊息會傳給 ${sub.parent}。`
         : "",
     },
   });

@@ -27,7 +27,7 @@ export default class Reply {
     this.text = "";
     this.sending = false;
     this.error = "";
-    this.input = InputState.new({ placeholder: "Type a message to send…" });
+    this.input = InputState.new({ placeholder: "輸入要傳送的訊息…" });
     this.input.on("change", () => {
       this.text = String(this.input.value() ?? "");
       if (this.error) this.error = "";
@@ -49,7 +49,7 @@ export default class Reply {
     const p = props() ?? {};
     const msg = String(this.input?.value?.() ?? this.text ?? "").trim();
     if (!msg) {
-      this.error = "Enter a message first.";
+      this.error = "請先輸入訊息。";
       cx.notify();
       return;
     }
@@ -59,7 +59,7 @@ export default class Reply {
     }
     const address = p.address;
     if (!address) {
-      this.error = "No target terminal.";
+      this.error = "找不到目標終端機。";
       cx.notify();
       return;
     }
@@ -85,7 +85,7 @@ export default class Reply {
       const r = await hc(args);
       if (!r || r.code !== 0) {
         const detail = String(r?.stderr || r?.stdout || "").trim();
-        this.error = detail ? clip(detail.replace(/\s+/g, " "), 90) : "Failed to send message.";
+        this.error = detail ? clip(detail.replace(/\s+/g, " "), 90) : "訊息傳送失敗。";
         this.sending = false;
         this.input?.set_loading?.(false);
         cx.notify();
@@ -103,7 +103,7 @@ export default class Reply {
       }
       closeOverlay(p.overlay);
     } catch (err) {
-      this.error = clip(String(err?.message || err || "Failed to send message."), 90);
+      this.error = clip(String(err?.message || err || "訊息傳送失敗。"), 90);
       this.sending = false;
       this.input?.set_loading?.(false);
       cx.notify();
@@ -116,7 +116,7 @@ export default class Reply {
     const isDemo = this.demo || !!p.demo;
     const kind = p.kind ?? "agent";
     const status = p.status ?? (isDemo ? "working" : "idle");
-    const title = p.title || (isDemo ? "fix login" : "Terminal");
+    const title = p.title || (isDemo ? "fix login" : "終端機");
     const progName = p.progName || (kind === "agent" ? "Agent" : "Shell");
     const lastSaid = p.lastSaid || (isDemo ? "Waiting for your reply…" : "");
     const subagentNote = String(p.subagentNote || "");
@@ -140,7 +140,7 @@ export default class Reply {
         .child(div().flex_none().px(6).py(1).rounded(3).bg(st.color).border(1).border_color(P.line)
           .child(div().font_family(ui).text_size(uiSz(10.5)).text_color(kind === "agent" ? P.line : P.paper).child(st.word))))
       .child(div().flex_1().min_h(0).flex().flex_col().gap(8).p(10)
-        .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child(`To ${sub}`))
+        .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child(`傳給 ${sub}`))
         .when(!!subagentNote, (e) => e.child(div().px(8).py(5).rounded(4).bg(P.seaLo).border(1).border_color("#4a88c8")
           .child(div().font_family(ui).text_size(uiSz(10.5)).text_color("#d4e8fc").whitespace_normal().child(subagentNote))))
         .when(!!lastSaid, (e) => e.child(div().px(8).py(6).rounded(4).bg(P.cream).border(1).border_color(P.line)
@@ -152,7 +152,7 @@ export default class Reply {
           .cursor_pointer().hover((s) => s.bg(P.seaHi).border_color(P.gold))
           .on_mouse_down("left", stop)
           .on_click(() => closeOverlay(p.overlay))
-          .child(div().font_family(ui).text_size(uiSz(12)).text_color(P.paper).child("Cancel")))
+          .child(div().font_family(ui).text_size(uiSz(12)).text_color(P.paper).child("取消")))
         .child(div().id("hm-reply-send").px(12).py(4).rounded(3)
           .bg(canSend ? P.versionLo : "#284c70")
           .border(1).border_color(canSend ? P.gold : P.line)
@@ -161,6 +161,6 @@ export default class Reply {
           .on_mouse_down("left", stop)
           .on_click(() => this.send(cx))
           .child(div().font_family(ui).text_size(uiSz(12)).text_color(canSend ? P.paper : "#98b4d0")
-            .child(this.sending ? "Sending…" : "Send"))));
+            .child(this.sending ? "傳送中…" : "傳送"))));
   }
 }

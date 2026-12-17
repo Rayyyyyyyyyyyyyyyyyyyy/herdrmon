@@ -11,9 +11,9 @@ export const PANEL_SHORTCUTS_KEY = "herdrmon.panelShortcuts";
 // whole-panel Bag screen. The Bag styles live in Herdrmon's own blocks in the same stack.
 export const PANEL_STYLE_KEY = "herdrmon.panelStyle";
 export const PANEL_STYLES = Object.freeze([
-  Object.freeze({ key: "classic", label: "Classic", tip: "Herdr's own Files and Changes panels" }),
-  Object.freeze({ key: "bag-list", label: "Bag list", tip: "A Gen 3 Bag list; diffs, previews and commit keep their usual look" }),
-  Object.freeze({ key: "bag", label: "Bag", tip: "The whole panel as an Emerald Bag screen" }),
+  Object.freeze({ key: "classic", label: "經典", tip: "Herdr 原本的檔案與變更面板" }),
+  Object.freeze({ key: "bag-list", label: "背包清單", tip: "第三世代的背包清單；diff、預覽與 commit 維持原樣" }),
+  Object.freeze({ key: "bag", label: "背包", tip: "整個面板變成綠寶石的背包畫面" }),
 ]);
 export const BAG_PANEL_IDS = Object.freeze({
   files: "utility-bag-files",

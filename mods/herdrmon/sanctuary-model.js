@@ -17,7 +17,7 @@ export function filterSanctuary(people, filter) {
 
 export function groupSanctuary(people, grouping) {
   const selected = normalizeSanctuaryGroup(grouping);
-  if (selected === "none") return [{ key: "all", label: "ALL POKéMON", people: [...(people ?? [])] }];
+  if (selected === "none") return [{ key: "all", label: "所有寶可夢", people: [...(people ?? [])] }];
   const groups = new Map();
   for (const person of people ?? []) {
     const key = String(selected === "space" ? (person.spaceName ?? person.space ?? "SPACE") : (person.town ?? "HOENN"));

@@ -381,7 +381,7 @@ export default class Bar {
           ackBlockedAgent(waiting[0]);
           run("agent.focus", { terminal: waiting[0].address });
         })
-        .child(txt(`${waiting.length} need${waiting.length > 1 ? "" : "s"} you!`, { size: 14, color: P.paper, shadow: P.line }));
+        .child(txt(`${waiting.length} 個需要你！`, { size: 14, color: P.paper, shadow: P.line }));
       return anim ? el.loop("opacity", { from: 0.55, to: 1, period: 900 }) : el;
     };
     const wInfo = window();
@@ -398,25 +398,25 @@ export default class Bar {
       .child(div().id("hm-sign").flex_none().relative().h_full().py(0).cursor_pointer()
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.signBounds = e.bounds ?? null; if (!this.demo) armOverlayToggle("fly"); })
         .on_click(() => { if (!this.demo) this.openFly(); })
-        .tooltip("Town Map · Fly")
+        .tooltip("城鎮地圖 · 飛行")
         .child(div().relative().h_full().flex().items_center().px(frameT() + 6).children(frame(X, n))
           .child(div().relative().flex().items_center().gap(8)
             .child(txt(`${signTown.name}${signTown.sub ? ` › ${upper(signTown.sub)}` : ""}`, { size: 16 })))))
       .child(this.tabsStrip(shown, list, ps))
-      .when(panelButtons.files.visible, (e) => e.child(knob("hm-panel-files", panelButtons.files.compact ? "F" : "Files", () => this.togglePanel("files"), {
+      .when(panelButtons.files.visible, (e) => e.child(knob("hm-panel-files", panelButtons.files.compact ? "F" : "檔案", () => this.togglePanel("files"), {
         active: panelOpen && activePanel === "files",
-        tip: "Files · browse the current space (directory scans may continue after first open)",
+        tip: "檔案 · 瀏覽目前空間（首次開啟後可能持續掃描資料夾）",
       })))
-      .when(panelButtons.changes.visible, (e) => e.child(knob("hm-panel-changes", panelButtons.changes.compact ? "Δ" : "Changes", () => this.togglePanel("changes"), {
+      .when(panelButtons.changes.visible, (e) => e.child(knob("hm-panel-changes", panelButtons.changes.compact ? "Δ" : "變更", () => this.togglePanel("changes"), {
         active: panelOpen && activePanel === "changes",
-        tip: "Changes · review, stage, and commit (actions can modify Git state)",
+        tip: "變更 · 檢視、暫存與 commit（會修改 Git 狀態）",
       })))
       .when(this.barW >= 1100 && !!w.text, (e) => e.child(txt(w.text, { size: 14, color: w.kind === "rain" ? "#a8d0ff" : "#ffd070", shadow: P.line })))
       .when(waiting.length > 0, (e) => e.child(waitChip()))
       .when(!this.demo && !!shared(emu.EMU_KEY)?.terminal, (e) => {
         const curEmu = shared(emu.EMU_KEY);
         return e.child(knob("hm-emu-pill", `${curEmu.muted ? "🔇" : "▶"} ${curEmu.system || "ROM"}`, () => emu.openEmulatorLauncher(X), {
-          tip: `Playing ${curEmu.name ?? "ROM"} · click to switch or stop`,
+          tip: `正在玩 ${curEmu.name ?? "ROM"} · 點擊切換或停止`,
           onMouseDown: () => armOverlayToggle("emulator"),
         }));
       })
@@ -425,27 +425,27 @@ export default class Bar {
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); armOverlayToggle("sanctuary"); })
         .on_click(() => this.openSanctuary())
         .tooltip(normalizeGlobalView(this.demo ? null : shared(GLOBAL_VIEW_KEY)) === "pc"
-          ? "Open the PC Boxes (all live agents across spaces)"
-          : "Open Pokémon Sanctuary (all live agents across spaces)")
+          ? "開啟電腦盒子（所有空間的 agent）"
+          : "開啟寶可夢保護區（所有空間的 agent）")
         .child(div().flex().items_center().gap(5).font_family(ui).text_size(uiSz(13)).text_color(P.paper)
           .child(div().w(7).h(7).rounded(4).flex_none().bg(w.working > 0 ? P.working : P.shade))
-          .child(this.barW < 900 ? String(w.working) : `${w.working} working`)))
+          .child(this.barW < 900 ? String(w.working) : `${w.working} 工作中`)))
       .when(this.barW >= 1250 && !this.demo && this.loaded && !this.index, (e) => e.child(div().id("hm-no-music").flex_none().px(6).py(1).bg(P.seaLo).border(2).border_color(P.line).rounded(3)
         .cursor_pointer().hover((s) => s.bg(P.sea))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.optionsBounds = e.bounds ?? null; armOverlayToggle("tracks"); })
         .on_click(() => this.openTracks())
-        .tooltip("No soundtrack indexed — see README (Music) or click for install commands")
-        .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#a8c0d8").child("♪ no soundtrack: see README"))))
+        .tooltip("沒有配樂 — 點擊查看安裝指令")
+        .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#a8c0d8").child("♪ 沒有配樂"))))
       .when(this.barW >= 1000, (e) => e.child(txt(clock, { size: 16, color: P.paper, shadow: P.line })))
       .child(div().id("hm-options").flex_none().px(6).py(1).bg(P.seaLo).border(2).border_color(P.line).rounded(3)
         .cursor_pointer().hover((s) => s.bg(P.sea))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.optionsBounds = e.bounds ?? null; armOverlayToggle("options"); })
         .on_click(() => this.openOptions())
-        .tooltip("Herdrmon settings (Soundtrack, Sprites, Fonts, Animations, PRs, Frame, Keys)")
+        .tooltip("Herdrmon 設定（配樂、圖像、字型、動畫、PR、外框、快捷鍵）")
         .child(div().flex().items_center().gap(4).font_family(ui).text_size(uiSz(13)).text_color(P.paper)
           .child("Herdrmon")
           .child(chevron(false, { size: 14, color: P.shade }))))
-      .when(this.barW >= 1000, (e) => e.child(knob("hm-settings", "Settings", () => run("app.settings", {}), { tip: "Open Herdr settings" })));
+      .when(this.barW >= 1000, (e) => e.child(knob("hm-settings", "設定", () => run("app.settings", {}), { tip: "開啟 Herdr 設定" })));
   }
 
   tabsStrip(shown, list, ps = []) {
@@ -548,16 +548,16 @@ export default class Bar {
         .bg(P.seaLo).border(2).border_color(P.line)
         .hover((s) => s.bg(P.sea))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.tabsMoreBounds = e.bounds ?? null; armOverlayToggle("tabs"); })
-        .tooltip(`All ${tabs.length} tabs in this space`)
+        .tooltip(`這個空間的 ${tabs.length} 個分頁`)
         .on_click(() => this.openTabs(shown?.id))
         .child(div().flex().items_center().gap(3).font_family(ui).text_size(uiSz(12)).text_color(P.gold)
-          .child(plan.compactMore ? String(tabs.length) : `Tabs (${tabs.length})`)
+          .child(plan.compactMore ? String(tabs.length) : `分頁 (${tabs.length})`)
           .child(chevron(false, { size: 13, color: P.paper })))))
       .when(!!shown, (e) => e.child(div().id("hm-tab-new").flex_none().px(6).py(2).rounded(4).cursor_pointer()
         .bg(P.seaLo).border(2).border_color(P.line)
         .hover((s) => s.bg(P.sea))
         .on_mouse_down("left", stop)
-        .tooltip("New tab")
+        .tooltip("新增分頁")
         .on_click(() => { if (!this.demo) run("tab.new", { space: shown.id }); })
         .child(div().font_family(ui).text_size(uiSz(12.5)).text_color(P.paper).child("+"))));
   }

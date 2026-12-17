@@ -103,7 +103,7 @@ function diffRows(lines) {
 async function directory(path, on) {
   const script = 'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; name=${p##*/}; [ "$name" = .git ] && continue; if [ -d "$p" ]; then kind=d; else kind=f; fi; printf "%s\\0%s\\0" "$kind" "$name"; n=$((n+1)); [ "$n" -gt 500 ] && break; done; test -d "$1"';
   const r = await exec("sh", ["-c", script, "files", path], { on });
-  if (r.code !== 0) throw new Error(r.stderr || "Cannot list this folder");
+  if (r.code !== 0) throw new Error(r.stderr || "無法列出這個資料夾");
   const fields = r.stdout.split("\0"), out = [];
   for (let i = 0; i + 1 < fields.length; i += 2) out.push({ name: fields[i + 1], dir: fields[i] === "d" });
   return out;
@@ -113,7 +113,7 @@ async function directory(path, on) {
 
 // Changes: Potion (modified), Poké Ball (new), Escape Rope (deleted), Full Heal (conflict).
 export const CHANGE_ITEMS = Object.freeze({ M: "potion", A: "poke_ball", D: "escape_rope", U: "full_heal" });
-export const CHANGE_WORDS = Object.freeze({ M: "Modified", A: "Added", D: "Deleted", U: "Conflict" });
+export const CHANGE_WORDS = Object.freeze({ M: "已修改", A: "新增", D: "已刪除", U: "衝突" });
 // The classic panels' own marks, kept on each item's corner: status letters, file / folder icons.
 const MARK_COLORS = Object.freeze({ A: "#389858", D: "#c03028", U: "#c03028", M: "#d07818" });
 // Gen 3's selection: a red rounded rectangle around the item.
@@ -192,7 +192,7 @@ class ChangesPocket extends Pocket {
     super(view, cx);
     this.message = "";
     this.handle = cx.focus_handle();
-    this.input = InputState.new({ placeholder: "Commit message" });
+    this.input = InputState.new({ placeholder: "Commit 訊息" });
     this.input.on("change", (_e, cx) => {
       const had = Boolean(this.message.trim());
       this.message = this.input.value();
@@ -239,7 +239,7 @@ class ChangesPocket extends Pocket {
       try {
         const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on });
         if (!this.current(context)) return;
-        if (top.code !== 0) { this.root = null; this.files = []; this.setLines([]); this.open = null; this.error = "Not a git repository"; return; }
+        if (top.code !== 0) { this.root = null; this.files = []; this.setLines([]); this.open = null; this.error = "不是 git repo"; return; }
         const root = top.stdout.trim(), git = (args) => exec("git", [...READ, ...args], { cwd: root, on });
         this.watch(root, context, cx);
         const scan = await repoStatus(root, on, request, cx, () => this.context === context);
@@ -277,7 +277,7 @@ class ChangesPocket extends Pocket {
         if (!this.open && !this.closed && files.length) this.open = files[0].path;
         if (this.open) {
           try { await this.load(this.open, context); }
-          catch { if (this.current(context)) this.setLines(["Cannot preview this diff (too large or unreadable)"]); }
+          catch { if (this.current(context)) this.setLines(["無法預覽這個 diff（太大或無法讀取）"]); }
         }
       } catch (e) { if (this.current(context)) this.error = String(e); }
       finally {
@@ -293,8 +293,8 @@ class ChangesPocket extends Pocket {
     let lines;
     if (file.fresh || (!this.hasHead && file.status === "A")) {
       const text = await readTextFile(`${root}/${path}`, { on }).catch(() => null);
-      if (text === null) lines = ["Cannot preview this file (binary, too large, or unreadable)"];
-      else if (text.includes("\0")) lines = ["Binary file · no text diff"];
+      if (text === null) lines = ["無法預覽這個檔案（二進位、太大或無法讀取）"];
+      else if (text.includes("\0")) lines = ["二進位檔 · 沒有文字 diff"];
       else {
         file.add = countLines(text);
         lines = [`@@ -0,0 +1,${file.add} @@`, ...text.slice(0, 400000).replace(/\n$/, "").split("\n").slice(0, 1500).map((l) => `+${l}`)];
@@ -303,7 +303,7 @@ class ChangesPocket extends Pocket {
       const r = await exec("git", [...READ, "diff", ...(this.hasHead ? ["HEAD"] : []), "--no-ext-diff", "--no-textconv", "--no-color", "--", path], { cwd: root, on });
       if (r.code !== 0) throw new Error(r.stderr);
       const all = r.stdout.replace(/\n$/, "").split("\n"), first = all.findIndex((l) => l.startsWith("@@"));
-      lines = first < 0 ? [file.binary ? "Binary file changed" : "No text diff available"] : all.slice(first);
+      lines = first < 0 ? [file.binary ? "二進位檔已變更" : "沒有文字 diff"] : all.slice(first);
     }
     if (this.current(context) && this.open === path) this.setLines(lines.slice(0, 1500).map((line) => line.length > 4000 ? line.slice(0, 4000) + "… (line truncated)" : line));
   }
@@ -322,7 +322,7 @@ class ChangesPocket extends Pocket {
     const context = this.context;
     if (this.open) cx.spawn(async (cx) => {
       try { await this.load(path, context); }
-      catch (e) { if (this.current(context) && this.open === path) this.note = `Cannot preview this diff (too large or unreadable): ${e}`; }
+      catch (e) { if (this.current(context) && this.open === path) this.note = `無法預覽這個 diff（太大或無法讀取）：${e}`; }
       cx.notify();
     });
     cx.notify();
@@ -339,7 +339,7 @@ class ChangesPocket extends Pocket {
           if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim());
         }
         if (this.current(context)) { this.message = ""; this.input.set_value(""); }
-      } catch (e) { if (this.current(context)) this.note = `Commit failed: ${e}`; }
+      } catch (e) { if (this.current(context)) this.note = `Commit 失敗：${e}`; }
       finally { this.busy = false; this.refresh(cx, true); cx.notify(); }
     });
     cx.notify();
@@ -347,7 +347,7 @@ class ChangesPocket extends Pocket {
 
   // ---- what both styles draw
 
-  title() { return "Changes"; }
+  title() { return "變更"; }
   totals() { return { add: this.files.reduce((n, f) => n + f.add, 0), del: this.files.reduce((n, f) => n + f.del, 0) }; }
 
   items(cx) {
@@ -361,7 +361,7 @@ class ChangesPocket extends Pocket {
     });
   }
 
-  empty() { return this.error || (this.loading ? "Loading changes…" : this.root ? "No uncommitted changes" : "No folder"); }
+  empty() { return this.error || (this.loading ? "載入變更中…" : this.root ? "沒有未提交的變更" : "沒有資料夾"); }
 
   selected() {
     const f = this.files.find((x) => x.path === this.open);
@@ -387,12 +387,12 @@ class ChangesPocket extends Pocket {
           .child(v_virtual_list(`bag-diff-${bag}`, rows.length, rowHeight(size), (i) => String(i),
             (range) => rows.slice(range.start, range.end).map((row) => this.diffRow(row, c, size))).size_full())))
       .child(Scrollbar.vertical(`bag-diff-${bag}`).viewport_from_layout().absolute().inset_0())
-      .when(!this.open && this.files.length > 0, (e) => e.child(div().absolute().top(6).px(12).text_size(11).text_color(c.dim).child("Select a file to view its changes")));
+      .when(!this.open && this.files.length > 0, (e) => e.child(div().absolute().top(6).px(12).text_size(11).text_color(c.dim).child("選擇檔案以檢視變更")));
   }
 
   footer(c, bag) {
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading && !this.demo);
-    const label = this.busy ? "Committing…" : "Commit";
+    const label = this.busy ? "Commit 中…" : "Commit";
     return v_flex().flex_none()
       .when(Boolean(this.note), (e) => e.child(div().px(10).pb(6).child(copyText(`bag-note-${bag}`, this.note, { size: 11, color: c.bad }))))
       .child(h_flex().p(bag ? 6 : 10).gap(8).when(!bag, (e) => e.border_t(1).border_color(c.border))
@@ -526,13 +526,13 @@ class FilesPocket extends Pocket {
       try {
         const text = await readTextFile(under(root, path), { on });
         if (this.file !== path || !this.current(context)) return;
-        if (text === null) { this.fileError = "This file is no longer available"; return; }
-        if (text.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
+        if (text === null) { this.fileError = "這個檔案已不存在"; return; }
+        if (text.includes("\0")) { this.fileError = "二進位檔 · 無法預覽文字"; return; }
         const t = theme(), ext = path.includes(".") ? path.split(".").pop() : "txt";
         this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: true,
           value: text.length > 400000 ? text.slice(0, 400000) + "\n… (file truncated)" : text,
           syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 } });
-      } catch { if (this.file === path && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
+      } catch { if (this.file === path && this.current(context)) this.fileError = "無法預覽這個檔案（二進位、太大或無法讀取）"; }
       finally { cx.notify(); }
     });
   }
@@ -542,7 +542,7 @@ class FilesPocket extends Pocket {
     this.code?.release();
   }
 
-  title() { return "Files"; }
+  title() { return "檔案"; }
 
   items() {
     const out = [];
@@ -567,19 +567,19 @@ class FilesPocket extends Pocket {
     return out;
   }
 
-  empty() { return this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"); }
+  empty() { return this.error || (this.loading ? "載入檔案中…" : this.root ? "沒有檔案" : "沒有資料夾"); }
 
   selected() {
     if (!this.file) return null;
     const name = this.file.split("/").pop();
-    return { icon: fileItem(name, false), badge: fileBadge(name, false), name: this.file, about: this.marks[under(this.root ?? "", this.file)] ? "Changed since the last commit" : "" };
+    return { icon: fileItem(name, false), badge: fileBadge(name, false), name: this.file, about: this.marks[under(this.root ?? "", this.file)] ? "上次 commit 後有變更" : "" };
   }
 
   details(c) {
     const font = this.code ? settings() : null;
     return this.code
       ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0)
-      : div().flex_1().p(12).text_color(c.dim).child(this.file ? (this.fileError || "Loading file…") : "Pick a file to preview it.");
+      : div().flex_1().p(12).text_color(c.dim).child(this.file ? (this.fileError || "載入檔案中…") : "選擇檔案以預覽。");
   }
 }
 
@@ -632,7 +632,7 @@ export default class Bag {
     const full = !this.demo && panelFull();
     return div().id(`bag-${this.pocketKey}-full`).flex_none().w(24).h(24).flex().items_center().justify_center().rounded(4)
       .cursor_pointer().hover((s) => s.bg(hover)).on_click(() => { if (!this.demo) run("herdrmon.panel_full", {}); })
-      .tooltip(full ? "Restore panes (⌃⇧↵)" : "Fullscreen (⌃⇧↵)")
+      .tooltip(full ? "還原窗格 (⌃⇧↵)" : "全螢幕 (⌃⇧↵)")
       .font_family(uiFont()).text_size(uiSz(15)).text_color(color).child(full ? "⤡" : "⤢");
   }
 
@@ -688,7 +688,7 @@ export default class Bag {
         .when(!changes && !!p.file, (e) => e.child(div().id("bag-files-back").w(20).cursor_pointer().text_color(t.muted)
           .on_click((_e, cx) => { p.show(null); cx.notify(); }).child("←")))
         .child(div().font_semibold().child(p.title()))
-        .when(changes, (e) => e.child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${p.files.length} files`))
+        .when(changes, (e) => e.child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${p.files.length} 個檔案`))
           .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))
         .when(!changes, (e) => e.child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(p.file ?? p.root?.split(/[\\/]/).pop() ?? "")))
         .child(this.fullButton(t.muted, t.hover)))
@@ -715,11 +715,11 @@ export default class Bag {
           .child(div().flex_1().flex().justify_center().child(txt(upper(p.title()), { size: 12, color: P.paper, shadow: P.line })))
           .child(arrow(`bag-${this.pocketKey}-next`, "▶")))
         .child(div().font_family(uiFont()).text_size(uiSz(11)).text_color("#d4e8fc").truncate()
-          .child(changes ? `${p.files.length} item${p.files.length === 1 ? "" : "s"} · +${p.totals().add} −${p.totals().del}`
-            : (p.root?.split(/[\\/]/).pop() ?? "No folder"))))
+          .child(changes ? `${p.files.length} 個項目 · +${p.totals().add} −${p.totals().del}`
+            : (p.root?.split(/[\\/]/).pop() ?? "沒有資料夾"))))
       .when(!changes && !!p.file, (e) => e.child(div().id("bag-files-back").flex_none().cursor_pointer()
         .on_click((_e, cx) => { p.show(null); cx.notify(); })
-        .child(txt("◀ BACK", { size: 11, color: P.gold, shadow: P.line }))))
+        .child(txt("◀ 返回", { size: 11, color: P.gold, shadow: P.line }))))
       .child(this.fullButton(P.paper, P.seaLo));
     const about = picked ? h_flex().flex_none().gap(8).items_center().pb(4)
       .child(this.itemIcon(picked.icon, 32, picked.badge))

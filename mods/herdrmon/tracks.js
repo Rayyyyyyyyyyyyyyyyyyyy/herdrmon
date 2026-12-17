@@ -45,18 +45,18 @@ export default class Tracks {
         .track_focus(this.focus)
         .on_key_down((e) => { if (e.key === "escape" || e.keystroke === "escape") closeOverlay(props()?.overlay); })
         .child(div().flex().items_center().justify_between().px(10).py(6).bg(P.versionLo).border_b(2).border_color(P.line)
-          .child(txt(`${X.title} SOUNDTRACK`, { size: 16, color: P.paper, shadow: P.line }))
-          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child(this.loaded ? "Not indexed" : "Loading…")))
+          .child(txt(`${X.title} 配樂`, { size: 16, color: P.paper, shadow: P.line }))
+          .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child(this.loaded ? "尚未建立索引" : "載入中…")))
         .child(div().flex_1().flex().flex_col().gap(8).p(10)
-          .child(copyText("hm-tracks-intro", `The repo doesn't ship copyrighted audio. Put your audio in ${musicDir}/, re-run install, then switch away and back to reload Herdrmon:`, { size: 12.5, color: P.paper }))
-          .child(cmdBox("1. Full-soundtrack file (auto-detected only in herdrmon/music/)",
+          .child(copyText("hm-tracks-intro", `Repo 不附有版權的音檔。把你的音檔放進 ${musicDir}/，重新執行安裝，再切換到別的 layout 後切回來：`, { size: 12.5, color: P.paper }))
+          .child(cmdBox("1. 整張原聲帶的單一檔案（只會自動偵測 herdrmon/music/）",
             "node tools/install.mjs --music <file.mp3>\nYouTube source: https://www.youtube.com/watch?v=iLd1OoCQNLs"))
-          .child(cmdBox("2. Any long audio + YouTube-chapter timestamps (or <name>.tracks beside the audio)",
+          .child(cmdBox("2. 任意長音檔＋YouTube 章節時間（或音檔旁的 <name>.tracks）",
             "node tools/install.mjs --music <audio> --tracks <timestamps.txt>"))
-          .child(cmdBox("3. Folder of per-track files (mp3, m4a, wav, aiff, flac)",
+          .child(cmdBox("3. 每首一個檔案的資料夾（mp3、m4a、wav、aiff、flac）",
             "node tools/install.mjs --music <folder/>"))
           .child(div().font_family(ui).text_size(uiSz(11)).text_color("#a8c0d8").whitespace_normal()
-            .child("Works on macOS (afplay), Linux (ffplay/mpv/vlc), and Windows (PowerShell MediaPlayer). See README (Music).")));
+            .child("支援 macOS（afplay）、Linux（ffplay/mpv/vlc）與 Windows（PowerShell MediaPlayer）。詳見 README 的 Music 段落。")));
     }
     const p = music.position(ix); this.n = p.n;
     if (this.sel == null) this.sel = p.n;
@@ -104,22 +104,22 @@ export default class Tracks {
         }
       })
       .child(div().flex().items_center().justify_between().px(10).py(6).bg(P.versionLo).border_b(2).border_color(P.line)
-        .child(txt(`${X.title} SOUNDTRACK`, { size: 16, color: P.paper, shadow: P.line }))
-        .child(div().font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child(`${ix.tracks.length} tracks`)))
+        .child(txt(`${X.title} 配樂`, { size: 16, color: P.paper, shadow: P.line }))
+        .child(div().font_family(ui).text_size(uiSz(12)).text_color("#d4e8fc").child(`${ix.tracks.length} 首`)))
       // First item: transport & volume controls
       .child(div().flex_none().flex().items_center().justify_between().gap(6).px(8).py(6).bg(P.seaLo).border_b(2).border_color(P.line)
         .child(div().flex().items_center().gap(4)
-          .child(ctrl("hm-tr-prev", "⏮", () => music.skip(ix, -1), { tip: "Previous track" }))
-          .child(ctrl("hm-tr-play", p.playing ? "⏸" : "▶", () => music.toggle(ix), { active: p.playing, tip: p.playing ? "Pause" : "Play" }))
-          .child(ctrl("hm-tr-next", "⏭", () => music.skip(ix, 1), { tip: "Next track" })))
+          .child(ctrl("hm-tr-prev", "⏮", () => music.skip(ix, -1), { tip: "上一首" }))
+          .child(ctrl("hm-tr-play", p.playing ? "⏸" : "▶", () => music.toggle(ix), { active: p.playing, tip: p.playing ? "暫停" : "播放" }))
+          .child(ctrl("hm-tr-next", "⏭", () => music.skip(ix, 1), { tip: "下一首" })))
         .child(div().flex().items_center().gap(4)
-          .child(ctrl("hm-tr-mute", speaker, () => music.toggleMute(ix), { tip: muted ? "Unmute" : "Mute" }))
-          .child(ctrl("hm-tr-vdown", "−", (_e, c) => music.setVolume(ix, p.vol - 10, c), { tip: "Volume down" }))
+          .child(ctrl("hm-tr-mute", speaker, () => music.toggleMute(ix), { tip: muted ? "取消靜音" : "靜音" }))
+          .child(ctrl("hm-tr-vdown", "−", (_e, c) => music.setVolume(ix, p.vol - 10, c), { tip: "調低音量" }))
           .child(div().w(36).flex().justify_center().font_family(ui).text_size(uiSz(12)).text_color(muted ? "#88a8c8" : P.paper).child(`${p.vol}%`))
-          .child(ctrl("hm-tr-vup", "+", (_e, c) => music.setVolume(ix, p.vol + 10, c), { tip: "Volume up" }))))
+          .child(ctrl("hm-tr-vup", "+", (_e, c) => music.setVolume(ix, p.vol + 10, c), { tip: "調高音量" }))))
       .when(themeIdx >= 0, (e) => e.child(div().id("hm-theme").px(10).py(6).bg("#2f6dad").border_b(2).border_color(P.line).cursor_pointer().hover((s) => s.bg(P.seaHi))
         .on_click(() => { this.sel = themeIdx; music.play(ix, themeIdx); })
-        .child(txt(`▶ Play ${town.name}'s theme`, { size: 14, color: P.gold, shadow: P.line }))))
+        .child(txt(`▶ 播放 ${town.name} 的主題曲`, { size: 14, color: P.gold, shadow: P.line }))))
       .child(div().id("hm-tr-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).children(ix.tracks.map(row)));
   }
 }

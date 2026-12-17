@@ -11,6 +11,7 @@ import { agents, checking, machines, panes, spaces, terminals, shared, setShared
 import { animPref, pick } from "./kit.js";
 import { shinyOddsOf } from "./shiny.js";
 import { ROLLS_KEY, agentRollKey, ballOf, readRolls, shinyOf, spaceKeyOf } from "./rolls.js";
+import { ballOfModel } from "./balls.js";
 import { assignTowns, whereOf } from "./spaces.js";
 import { monLabel } from "./editions/pokedex.js";
 import { demoCacheKey, demoSceneCast } from "./demo-scenes.js";
@@ -159,6 +160,22 @@ function displayPartner(partner, entry, stone, level, now) {
 }
 
 /** Everyone, for one space or all of them. */
+// Each session gets its own evolution line, hashed by address and probing past lines already
+// taken. Oldest terminal first, so a new session never changes an older one's Pokémon.
+function sessionLines(X, addresses) {
+  const lines = Object.values(X.partners), out = new Map(), taken = new Set();
+  for (const addr of [...addresses].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+    let i = lines.indexOf(pick(lines, addr));
+    for (let n = 0; n < lines.length && taken.has(i); n++) i = (i + 1) % lines.length;
+    taken.add(i);
+    out.set(addr, lines[i]);
+  }
+  return out;
+}
+// Sprites-picker choices still win over the per-session line.
+const ownLine = (partner, line, level) => partner.customized || !line ? partner
+  : { ...partner, line, species: speciesAt(line, level), displaySpecies: monLabel(speciesAt(line, level)) };
+
 export function cast(X, { space = null, demo = false, demoScene = null, spaceList, terminalList, rolls, now } = {}) {
   if (demo) {
     const key = demoCacheKey(X.key, demoScene);
@@ -199,11 +216,12 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
     }
   }
   const people = [];
+  const lineByAddr = sessionLines(X, [...agentAddrs, ...ts.filter((t) => t.labels?.["revive.agent"]).map((t) => t.address)]);
 
   for (const a of [...allAgents, ...starting]) {
     if (space && a.space !== space) continue;
     const level = lv[a.address] ?? START_LEVEL;
-    const partner = displayPartner(partnerOf(X, a.program, a.app, level, ov), animated ? evolving[a.address] : null, stones[a.address], level, now);
+    const partner = displayPartner(ownLine(partnerOf(X, a.program, a.app, level, ov), lineByAddr.get(a.address), level), animated ? evolving[a.address] : null, stones[a.address], level, now);
     const pane = paneById[a.pane];
     const terminal = termByAddr[a.address];
     const rollKey = agentRollKey(a.address), spaceKey = spaceKeyOf(spaceById.get(a.space));
@@ -211,6 +229,9 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
       kind: "agent", address: a.address, pane: a.pane, space: a.space, tab: a.tab,
       tabSettled: tabs[a.tab]?.settled === true, exited: terminal?.state === "finished",
       rollKey, spaceKey, ball: ballOf(rollState, rollKey),
+      // Written by ~/.claude/statusline.sh with `hc label`.
+      model: terminal?.labels?.["herdrmon.model"] ?? null,
+      modelBall: ballOfModel(terminal?.labels?.["herdrmon.model"]),
       tabNamed: Boolean(tabs[a.tab]?.named), tabName: label(tabs[a.tab], a.pane_name, a.title, pane?.cwd),
       paneName: a.pane_name ?? pane?.name ?? null, title: a.title || pane?.title || "", cwd: pane?.cwd ?? null,
       status: blockedSeen.effectiveAgentStatus(a), rawStatus: a.status, focused: a.focused,
@@ -243,7 +264,7 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
     // core revive marker identifies a fainted partner rather than a recall.
     const koLevel = lv[p.terminal] ?? START_LEVEL;
     const koPartner = reviveAgent
-      ? partnerOf(X, { key: reviveAgent }, reviveAgent, koLevel, ov)
+      ? ownLine(partnerOf(X, { key: reviveAgent }, reviveAgent, koLevel, ov), lineByAddr.get(p.terminal), koLevel)
       : null;
     const rollKey = koPartner ? agentRollKey(p.terminal) : null;
     const ko = koPartner ? {

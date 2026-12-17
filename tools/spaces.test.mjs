@@ -528,7 +528,7 @@ test("cast propagates persisted balls to agents, KO, terminal children, and hook
     agents: () => [{ address: "root", status: "idle", space: "s1", tab: "tab", program: { key: "cursor" } },
       ...(startingReport ? [{ address: "starting", pane: "p2", status: "working", space: "s1", tab: "tab", program: startingPane.program }] : [])],
     panes: () => [{ terminal: "ko", tab: "tab" }, startingPane], shared: () => null,
-    pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, agentRollKey, spaceKeyOf, mergeParentSubagents,
+    pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, ballOfModel: Balls.ballOfModel, agentRollKey, spaceKeyOf, mergeParentSubagents,
     createBlockedSeenTracker: () => ({ sync() {}, effectiveAgentStatus: (agent) => agent.status }),
     subagentsStore: { forTerminal: () => [{ id: "job", parentTerminal: "root", status: "working" }] },
     monLabel: (s) => s,
@@ -567,7 +567,7 @@ test("actual cast keeps canonical combat identity, validated display names and t
   const { cast, tabMeta, partnerKeyOf, customPartners } = runInNewContext(`${source}\n({ cast, tabMeta, partnerKeyOf, customPartners })`, {
     ...Evo, checking: () => check, animPref: () => state.get("herdrmon.animations") !== false,
     agents: () => roster, panes: () => [], shared: (key) => state.get(key),
-    pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, agentRollKey, spaceKeyOf, mergeParentSubagents, monLabel,
+    pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, ballOfModel: Balls.ballOfModel, agentRollKey, spaceKeyOf, mergeParentSubagents, monLabel,
     createBlockedSeenTracker: () => ({ sync() {}, effectiveAgentStatus: (agent) => agent.status }),
     subagentsStore: { forTerminal: () => [] },
     setShared: () => assert.fail("cast must not write shared state"),

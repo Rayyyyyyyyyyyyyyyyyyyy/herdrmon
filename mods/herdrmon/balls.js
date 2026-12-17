@@ -30,6 +30,11 @@ export function ballOfEntry(rollKey, entry) {
   return ballFromDraw16(hash(`ball:${rollKey}:${entry.pid ?? 0}`) >>> 16);
 }
 
+// The agent's Claude model picks its ball by tier; anything else keeps the random roll.
+const MODEL_BALLS = [["fable", "master"], ["opus", "ultra"], ["sonnet", "great"], ["haiku", "poke"]];
+export const ballOfModel = (model) =>
+  MODEL_BALLS.find(([tier]) => String(model ?? "").toLowerCase().includes(tier))?.[1] ?? null;
+
 export const monBallId = (address) => `mon:${address}`;
 export const koBallId = (address) => `ko:${address}`;
 export const subBallId = (parent, address) => `sub:${parent}:${address}`;
@@ -50,7 +55,7 @@ export function ballActorsOf(people, spots, { overrides, decorate = (_id, spot) 
   const add = (id, kind, address, who, spot, owner, root, index) => {
     spot = overrides ? overrides.get(id) : spot && decorate(id, spot, who, owner, root, index);
     actors.push({ id, kind, address, who, machine: machineOfAddress(owner.address), rollKey: who.rollKey ?? (kind === "ko" ? owner.rollKey : null),
-      ball: who.ball ?? null, terminal: kind !== "sub" || who.kind === "terminal", spot: ballSpotOf(spot, who) ?? null });
+      ball: who.ball ?? null, modelBall: who.modelBall ?? null, terminal: kind !== "sub" || who.kind === "terminal", spot: ballSpotOf(spot, who) ?? null });
   };
   for (const person of people) {
     const root = spots[person.address];
@@ -206,7 +211,8 @@ export function trackBallActors(previous, { enabled, scope, surface, actors, rea
     const handoff = transfer(actor, related) ? related : null;
     const last = old ?? handoff;
     const resumed = !!last && life.gen !== last.gen;
-    let ball = life.ball ?? (resumed ? null : old?.ball ?? handoff?.ball ?? ghost?.ball) ?? actor.ball;
+    // A model ball beats the locked one, so a /model switch shows on the next send-out.
+    let ball = actor.modelBall ?? life.ball ?? (resumed ? null : old?.ball ?? handoff?.ball ?? ghost?.ball) ?? actor.ball;
     const start = () => {
       ball ??= fallback(actor);
       fx.set(id, { kind: "in", actor, spot, ball, at: now });

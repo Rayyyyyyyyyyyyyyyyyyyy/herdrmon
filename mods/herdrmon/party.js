@@ -6,7 +6,7 @@
 import { div, svg } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, focused, machines, openOverlay, panes, run, setShared, shared, spaces, window } from "herdr";
-import { P, STATE, animOn, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
+import { P, STATE, animOn, cell, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
 import { pickAttack } from "./attacks.js";
 import { cast, demoSpaces, demoTown, effectiveSpaces, towns } from "./model.js";
 import { gitStore } from "./git.js";
@@ -349,6 +349,7 @@ export default class Party {
       title,
       `${upper(p.displaySpecies ?? p.species)}${star} Lv ${p.level} · ${p.program?.name ?? "agent"} (${STATE[p.status]?.word ?? p.status}${move ? ` · ${move.name}` : ""})`,
       p.evolveStopped ? "這個終端機已停止進化 · 到 Agent 圖像重設或更換夥伴即可恢復" : null,
+      p.model ? `Model ${p.model}` : null,
       p.subs.length ? `+${p.subs.length} 個 subagent` : null,
       `${p.address} · 窗格 ${p.pane}`,
       p.cwd || null,
@@ -387,6 +388,9 @@ export default class Party {
           .when(p.subs.length > 0, (e) => e.child(div().flex_none().px(4).bg(P.seaLo).border(1).border_color(P.line).rounded(3)
             .child(small(`+${p.subs.length}`, P.gold, 10)))))
         .child(div().flex().items_center().gap(3).min_w(0)
+          // Model ball (Fable master … Haiku poke), always shown so the model reads at a glance.
+          .when(!!(p.modelBall && X.art.balls?.[p.modelBall]), (e) => e.child(
+            cell(X, X.art.balls[p.modelBall], 16, 16, 3, X.art.ballFrame?.closed ?? 0, `hm-mb-${p.address}`, 1.25)))
           .when(!!p.shiny, (e) => e.child(div().font_family(uiFont()).text_size(uiSz(11)).text_color(P.gold).flex_none().child("★")))
           .child(small(`${upper(p.displaySpecies ?? p.species)} Lv ${p.level} · ${p.program?.name ?? "agent"}`, P.paper, 11.5))));
     if (!p.subs.length) return card;

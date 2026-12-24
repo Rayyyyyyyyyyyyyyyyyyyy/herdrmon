@@ -1,8 +1,9 @@
 // A trainer battle by Gen 3's damage rules, a turn at a time (takeTurn) or all at once (fight): the caller shows
 // `rounds` and saves the result. Pure but for the battle itself; it leaves the Pokémon it is given untouched.
-// shortcut: no stat changes, status, abilities, weather or held items, and multi-hit moves hit once; add
-// them here when a leader's strategy has to matter.
-import { moveLabel, statsOf } from "./growth.js";
+// Status moves work when their effect is in EFFECTS.
+// shortcut: no side effects of attacks, priority, abilities, weather or held items, and multi-hit moves hit once;
+// add them here when a leader's strategy has to matter.
+import { STAT_LABELS, moveLabel, statsOf } from "./growth.js";
 import { MOVE_STATS, TYPE_CHART } from "./editions/battle-data.js";
 import { monLabel, monTypes } from "./editions/pokedex.js";
 
@@ -10,11 +11,57 @@ export const TURN_CAP = 200;
 const PHYSICAL = new Set(["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel"]);
 const STRUGGLE = [null, 50, 0]; // instead of a move, null
 const f = Math.floor;
+const OTHER = { mine: "foe", foe: "mine" };
+
+// Stats by their place in statsOf(), then accuracy and evasion.
+const ATTACK = 1, DEFENSE = 2, SPEED = 3, SP_ATTACK = 4, SP_DEFENSE = 5, ACCURACY = 6, EVASION = 7;
+const STAT_NAMES = [...STAT_LABELS, "命中率", "閃避率"], TOP = 6; // stages go from -6 to 6
+const HIT_RATE = [33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300]; // in %, by accuracy less evasion
+
+const onSelf = (...stages) => ({ self: true, stages }), onFoe = (...stages) => ({ stages });
+/**
+ * What each status move does, by its effect in MOVE_STATS; one that isn't here can't be used. `self`: to its user, not
+ * the target. `stages`: [stat, steps] each. `cost`: half its HP. `clear`: ends all stat changes. `copy`: takes over the
+ * target's. `not`: the type it isn't for.
+ */
+export const EFFECTS = {
+  attack_up: onSelf([ATTACK, 1]), attack_up_2: onSelf([ATTACK, 2]), defense_up: onSelf([DEFENSE, 1]), defense_up_2: onSelf([DEFENSE, 2]),
+  defense_curl: onSelf([DEFENSE, 1]), speed_up_2: onSelf([SPEED, 2]), special_attack_up: onSelf([SP_ATTACK, 1]), special_attack_up_2: onSelf([SP_ATTACK, 2]),
+  special_defense_up_2: onSelf([SP_DEFENSE, 2]), evasion_up: onSelf([EVASION, 1]), minimize: onSelf([EVASION, 1]),
+  cosmic_power: onSelf([DEFENSE, 1], [SP_DEFENSE, 1]), bulk_up: onSelf([ATTACK, 1], [DEFENSE, 1]), calm_mind: onSelf([SP_ATTACK, 1], [SP_DEFENSE, 1]),
+  dragon_dance: onSelf([ATTACK, 1], [SPEED, 1]), curse: { ...onSelf([SPEED, -1], [ATTACK, 1], [DEFENSE, 1]), not: "ghost" },
+  belly_drum: { ...onSelf([ATTACK, 2 * TOP]), cost: true },
+  attack_down: onFoe([ATTACK, -1]), attack_down_2: onFoe([ATTACK, -2]), defense_down: onFoe([DEFENSE, -1]), defense_down_2: onFoe([DEFENSE, -2]),
+  speed_down: onFoe([SPEED, -1]), speed_down_2: onFoe([SPEED, -2]), special_defense_down_2: onFoe([SP_DEFENSE, -2]),
+  accuracy_down: onFoe([ACCURACY, -1]), evasion_down: onFoe([EVASION, -1]), tickle: onFoe([ATTACK, -1], [DEFENSE, -1]),
+  haze: { self: true, clear: true }, psych_up: { self: true, copy: true },
+};
+/** Whether `species` can use `move` in these battles. */
+export function supports(species, move) {
+  const [, power, , , effect] = MOVE_STATS[move] ?? [], trick = EFFECTS[effect];
+  return power > 0 || (!!trick && !monTypes(species).includes(trick.not));
+}
+
+const inStages = (n) => Math.max(-TOP, Math.min(TOP, n));
+/** How many stages `stat` really moves by. */
+const bend = ({ stages }, stat, steps) => inStages(stages[stat] + steps) - stages[stat];
+/** A stat with its stage counted. */
+const statOf = ({ stats, stages }, stat) => f(stats[stat] * (10 + 5 * Math.max(0, stages[stat])) / (10 - 5 * Math.min(0, stages[stat])));
+const half = ({ stats }) => Math.max(1, f(stats[0] / 2));
+
+/** Why `trick` changes nothing now: "failed", or "idle" when it goes ahead all the same; null when it does something. */
+function stops({ self, stages, cost, clear, copy }, user, target) {
+  const who = self ? user : target;
+  if (cost) return who.hp > half(who) && who.stages[ATTACK] < TOP ? null : "failed";
+  const changes = clear ? [user, target].some((one) => one.stages.some(Boolean)) : copy ? target.stages.some((n, stat) => n !== user.stages[stat])
+    : stages.some(([stat, steps]) => bend(who, stat, steps));
+  return changes ? null : "idle";
+}
 
 const effectOn = (type, target) => target.types.reduce((by, other) => by * (TYPE_CHART[type]?.[other] ?? 1), 1);
 
 function damageOf(user, target, type, power, roll) {
-  const physical = !type || PHYSICAL.has(type), attack = user.stats[physical ? 1 : 4], defense = target.stats[physical ? 2 : 5];
+  const physical = !type || PHYSICAL.has(type), attack = statOf(user, physical ? ATTACK : SP_ATTACK), defense = statOf(target, physical ? DEFENSE : SP_DEFENSE);
   const base = f(f(f(2 * user.mon.level / 5 + 2) * power * attack / defense) / 50) + 2;
   const effect = effectOn(type, target);
   return effect && Math.max(1, f(f(f(base * (user.types.includes(type) ? 1.5 : 1)) * effect) * roll / 100));
@@ -35,15 +82,16 @@ function choose(user, target) {
 
 const up = ({ team, out }) => team[out];
 const nextOf = ({ team }) => team.findIndex(({ hp }) => hp > 0);
+const unbent = () => ({ stages: Array(8).fill(0) }); // gone once it leaves the field
 const sent = (by, { mon, hp, stats }) => ({ sent: true, by, mon, hp, maxHp: stats[0] });
 
-/** A battle at its start: `mine` and `foe` are { team: [{ mon, slot, stats, types, hp, pp }], out }, `out` who fights,
- *  `slot` its place in the list given, `pp` in the order of its moves. Eggs stay out. */
+/** A battle at its start: `mine` and `foe` are { team: [{ mon, slot, stats, types, hp, pp, stages }], out }, `out` who
+ *  fights, `slot` its place in the list given, `pp` in the order of its moves, `stages` from -6 to 6 by stat. Eggs stay out. */
 export function openBattle(mine, foes) {
   const side = (list) => ({ out: 0, team: list.flatMap((mon, slot) => {
     if (mon.egg) return [];
     const stats = statsOf(mon);
-    return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0], pp: mon.moves.map((move) => MOVE_STATS[move]?.[3] ?? 0) }];
+    return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0], pp: mon.moves.map((move) => MOVE_STATS[move]?.[3] ?? 0), ...unbent() }];
   }) });
   return { mine: side(mine), foe: side(foes) };
 }
@@ -51,9 +99,9 @@ export function openBattle(mine, foes) {
 /** true once you won, false once you lost, null while it goes on. */
 export const wonBattle = ({ mine, foe }) => nextOf(mine) < 0 ? false : nextOf(foe) < 0 ? true : null;
 
-/** What yours can use now: the moves that do damage and have PP left, or only null, Struggle, when there is none. */
+/** What yours can use now: the moves these battles know that have PP left, or only null, Struggle, when there is none. */
 export function movesOf({ mine }) {
-  const { mon, pp } = up(mine), usable = mon.moves.filter((move, i) => pp[i] > 0 && MOVE_STATS[move]?.[1]);
+  const { mon, pp } = up(mine), usable = mon.moves.filter((move, i) => pp[i] > 0 && supports(mon.species, move));
   return usable.length ? usable : [null];
 }
 
@@ -72,34 +120,50 @@ export const opening = ({ mine, foe }) => [sent("foe", up(foe)), sent("mine", up
 /**
  * One turn, which changes `battle`: yours uses `move` (null for Struggle), or `to`, a place in your team, comes in, which
  * takes your turn unless the last one fainted. The foe uses its best move, and its next one comes in when one faints.
- * Returns the rounds, one per attack: { by: "mine" | "foe", species, slot, move, damage, effect, missed, target, targetSlot,
- * hp, maxHp, fainted }, hp the target's after the hit; and { sent: true, by, mon, hp, maxHp } for one that comes in.
+ * Returns the rounds, in order: { by: "mine" | "foe", species, slot, move, damage, effect, missed, target, targetSlot,
+ * hp, maxHp, fainted } for an attack, hp the target's after the hit; { by, species, slot, move, missed, failed } for a
+ * status move; { sent: true, by, mon, hp, maxHp } for one that comes in; and { what, on, … }, a key of SAYS and whom it
+ * happens to, for everything else, `hp` what it has then.
  */
 export function takeTurn(battle, { move = null, to = null }, rand16) {
   const { mine, foe } = battle, rounds = [];
-  const send = (by, at) => { battle[by].out = at; rounds.push(sent(by, up(battle[by]))); };
-  const attack = (by, move) => {
-    const user = up(battle[by]), other = by === "mine" ? "foe" : "mine", target = up(battle[other]);
-    const [type, power, accuracy] = MOVE_STATS[move] ?? STRUGGLE;
+  const send = (by, at) => { Object.assign(up(battle[by]), unbent()); battle[by].out = at; rounds.push(sent(by, up(battle[by]))); };
+  const tell = (what, on, more) => rounds.push({ what, on, ...more });
+  const act = (by, move) => {
+    const user = up(battle[by]), other = OTHER[by], target = up(battle[other]), used = { by, species: user.mon.species, slot: user.slot, move };
+    const [type, power, accuracy, , effect] = MOVE_STATS[move] ?? STRUGGLE;
+    const misses = () => accuracy > 0 && rand16() % 100 >= f(accuracy * HIT_RATE[inStages(user.stages[ACCURACY] - target.stages[EVASION]) + TOP] / 100);
     if (move != null) user.pp[user.mon.moves.indexOf(move)]--;
-    const missed = accuracy > 0 && rand16() % 100 >= accuracy;
-    const damage = missed ? 0 : Math.min(target.hp, damageOf(user, target, type, power, 85 + rand16() % 16));
+    if (!power) return trick(EFFECTS[effect], used, misses);
+    const missed = misses(), damage = missed ? 0 : Math.min(target.hp, damageOf(user, target, type, power, 85 + rand16() % 16));
     target.hp -= damage;
-    rounds.push({ by, species: user.mon.species, slot: user.slot, move, damage, effect: effectOn(type, target), missed,
+    rounds.push({ ...used, damage, effect: effectOn(type, target), missed,
       target: target.mon.species, targetSlot: target.slot, hp: target.hp, maxHp: target.stats[0], fainted: target.hp === 0 });
-    return target.hp > 0;
   };
-  const theirs = () => attack("foe", choose(up(foe), up(mine)));
+  const trick = (does, used, misses) => {
+    const user = up(battle[used.by]), target = up(battle[OTHER[used.by]]), on = does.self ? used.by : OTHER[used.by], who = up(battle[on]);
+    const failed = stops(does, user, target) === "failed", missed = !failed && !does.self && misses();
+    rounds.push({ ...used, missed, failed });
+    if (failed || missed) return;
+    if (does.cost) { who.hp -= half(who); tell("cost", on, { hp: who.hp }); }
+    for (const [stat, by] of does.stages ?? []) {
+      const steps = bend(who, stat, by);
+      who.stages[stat] += steps;
+      tell("stage", on, { stat, steps, up: by > 0 });
+    }
+    if (does.clear) { user.stages.fill(0); target.stages.fill(0); tell("clear", on); }
+    if (does.copy) { user.stages = [...target.stages]; tell("copy", on); }
+  };
+  const theirs = () => act("foe", choose(up(foe), up(mine)));
   if (to != null) {
     const free = mustSwitch(battle);
     send("mine", to);
     if (!free) theirs();
     return rounds;
   }
-  const ours = () => attack("mine", move);
-  const lead = up(mine).stats[3] - up(foe).stats[3], first = (lead || (rand16() & 1) - 0.5) > 0;
-  const [quick, slow] = first ? [ours, theirs] : [theirs, ours];
-  if (quick()) slow();
+  const ours = () => act("mine", move);
+  const lead = statOf(up(mine), SPEED) - statOf(up(foe), SPEED), first = (lead || (rand16() & 1) - 0.5) > 0;
+  for (const go of first ? [ours, theirs] : [theirs, ours]) if (up(mine).hp && up(foe).hp) go();
   if (up(foe).hp === 0 && nextOf(foe) >= 0) send("foe", nextOf(foe));
   return rounds;
 }
@@ -115,6 +179,14 @@ export function fight(mine, foes, rand16) {
   }
   return { won: wonBattle(battle) === true, rounds };
 }
+
+/** What the game says of each `what` in the rounds. */
+const SAYS = {
+  stage: ({ stat, steps, up }, name) => `${name} 的${STAT_NAMES[stat]}${steps ? ["", "", "大幅"][Math.abs(steps)] ?? "極大幅" : "已經無法再"}${up ? "提高" : "降低"}了！`,
+  cost: (_, name) => `${name} 削減了自己的體力！`,
+  clear: () => "雙方的能力變化都消失了！",
+  copy: (_, name) => `${name} 複製了對手的能力變化！`,
+};
 
 /**
  * `rounds` as the game shows them: beats in order, { kind, by, at, len, text, round, mine, foe }, times in ms. `mine` and
@@ -133,16 +205,23 @@ export function beatsOf({ rounds, won, out: before }, title, moveMs) {
   const nameOf = (side) => `${side === "foe" ? "對手的 " : ""}${monLabel(out[side].mon.species)}`;
   if (!before) beat("intro", 1700, `${title} 要求對戰！`);
   for (const round of rounds) {
-    const { by, move, missed, effect, fainted, hp } = round, other = by === "mine" ? "foe" : "mine";
+    const { by, move, missed, failed, effect, fainted, hp, what, on } = round, other = OTHER[by];
     if (round.sent) {
       if (out[by]) beat("back", 800, `${nameOf(by)}，回來吧！`, { by });
       out[by] = { mon: round.mon, hp, was: hp, maxHp: round.maxHp };
       beat("send", 1100, by === "mine" ? `去吧！${nameOf(by)}！` : `${title} 派出了 ${monLabel(round.mon.species)}！`, { by });
       continue;
     }
+    if (what) {
+      if (hp != null) out[on].hp = hp;
+      beat("say", 1100, SAYS[what](round, nameOf(on)));
+      continue;
+    }
     const used = `${nameOf(by)} 使出了 ${move == null ? "掙扎" : moveLabel(move)}！`;
-    beat("move", missed ? 700 : moveMs(round), used, { by, round });
+    beat("move", missed || failed ? 700 : moveMs(round), used, { by, round });
     if (missed) { beat("miss", 900, "沒有打中！", { by }); continue; }
+    if (failed) { beat("miss", 900, "但是失敗了！", { by }); continue; }
+    if (round.damage == null) continue; // what a status move does follows
     if (effect === 0) { beat("miss", 1100, `對${nameOf(other)} 沒有效果……`, { by }); continue; }
     out[other].hp = hp;
     beat("hit", effect === 1 ? 700 : 1100, effect > 1 ? "效果絕佳！" : effect < 1 ? "效果不太好……" : used, { by, round });

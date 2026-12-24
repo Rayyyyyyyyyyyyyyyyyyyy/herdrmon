@@ -149,10 +149,11 @@ test("複選 in the PC keeps its picks across pages and filters, and releases th
 test("a move's tooltip has its type, power, accuracy and text, also when one has to go", () => {
   assert.deepEqual(MOVES.filter((key) => !MOVE_TEXT[key]), []);
   const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);
-  const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "thunder_wave", "swift", "pound"].map(move), learn: [], ...extra } } } });
+  const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "disable", "swift", "swords_dance"].map(move), learn: [], ...extra } } } });
   const f = withMoves();
   assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75 · PP 20\n將長長的尾巴/);
-  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 100 · PP 20[\s\S]*麻痺[\s\S]*不會用到這招/);
+  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 55 · PP 20[\s\S]*這裡還不支援這招$/);
+  assert.doesNotMatch(f.tip("hm-mon-move-0") + f.tip("hm-mon-move-3"), /不支援/);
   assert.match(f.tip("hm-mon-move-2"), /命中 必中/);
   const full = withMoves({ learn: [move("twister")] });
   assert.match(full.tip("hm-mon-learn"), /^龍捲風 · 龍/);

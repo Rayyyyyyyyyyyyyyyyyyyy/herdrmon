@@ -33,7 +33,12 @@ function div() {
   const node = new Proxy(data, { get(target, key) {
     if (key in target) return target[key];
     if (key === "when") return (ok, fn) => ok ? fn(node) : node;
-    if (key === "child" || key === "children") return (...args) => { data.kids.push(...args.flat(Infinity)); return node; };
+    // As strict as the app: one child, or one list of them, with no list or gap inside.
+    if (key === "child" || key === "children") return (...args) => {
+      const kids = key === "child" ? args : [...args[0]];
+      assert.ok(args.length === 1 && kids.every((kid) => typeof kid === "string" || kid?.kids), `${key}() of something that is no element`);
+      data.kids.push(...kids); return node;
+    };
     return (...args) => { data.props[key] = args.at(-1); return node; };
   } });
   return node;
@@ -116,7 +121,7 @@ test("the PC and the Day Care share one sort and filter, and a change goes back 
   f.click("hm-mon-tab-daycare");
   assert.deepEqual(shown("hm-mon-cp-"), ["hm-mon-cp-36"]);
   f.click("hm-mon-shiny");
-  assert.match(f.text(), /符合 0 隻.*沒有符合條件的寶可夢/);
+  assert.match(f.text(), /沒有符合條件的寶可夢.*符合 0 隻/);
   f.click("hm-mon-shiny");
   f.click("hm-mon-types");
   f.click("hm-mon-type-all");
@@ -206,7 +211,7 @@ test("複選 in the PC keeps its picks across pages and filters, and releases th
   f.click("hm-mon-free-picks");
   assert.ok(!f.state.own.mons[34] && !f.state.own.mons[2] && f.state.own.mons[33]);
   assert.equal(f.state.own.items.exp_share, 1, "what it held comes back");
-  assert.match(f.text(), /野放了 2 隻寶可夢.*已選 0 隻/);
+  assert.match(f.text(), /野放了 2 隻寶可夢，得到神奇糖果 ×2。.*已選 0 隻/);
   f.click("hm-mon-types");
   f.click("hm-mon-type-all");
   f.click("hm-mon-b-33");
@@ -335,7 +340,7 @@ test("with one guest the Box beside the filters shows who gets along with it", (
 test("an egg comes first, can be taken once, and the button says which room is missing", () => {
   const egg = { ...Growth.makeMon({ id: "900", species: "aron", level: 5, how: "egg", at: 0 }, lcg(9)), egg: 20 }, pair = [["ralts", 20, F], ["ralts", 21, M]];
   const f = care(pair, [], { egg });
-  assert.match(f.text(), /關閉 領取蛋 .*領走這顆蛋後才會再生蛋/);
+  assert.match(f.text(), /領取蛋 領走這顆蛋後才會再生蛋/);
   assert.doesNotMatch(f.text(), /機會發現蛋|可可多拉/, "nor what is inside");
   const { left, top } = f.find("hm-mon-found").props;
   assert.deepEqual([left, top], [272, 134]);
@@ -579,7 +584,9 @@ test("a battle's menus are Emerald's, by mouse or by keys", () => {
   const { hands } = f.view.fight, last = own.mons[1].moves[3];
   assert.equal(hands.moves, moves.length === 2 ? 3 : 1);
   assert.match(textOf(f.find("hm-mon-fight-moves")), new RegExp(`PP ${MOVE_STATS[last][3]}/${MOVE_STATS[last][3]}`), "of the move pointed at");
-  keys("escape", "right", "enter");
+  f.click("hm-mon-fight-return");
+  assert.ok(f.find("hm-mon-fight-actions") && !f.find("hm-mon-fight-return"), "a button goes back too, and there is nothing before this");
+  keys("enter", "escape", "right", "enter");
   assert.match(textOf(f.find("hm-mon-fight-bag")), /回復 50 點體力.*好傷藥 ×1.*關閉背包/);
   keys("enter");
   assert.ok(f.find("hm-mon-fight-bag"), "nobody is hurt, so it can't be picked");

@@ -2,7 +2,7 @@
 // the scene, and the party and the Bag over the whole screen, 160 high. `s` is logical px per game pixel. pokemon.js gives
 // each its `options`, [{ id, on, tip, … }], and `hand`: { at, over(i), pick(i) }, the option pointed at and what a mouse does.
 import { div, image } from "gpui-kit";
-import { frame, icon, txt } from "./kit.js";
+import { animPref, frame, icon, txt } from "./kit.js";
 import { monLabel } from "./editions/pokedex.js";
 import { hpColor, statusTag, trimmed } from "./battle-scene.js";
 import { genderMark } from "./party-menu.js";
@@ -35,6 +35,7 @@ export function linesOf(text, room = 18) {
 /** An area of the screen that is `options[i]`: pointing at it moves the hand there, a click picks it. */
 const spot = ({ id, on, tip }, i, hand, x, y, w, h, s) => at(x, y, s).id(id).w(w * s).h(h * s)
   .when(!!tip, (e) => e.tooltip(tip)).on_hover((over, cx) => { if (over) hand.over(i, cx); })
+  .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
   .when(on, (e) => e.cursor_pointer().on_click((_e, cx) => hand.pick(i, cx)));
 const arrow = (X, x, y, s) => X.art.menus ? art(X, X.art.menus.arrow, x, y, 8, 16, s) : [word(x, y, s, "▶", INK, 7)];
 
@@ -77,9 +78,9 @@ export function partyScreen(X, says, options, hand, s) {
   // Icons and balls reach over their slot's edge, so they lie on top and leave the mouse to it.
   const face = ({ id, who: { mon } }, i) => { const [x, y] = i ? [104, 18 + 24 * (i - 1)] : [16, 40], here = i === hand.at;
     return [at(x - (i ? 10 : 8), y - (i ? 1 : 14), s).w(16 * s).h(16 * s).overflow_hidden().children(menus?.ball ? [image(`${X.dir}/${menus.ball}`).absolute().left(0).top(here ? -16 * s : 0).w(16 * s).h(32 * s)] : []),
-      at(x - 16, y - 16 - (here ? 2 : 0), s).child(icon(X, mon.species, here ? "fast" : false, `${id}-face`, s, mon.shiny))]; };
+      at(x - 16, y - 16 - (here ? 2 : 0), s).child(icon(X, mon.species, animPref() && (here ? "fast" : true), `${id}-face`, s, mon.shiny))]; };
   return page(X, "hm-mon-fight-team", 160, s, menus?.back, "#cdd57b")
-    .children(Array.from({ length: Math.max(0, 6 - slots.length) }, (_, i) => art(X, menus?.empty, 96, 8 + 24 * (slots.length - 1 + i), 144, 24, s)))
+    .children(Array.from({ length: Math.max(0, 6 - slots.length) }, (_, i) => art(X, menus?.empty, 96, 8 + 24 * (slots.length - 1 + i), 144, 24, s)).flat())
     .children(slots.map(slot)).children(slots.flatMap(face))
     .child(at(0, 128, s).w(184 * s).h(32 * s).children(frame(X, X.frameN())).child(word(9, 9, s, says, INK, says.length > 16 ? 8 : 10)))
     .children(back < 0 ? [] : [spot(options[back], back, hand, 186, 136, 52, 16, s).flex().items_center().justify_center().rounded(4 * s)

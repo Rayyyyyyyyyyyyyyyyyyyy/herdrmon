@@ -383,9 +383,10 @@ export const moveUp = (roster, id) => edit(roster, (r) => {
   if (i < 1) return false;
   [r.team[i - 1], r.team[i]] = [r.team[i], r.team[i - 1]];
 });
+/** Lets one go for good. It leaves what it held and a Rare Candy. */
 export const release = (roster, id) => edit(roster, (r) => {
   if (!movable(r, id) || r.team.includes(id) || r.daycare.ids.includes(id)) return false;
-  if (r.mons[id].item) r.items[r.mons[id].item] = (r.items[r.mons[id].item] ?? 0) + 1;
+  for (const key of [r.mons[id].item, "rare_candy"]) if (key) r.items[key] = (r.items[key] ?? 0) + 1;
   delete r.mons[id];
 });
 export const toDaycare = (roster, id) => edit(roster, (r) => {

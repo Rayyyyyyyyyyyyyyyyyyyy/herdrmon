@@ -1,7 +1,7 @@
 // The game's party menu: its colours, its slots, and your six in them. The left column (party.js) and the
 // 隊伍 tab (pokemon.js) draw it, each at its own size and with its own clicks.
 import { div } from "gpui-kit";
-import { P, clip, partnerIcon, txt, uiFont, uiSz, upper } from "./kit.js";
+import { P, animPref, clip, partnerIcon, txt, uiFont, uiSz, upper } from "./kit.js";
 import { TEAM_SIZE, midTask, nameOf, onDuty } from "./roster.js";
 import { expRatio, genderOf } from "./growth.js";
 
@@ -41,9 +41,9 @@ export function partyMenu(X, own, size, { ids, pick = null, selected = null }) {
       .when(!!pick, (e) => e.cursor_pointer().on_click(pick(mon)));
     if (!mon) return lead ? el.w(w).h_full() : el.h(h);
     if (!pick) el.tooltip(ownTip(mon, onDuty(own, mon.id)));
-    // The left column keeps the word, as does art baked before eggs had an icon.
-    const word = mon.egg && !(pick && X.art.mons.egg);
-    const face = word ? small("蛋", P.paper, pick ? 24 : 13) : partnerIcon(X, mon.egg ? "egg" : mon, false, iconId, icon);
+    // Art baked before eggs had an icon keeps the word. In the tab they all hop, the one selected faster, as in the game.
+    const word = mon.egg && !X.art.mons.egg, hop = !!pick && animPref() && (mon.id === selected ? "fast" : true);
+    const face = word ? small("蛋", P.paper, pick ? 24 : 13) : partnerIcon(X, mon.egg ? "egg" : mon, hop, iconId, icon);
     const name = txt(pick ? `${nameOf(mon)}${mon.shiny ? " ★" : ""}` : clip(nameOf(mon), lead ? 6 : 7), { size: 14, ...slotText(kind) });
     const level = (look) => mon.egg ? [] : [txt(pick ? `${genderMark(mon)} Lv${mon.level}` : `${mon.learn.length ? "!" : ""}Lv${mon.level}`, { size: 13, ...look })];
     const exp = () => mon.egg ? [] : [div().h(5).p(1).bg(G.slate).rounded(2).child(div().h_full().w(`${Math.round(100 * expRatio(mon))}%`).bg("#41cdff"))];

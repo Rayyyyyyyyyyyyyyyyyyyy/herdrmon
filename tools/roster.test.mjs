@@ -177,7 +177,8 @@ test("the player's edits refuse what would lose or misplace a Pokémon", () => {
   const busy = step(pair, [actor("a:t1", "idle")]);
   assert.equal(R.toBag(busy, "1"), busy, "nor moved while on duty");
   assert.deepEqual(R.toBag(pair, "1").team, ["2"]);
-  assert.equal(Object.keys(R.release(own, "2").mons).length, 1);
+  const freed = R.release({ ...own, items: { rare_candy: 1 }, mons: { ...own.mons, 2: { ...own.mons[2], item: "everstone" } } }, "2");
+  assert.deepEqual([Object.keys(freed.mons), freed.items], [["1"], { rare_candy: 2, everstone: 1 }], "it leaves what it held and a Rare Candy");
 });
 
 test("a bag Pokémon takes a party member's place and session, but never in the middle of a task", () => {

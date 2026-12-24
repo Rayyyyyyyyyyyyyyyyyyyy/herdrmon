@@ -303,7 +303,7 @@ export default class Party {
         const out = onDuty(own, mon.id);
         return cellBox.bg(out ? P.seaHi : P.slot).overflow_hidden()
           .tooltip(ownTip(mon, out))
-          .child(mon.egg ? div().h(28).flex().items_center().child(small("蛋", P.paper, 13)) : div().h(28).overflow_hidden().child(partnerIcon(this.X, mon, false, `hm-own-i-${i}`, 0.9)))
+          .child(mon.egg && !this.X.art.mons.egg ? div().h(28).flex().items_center().child(small("蛋", P.paper, 13)) : div().h(28).overflow_hidden().child(partnerIcon(this.X, mon.egg ? "egg" : mon, false, `hm-own-i-${i}`, 0.9)))
           .when(!mon.egg, (e) => e.child(small(`${mon.learn.length ? "!" : ""}${mon.level}`, out ? P.gold : P.paper, 9.5))
             .child(div().w_full().h(3).bg(P.line).child(div().h_full().w(Math.round(30 * expRatio(mon))).bg("#40c8f8"))));
       }));

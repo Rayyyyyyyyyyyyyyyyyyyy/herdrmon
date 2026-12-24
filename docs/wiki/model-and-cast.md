@@ -77,7 +77,7 @@ Pokémon belong to the player and sessions only borrow them.
 - **隊伍** is the party menu of the left column at its own size (`partyMenu()` in `party-menu.js`, `COLUMN` and `TAB`), with everything written out. An empty slot opens 電腦.
 - **電腦** fills Boxes of 30 with what `boxList()` leaves after sorting and filtering, and draws one with `drawBox()` (`pc.js`), which the
   [agents' PC](overworld-and-weather.md#pc-boxes-pcjs-pc-modeljs) shares. `◀` / `▶` go round, the Box name lists them all, arrow keys move the hand (`pcMove()`) and never rest on an empty cell.
-  複選 (`picks`) picks several across Boxes and filters and releases them together, after asking. One on duty can't be picked.
+  複選 (`picks`) picks several across Boxes and filters and releases them together, after asking. Each one released leaves a Rare Candy (`release()`). One on duty can't be picked.
 - **培育屋** shows the two guests in the yard, cut from Route 117's picture (`YARD`), or on plain grass without it. `pairing()` (`growth.js`) returns
   the chance of an egg and why there is none; `compatibility()` is its chance. While a place is free, a smaller Box offers the PC: next to one guest, those who don't
   match are dimmed and 只看合得來 hides them. `eggBlock()` (`roster.js`) tells whether the party or the PC is too full to take the egg.

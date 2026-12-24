@@ -273,7 +273,8 @@ export default class Pokemon {
         .child(button("hm-mon-free-picks", sure ? `確定野放 ${picked.length} 隻？無法復原` : "野放", (_e, cx) => {
           if (!sure) { this.releasing = "picks"; return cx.notify(); }
           const next = picked.reduce((r, { id }) => release(r, id), this.own);
-          this.save(next, cx, { done: `野放了 ${Object.keys(this.own.mons).length - Object.keys(next.mons).length} 隻寶可夢。` });
+          const gone = Object.keys(this.own.mons).length - Object.keys(next.mons).length;
+          this.save(next, cx, { done: `野放了 ${gone} 隻寶可夢，得到神奇糖果 ×${gone}。` });
         }, { on: picked.length > 0, danger: true }))))
       .when(sure && picked.length > 0, (e) => e.child(label(`要野放的：${picked.map((mon) => `${nameOf(mon)}${mon.shiny ? " ★" : ""}${mon.egg ? "" : ` Lv ${mon.level}`}`).join("、")}`, { size: 11 }).whitespace_normal()))
       .child(div().flex().justify_between().child(label(`${this.count(list)} · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" }))
@@ -479,7 +480,9 @@ export default class Pokemon {
 
   /** The battle screen over its `box`, and under them a line that isn't the game's. */
   arena(scene, box, note) {
-    return div().flex().flex_col().items_center().children(scene ? [scene] : []).child(box).child(div().w(240 * SCENE).pt(5).child(label(note, { size: 11, color: "#d4e8fc" }).whitespace_normal()));
+    return div().flex().flex_col().items_center().children(scene ? [scene] : []).child(box).child(div().w(240 * SCENE).pt(5).flex().items_center().gap(8)
+      .when(!!this.fight.menu && !this.beat(), (e) => e.child(button("hm-mon-fight-return", "◂ 返回", (_e, cx) => this.back(cx))))
+      .child(label(note, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal()));
   }
 
   /** Everyone's picture, and the films of the two who fight, read before the turn that needs them. */
@@ -541,7 +544,7 @@ export default class Pokemon {
   /** Your turn, on the screen of the menu that is open. */
   command() {
     const X = this.X, s = SCENE, { leader, battle, item, recap } = this.fight, { mine, foe } = onField(battle), { menu, options } = this.orders();
-    const hand = { at: this.handAt(menu, options), over: (i, cx) => this.point(menu, i, cx), pick: (i, cx) => options[i].go(cx) };
+    const hand = { at: this.handAt(menu, options), over: (i, cx) => this.point(menu, i, cx), pick: (i, cx) => { this.focus.focus(); options[i].go(cx); } };
     const note = recap || "方向鍵選擇，Enter 決定，Esc 返回";
     if (menu === "items") return this.arena(null, bagScreen(X, options, hand, s), note);
     if (menu === "party") return this.arena(null, partyScreen(X, item ? `${itemName(item)}要用在哪隻身上？` : mustSwitch(battle) ? "要派出哪隻寶可夢？" : "要換哪隻上場？", options, hand, s), note);
@@ -611,39 +614,41 @@ export default class Pokemon {
 
   daycare(own, sel, list) {
     const guests = own.daycare.ids.map((id) => own.mons[id]), { egg } = own.daycare, { chance, why } = guests.length === 2 ? pairing(...guests) : {}, block = eggBlock(own);
-    const card = (mon) => div().id(`hm-mon-care-${mon.id}`).flex_1().min_w(0).p(8).flex().flex_col().gap(5).rounded(5).cursor_pointer()
+    const card = (mon) => div().id(`hm-mon-care-${mon.id}`).p(8).flex().flex_col().gap(5).rounded(5).cursor_pointer()
       .bg(P.seaHi).border(2).border_color(mon === sel ? P.gold : "#5c9ee0").hover((s) => s.border_color(P.gold)).on_click((_e, cx) => this.select(mon, cx))
       .child(div().flex().justify_between().child(label(`${nameOf(mon)}${mon.shiny ? " ★" : ""} ${genderMark(mon)}`)).child(label(`Lv ${mon.level}`)))
       .child(div().h(7).bg(P.line).child(div().h_full().w(`${Math.round(100 * expRatio(mon))}%`).bg("#40c8f8")))
       .child(div().flex().items_center().justify_between().child(label(mon.level < MAX_LEVEL ? `距離升級還差 ${toNext(mon)}` : "已滿級", { size: 11, color: "#d4e8fc" }))
         .child(button(`hm-mon-back-${mon.id}`, "送回電腦", (_e, cx) => this.save(fromDaycare(this.own, mon.id), cx))));
-    const vacant = () => div().flex_1().min_w(0).min_h(88).flex().items_center().justify_center().rounded(5).border(2).border_dashed().border_color("#5c9ee0").child(label("空位", { color: "#d4e8fc" }));
-    return div().flex().flex_col().gap(8)
-      .when(!!egg, (e) => e.child(div().flex().items_center().gap(8)
+    const vacant = () => div().min_h(60).flex().items_center().justify_center().rounded(5).border(2).border_dashed().border_color("#5c9ee0").child(label("空位", { color: "#d4e8fc" }));
+    const line = (text) => label(text, { size: 11, color: "#d4e8fc" }).whitespace_normal();
+    const seats = [0, 1].map((i) => guests[i] ? card(guests[i]) : vacant()), side = div().flex_1().min_w(0).flex().flex_col().gap(6);
+    const care = () => side.children(list ? seats : [div().flex().gap(8).children(seats.map((seat) => seat.flex_1().min_w(0)))])
+      .when(!!egg, (e) => e.child(div().flex().flex_wrap().items_center().gap(6)
         .child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx), { on: !block, active: !block }))
-        .children(block ? [label(EGG_BLOCKS[block], { size: 11 })] : [])))
-      .child(this.yard(guests, egg, chance))
-      .child(div().flex().gap(8).children([0, 1].map((i) => guests[i] ? card(guests[i]) : vacant())))
-      .children(egg ? [label("領走這顆蛋後才會再生蛋")] : guests.length === 2 ? [label(chance ? `每個任務有 ${chance}% 機會發現蛋` : APART[why])] : [])
-      .child(label("每完成一個任務各得 256 經驗值；升級學新招時會忘掉最舊的招式。", { size: 11, color: "#d4e8fc" }))
+        .child(line(block ? EGG_BLOCKS[block] : "領走這顆蛋後才會再生蛋"))))
+      .children(!egg && guests.length === 2 ? [line(chance ? `每個任務有 ${chance}% 機會發現蛋` : APART[why])] : [])
+      .child(line("每完成一個任務各得 256 經驗值；升級學新招時會忘掉最舊的招式。"))
+      .children(list ? [line(`選一隻，再按右邊的「寄放」 · ${this.count(list)}`)] : []);
+    // It all has to fit without scrolling: the guests stand beside the Box, and an open list of choices takes their place.
+    return div().flex().flex_col().gap(6).child(this.yard(guests, egg, chance))
       // Only Pokémon in the PC can board, so the choice is right here.
-      .when(!!list, (e) => e.child(label(`選一隻，再按右邊的「寄放」 · ${this.count(list)}`, { size: 11, color: "#d4e8fc" }))
-        .child(div().flex().gap(8)
-          .child(div().w(320).flex_none().child(this.pc(sel, list, {
-            s: 2, prefix: "hm-mon-cp", empty: "電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。",
-            cell: (mon) => {
-              if (!list.guest) return null;
-              const { chance: odds, why: apart } = pairing(list.guest, mon);
-              return { dim: !odds, tip: `${aboutMon(own, mon)}\n${odds ? `和${nameOf(list.guest)}生蛋的機率 ${odds}%` : APART[apart]}` };
-            },
-          })))
-          .child(div().flex_1().min_w(0).flex().flex_col().gap(6).child(div().flex().flex_wrap().gap(5).children(this.controls())
-            .when(!!list.guest, (row) => row.child(button("hm-mon-matching", "只看合得來", (_e, cx) => { this.matching = !this.matching; this.page = 0; cx.notify(); }, { active: this.matching }))))
-            .children(this.choices(list)))));
+      .when(!!list, (e) => e.child(div().flex().flex_wrap().gap(5).children(this.controls())
+        .when(!!list.guest, (row) => row.child(button("hm-mon-matching", "只看合得來", (_e, cx) => { this.matching = !this.matching; this.page = 0; cx.notify(); }, { active: this.matching })))))
+      .child(div().flex().gap(8)
+        .when(!!list, (e) => e.child(div().w(320).flex_none().child(this.pc(sel, list, {
+          s: 2, prefix: "hm-mon-cp", empty: "電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。",
+          cell: (mon) => {
+            if (!list.guest) return null;
+            const { chance: odds, why: apart } = pairing(list.guest, mon);
+            return { dim: !odds, tip: `${aboutMon(own, mon)}\n${odds ? `和${nameOf(list.guest)}生蛋的機率 ${odds}%` : APART[apart]}` };
+          },
+        }))))
+        .child(list && this.menu ? side.children(this.choices(list)) : care()));
   }
 
   summary(own, mon) {
-    const box = div().id("hm-mon-summary").w(330).flex_none().h_full().p(10).flex().flex_col().gap(6).bg(P.seaLo).border_l(2).border_color(P.line).overflow_y_scroll();
+    const box = div().id("hm-mon-summary").w(330).flex_none().h_full().p(8).flex().flex_col().gap(4).bg(P.seaLo).border_l(2).border_color(P.line).overflow_y_scroll();
     const act = (id, text, change, opts) => button(`hm-mon-a-${id}`, text, (_e, cx) => this.save(change(this.own, mon.id), cx), opts);
     const inTeam = own.team.includes(mon.id), boarded = own.daycare.ids.includes(mon.id), out = onDuty(own, mon.id);
     const busy = midTask(own, mon.id), reserves = own.team.filter((id) => id !== mon.id && !own.mons[id].egg);
@@ -661,7 +666,7 @@ export default class Pokemon {
       .when(!inTeam && !boarded, (e) => e.child(act("team", "加入隊伍", toTeam, { on: !out && own.team.length < TEAM_SIZE }))
         .when(!mon.egg, (e2) => e2.child(act("care", "寄放", toDaycare, { on: !out && own.daycare.ids.length < 2 })))
         .child(button("hm-mon-a-free", this.releasing === mon.id ? "確定野放？無法復原" : "野放", (_e, cx) => {
-          if (this.releasing === mon.id) this.save(release(this.own, mon.id), cx);
+          if (this.releasing === mon.id) this.save(release(this.own, mon.id), cx, { done: `野放了${nameOf(mon)}，得到神奇糖果 ×1。` });
           else { this.releasing = mon.id; cx.notify(); }
         }, { on: !out, danger: true })))
       .when(!inTeam && !boarded, (e) => e.child(label("替換隊伍中的：", { size: 11 }).w_full()).children(own.team.map((id) => {
@@ -678,7 +683,7 @@ export default class Pokemon {
     const sick = mon.pokerus ? mon.pokerus.until > Date.now() ? " · 寶可病毒" : " · 寶可病毒已痊癒" : "";
     const effort = mon.evs.reduce((a, b) => a + b, 0);
     return box
-      .child(div().flex().items_center().gap(8).child(front(this.X, mon.species, 80, mon.shiny))
+      .child(div().flex().items_center().gap(8).child(front(this.X, mon.species, 72, mon.shiny))
         .child(div().flex().flex_col().gap(3)
           .child(txt(`${upper(monLabel(mon.species))}${mon.shiny ? " ★" : ""}`, { size: 16, color: P.paper, shadow: P.line }))
           .child(label(`Lv ${mon.level} ${{ m: "♂", f: "♀" }[genderOf(mon)] ?? ""}${sick}`))
@@ -686,17 +691,17 @@ export default class Pokemon {
       .child(div().h(7).w(306).bg(P.line).child(div().h_full().w(Math.round(306 * expRatio(mon))).bg("#40c8f8")))
       .child(line(mon.level < MAX_LEVEL ? `經驗值 ${mon.exp} · 距離升級還差 ${toNext(mon)}` : `經驗值 ${mon.exp} · 已滿級`))
       .child(actions)
-      .child(row(["能力", "數值", "個體值", "努力值"], P.gold))
-      .children(STAT_LABELS.map((name, i) => row([`${name}${nature?.up === i ? "↑" : nature?.down === i ? "↓" : ""}`, stats[i], mon.ivs[i], mon.evs[i]])))
+      .child(div().flex_none().flex().flex_col().child(row(["能力", "數值", "個體值", "努力值"], P.gold))
+      .children(STAT_LABELS.map((name, i) => row([`${name}${nature?.up === i ? "↑" : nature?.down === i ? "↓" : ""}`, stats[i], mon.ivs[i], mon.evs[i]]))))
       .child(line(`努力值合計 ${effort} / 510 · 親密度 ${mon.friendship} / 255 · 美麗 ${mon.beauty}`))
-      .child(div().flex().items_center().gap(6).child(line(`攜帶：${mon.item ? itemName(mon.item) : "無"}`)).when(!!mon.item, (e) => e.child(picture(this.X, this.X.art.items?.[mon.item], 24)).child(act("take", "取下", takeItem))))
-      .when(mon.learn.length > 0, (e) => e.child(div().p(6).bg(P.pickLo).rounded(4).flex().flex_col().gap(4)
-        .child(div().id("hm-mon-learn").tooltip(moveTip(mon.learn[0], mon.species)).child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
+      .when(!!mon.item, (e) => e.child(div().flex().items_center().gap(6).child(line(`攜帶：${itemName(mon.item)}`)).child(picture(this.X, this.X.art.items?.[mon.item], 24)).child(act("take", "取下", takeItem))))
+      .when(mon.learn.length > 0, (e) => e.child(div().p(6).bg(P.pickLo).rounded(4).flex().items_center().gap(6)
+        .child(div().id("hm-mon-learn").flex_1().min_w(0).tooltip(moveTip(mon.learn[0], mon.species)).child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
         .child(act("skip", "放棄學習", (r, id) => decideMove(r, id, null)))))
       .child(div().flex().flex_wrap().gap(4).children(mon.moves.map((move, slot) => mon.learn.length
         ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot), { tip: moveTip(move, mon.species) })
         : div().id(`hm-mon-move-${slot}`).px(7).py(3).bg(P.slot).rounded(4).tooltip(moveTip(move, mon.species)).child(label(moveLabel(move), { size: 11.5 })))))
-      .children(this.hints(mon.species).map(line))
+      .children([this.hints(mon.species).join("　")].filter(Boolean).map(line))
       .child(line(`蛋群 ${growthOf(mon.species).groups.map((key) => GROUP_NAMES[key]).join("、")}`))
       .child(line(`${MET[mon.met.how]} · ${dateOf(mon.met.at)} · 當時 Lv ${mon.met.level}`));
   }

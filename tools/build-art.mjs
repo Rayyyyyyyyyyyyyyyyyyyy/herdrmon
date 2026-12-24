@@ -668,7 +668,9 @@ function bake(source, sprites) {
   if (sprites) {
     bakeBadgeCase(ed.sprites.badges.map((name) => sprites[name]));
     for (const [key, [name, x, y, size]] of Object.entries(ed.sprites.items)) manifest.items[key] = save(`items/${key}.png`, crop(sprites[name], x, y, size, size));
-    manifest.caseVer = 1;
+    // In the order of the League, whose first eight have one.
+    manifest.badges = Object.fromEntries(Object.keys(ed.battle.trainers).slice(0, ed.sprites.badges.length).map((key, n) => [key, save(`badges/${key}.png`, sprites[ed.sprites.badges[n]])]));
+    manifest.caseVer = 2;
   }
   if (ed.balls) {
     manifest.ballVer = 2;

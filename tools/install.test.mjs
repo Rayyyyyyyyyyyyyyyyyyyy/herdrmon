@@ -130,7 +130,7 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   const items = Object.fromEntries(Object.keys(emerald.items).map((key) => [key, `items/${key}.png`]));
   const wallpapers = Object.fromEntries(Object.keys(emerald.pc.wallpapers).map((key) => [key, { file: `pc/${key}.png` }]));
   const battle = Object.fromEntries(Object.keys(emerald.battle.scenes).map((key) => [key, { file: `battle/${key}.png` }]));
-  const version = JSON.stringify({ caseVer: 1, battleVer: 3, battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers, ballVer: 2, ballFrame: emerald.ballFrame, balls,
+  const version = JSON.stringify({ caseVer: 2, battleVer: 3, battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers, ballVer: 2, ballFrame: emerald.ballFrame, balls,
     effects: { ball_open: { file: "effects/ball_open.png" }, ball_shade: { file: "effects/ball_shade.png" }, caught_star: { file: "effects/caught_star.png" } }, iconWhite: "mons/treecko-icon-white.png",
     itemVer: 1, items, bag: { file: "bag/bag.png", fw: 64, fh: 64, frames: 6 } });
   const schema = `${version} iconShiny iconCols walkVer brendan_red "sceneVer":5 "locations": "terrainAnchors": "entrance": "ground": "water": "scene":{"kind":"gym" fly_bird ${emerald.decomp.revision}`;
@@ -146,7 +146,8 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   assert.equal(Object.keys(emerald.pc.wallpapers).length, 16, "Emerald's sixteen standard wallpapers");
   assert.equal(artManifestCurrent(schema.replace('"pcVer":1', ""), edition), false, "PC art predates pcVer 1");
   assert.equal(artManifestCurrent(schema.replace('"battleVer":3', ""), edition), false, "no arenas or move films before battleVer 3");
-  for (const file of ["pc/hand.png", "pc/forest.png", "pc/plain.png", "battle/water.png", "case/8.png", "items/link_cable.png", "battle/leader.png", "battle/trainers/roxanne.png", "battle/hp.png", "battle/films/rock_slide.json"]) {
+  assert.equal(artManifestCurrent(schema.replace('"caseVer":2', '"caseVer":1'), edition), false, "no Badge pictures before caseVer 2");
+  for (const file of ["pc/hand.png", "pc/forest.png", "pc/plain.png", "battle/water.png", "case/8.png", "items/link_cable.png", "badges/juan.png", "battle/leader.png", "battle/trainers/roxanne.png", "battle/hp.png", "battle/films/rock_slide.json"]) {
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
   }
   assert.ok(emerald.decomp.paths.includes("/graphics/pokemon_storage/wallpapers/"));

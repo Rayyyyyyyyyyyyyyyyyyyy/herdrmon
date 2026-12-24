@@ -257,7 +257,7 @@ test("a stale Sanctuary hook snapshot cannot revive a finished child or replay i
   assert.equal(world.ballState.field.get(key).gen, 1);
 });
 
-test("background is independent of task activity, tab focus and a hook's reporting delay", () => {
+test("a background hook stays present until it finishes, whatever the tab focus or reporting delay", () => {
   const f = fieldFixture(), w = f.make("world"), s = f.make("sanctuary");
   const hook = person("a:h", { kind: "hook", status: "working", updatedAt: 50 });
   const show = (child) => { f.state.cast = [person("a", { subs: [child] }), person("b")]; };
@@ -270,16 +270,13 @@ test("background is independent of task activity, tab focus and a hook's reporti
   assert.ok(f.has("hm-a-p") && f.has("hm-a-s0") && !w.ballState.fx.size);
   show({ ...hook, background: true, updatedAt: 110 });
   f.render(w, 110);
-  assert.equal(w.ballState.fx.get(id).kind, "out");
-  show(hook);
-  f.render(s, 111);
-  assert.ok(!f.has("hm-sanc-a-sub-0"));
+  assert.ok(f.has("hm-a-s0") && !w.ballState.fx.size, "a background job stays on the field while it works");
   show({ ...hook, background: true, updatedAt: 112, finishedAt: 112, status: "done" });
   f.render(w, 112);
-  assert.equal(w.ballState.fx.get(id).at, 110, "finishing in the background is not a second recall");
-  show({ ...hook, updatedAt: 113 });
-  f.render(w, 113);
-  assert.equal(w.ballState.fx.get(id).kind, "in");
+  assert.equal(w.ballState.fx.get(id).kind, "out");
+  show(hook);
+  f.render(s, 113);
+  assert.ok(!f.has("hm-sanc-a-sub-0"), "a stale record does not bring a finished job back");
 });
 
 test("a terminal child is visible without a pane from birth; explicitly parking a kept child recalls it", () => {

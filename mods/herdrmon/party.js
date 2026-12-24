@@ -11,7 +11,7 @@ import { pickAttack } from "./attacks.js";
 import { cast, demoSpaces, demoTown, effectiveSpaces, towns } from "./model.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
-import { dialogWithSubagent, openSubagentInspector, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
+import { shortSubId, subagentsStore } from "./subagents.js";
 import { SPACE_SORTS, collapseRows, gitState, gymBadge, memberKey, nestSpaces, pinKeyOf, placeText, prTip, repoColor, resolveSpaceClick, sortBlocks, toBlocks, whereOf } from "./spaces.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
@@ -394,14 +394,6 @@ export default class Party {
           .when(!!p.shiny, (e) => e.child(div().font_family(uiFont()).text_size(uiSz(11)).text_color(P.gold).flex_none().child("★")))
           .child(small(`${upper(p.displaySpecies ?? p.species)} Lv ${p.level} · ${p.program?.name ?? "agent"}`, P.paper, 11.5))));
     if (!p.subs.length) return card;
-    const statusDotColor = { working: P.working, blocked: P.blocked, done: P.done, idle: P.idle };
-    const subBtn = (bid, label, onClick, tipText, bg = P.sea) => div().id(bid).flex_none().px(4).py(1)
-      .bg(bg).border(1).border_color(P.line).rounded(3).cursor_pointer()
-      .hover((h) => h.bg(P.pick).border_color(P.gold))
-      .on_mouse_down("left", stop)
-      .tooltip(tipText)
-      .on_click(onClick)
-      .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color(P.paper).child(label));
     return div().id(`hm-slot-wrap-${p.address}`).flex_none().flex().flex_col().gap(2)
       .child(card)
       .child(div().flex_none().ml(10).pl(6).border_l(2).border_color("#5aa0e6").flex().flex_col().gap(2)
@@ -409,39 +401,25 @@ export default class Party {
           const isHook = isHookSubagent(sub);
           const sourceLabel = subagentSourceLabel(sub);
           const shortId = shortSubId(sub);
-          const dot = statusDotColor[sub.status] ?? P.idle;
           const elapsed = sub.startedAt ? formatElapsedMs((sub.finishedAt ?? Date.now()) - sub.startedAt) : null;
           const label = sub.name || shortId;
           const subTip = [
             `${label} (${shortId}) · ${STATE[sub.status]?.word ?? sub.status}${elapsed ? ` · ${elapsed}` : ""}`,
             sub.task || null,
-            isHook ? `點擊檢視對話紀錄 · ${sourceLabel}` : "點擊檢視 · hc run subagent",
+            isHook ? sourceLabel : "hc run subagent",
           ].filter(Boolean).join("\n");
           return div().id(`hm-sub-${sub.address}`).flex_none().flex().items_center().justify_between().gap(4).px(5).py(2)
-            .bg("#235488").border(1).border_color(sub.status === "working" ? "#68c890" : "#4a88c8").rounded(4).cursor_pointer()
-            .hover((h) => h.bg("#2f6dad").border_color(P.gold))
+            .bg("#235488").border(1).border_color(sub.status === "working" ? "#68c890" : "#4a88c8").rounded(4)
             .tooltip(subTip)
-            .on_mouse_down("left", stop)
-            .on_click((e) => {
-              if (!this.demo) openSubagentInspector(sub, { edition: X.key, anchor: e.bounds ?? null });
-            })
             .child(div().flex().items_center().gap(4).min_w(0).flex_1()
-              .child(div().w(6).h(6).rounded(3).flex_none().bg(dot))
+              .child(div().id(`hm-sub-box-${sub.address}`).relative().w(32).h(28).flex_none().overflow_hidden()
+                .child(div().absolute().left(0).top(-3)
+                  .child(partnerIcon(X, sub, shouldHop(sub, anim), `hm-sub-mon-${sub.address}`, 1, sub.status === "working" ? "right" : "left"))))
               .child(div().flex().flex_col().min_w(0).flex_1()
                 .child(div().flex().items_center().gap(4).min_w(0)
                   .child(small(clip(label, 12), P.paper, 11))
                   .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color("#a8c8ea").flex_none().child(shortId)))
-                .when(!!sub.task, (e) => e.child(small(clip(sub.task, 24), "#c8dcf0", 9.5)))))
-            .child(div().flex().items_center().gap(2).flex_none()
-              .child(subBtn(`hm-sub-pane-${sub.address}`, "窗格", () => {
-                if (!this.demo) openSubagentPane(sub, { edition: X.key, place: "right" });
-              }, isHook ? "在分割窗格開啟對話紀錄" : (sub.pane ? "切到 subagent 的窗格" : "在分割窗格開啟 subagent 終端機")))
-              .child(subBtn(`hm-sub-chat-${sub.address}`, "對話", (e) => {
-                if (!this.demo) dialogWithSubagent(sub, { edition: X.key, anchor: e.bounds ?? null });
-              }, isHook ? `傳訊息給上層 agent（${sub.parent}）` : `傳訊息給 ${sub.subagentId}`))
-              .child(subBtn(`hm-sub-stop-${sub.address}`, "×", () => {
-                if (!this.demo) stopSubagent(sub);
-              }, isHook ? `中斷上層 agent（${sub.parent}）` : `中斷 subagent ${sub.subagentId}`, "#882c24")));
+                .when(!!sub.task, (e) => e.child(small(clip(sub.task, 24), "#c8dcf0", 9.5)))));
         })));
   }
 

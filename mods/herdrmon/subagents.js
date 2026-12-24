@@ -17,7 +17,6 @@ export class SubagentsStore {
     this.now = now;
     this.byParent = new Map(); // parentTerminal -> Map<subagentId, record>
     this.allByKey = new Map(); // `${parentTerminal}:${id}` -> record (keeps recent records for open inspectors)
-    this.dismissed = new Set(); // `${parentTerminal}:${id}:${startedAt}`
     this.tokens = new Set(); // active subscriber tokens (never retain init cx)
     this.ver = 0;
     this.lastDigest = "";
@@ -275,8 +274,6 @@ export class SubagentsStore {
       if (!rec || !rec.id || !rec.parentTerminal) return;
       const parent = String(rec.parentTerminal);
       if (liveTerms.size > 0 && !liveTerms.has(parent)) return;
-      const dKey = `${parent}:${rec.id}:${rec.startedAt ?? ""}`;
-      if (this.dismissed.has(dKey)) return;
 
       const key = `${parent}:${rec.id}`;
       this.allByKey.set(key, rec);
@@ -336,17 +333,6 @@ export class SubagentsStore {
     const key = `${parentAddr}:${subId}`;
     return this.byParent.get(String(parentAddr))?.get(String(subId)) ?? this.allByKey.get(key) ?? null;
   }
-
-  async dismiss(parentAddr, subId) {
-    if (!parentAddr || !subId) return;
-    const rec = this.find(parentAddr, subId);
-    if (rec) this.dismissed.add(`${parentAddr}:${subId}:${rec.startedAt ?? ""}`);
-    this.byParent.get(String(parentAddr))?.delete(String(subId));
-    this.lastDigest = this.digestOf(this.byParent);
-    this.ver++;
-    const file = `${this.dir()}/${parentAddr}/${subId}.json`;
-    try { await (windows() ? hookFiles("remove", file) : exec("rm", ["-f", file])); } catch { /* ignore */ }
-  }
 }
 
 export const subagentsStore = new SubagentsStore();
@@ -356,41 +342,6 @@ export function shortSubId(sub) {
   if (isHookSubagent(sub) && conv) return conv.length > 8 ? conv.slice(0, 6) : conv;
   const id = String(sub?.subagentId || sub?.address || "").replace(/^\d+_tool_|^tool_/, "");
   return isHookSubagent(sub) && id.length > 8 ? id.slice(0, 6) : id;
-}
-
-export function openSubagentInspector(sub, { edition = "emerald", anchor = null } = {}) {
-  if (!sub) return;
-  const at = anchor
-    ? { x: Math.max(12, Math.round(anchor.x)), y: Math.max(12, Math.round(anchor.y + anchor.height + 6)) }
-    : undefined;
-  openOverlay({
-    mod: "herdrmon",
-    kind: "window",
-    key: `subagent:${sub.parent}:${sub.subagentId}`,
-    width: 520,
-    height: 420,
-    ...(at ? { at } : {}),
-    props: {
-      role: "subagent",
-      edition,
-      kind: sub.kind,
-      agent: sub.agent || "",
-      parentProgramName: sub.parentProgramName || "",
-      parent: sub.parent,
-      subagentId: sub.subagentId,
-      address: sub.address,
-      rollKey: sub.rollKey ?? null,
-      spaceKey: sub.spaceKey ?? null,
-      name: sub.name,
-      title: sub.title,
-      status: sub.status,
-      species: sub.species,
-      model: sub.model || "",
-      task: sub.task || "",
-      transcriptPath: sub.transcriptPath || null,
-      startedAt: sub.startedAt ?? null,
-    },
-  });
 }
 
 export function openSubagentPane(sub, { edition = "emerald", place = "right" } = {}) {

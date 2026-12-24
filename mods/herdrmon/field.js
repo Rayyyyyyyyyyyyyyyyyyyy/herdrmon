@@ -291,13 +291,35 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
     return null;
   };
 
-  const tryAgentAnchor = (spot, subCount, requireSpacing, requireBothNeighbors, activeParent, activeSubs) => {
+  // A field sprite is two tiles tall, so a roomy group keeps a free tile around each sub and wild.
+  const halo = (used) => {
+    const out = new Set(used);
+    for (const key of used) {
+      const [x, y] = key.split(",").map(Number);
+      for (const [dx, dy] of WALK_DIRS) out.add(keyOf(x + dx, y + dy));
+    }
+    return out;
+  };
+  const pick = (ox, oy, used, count, maxDistance, roomy) => {
+    if (!roomy) return nearbyWalkable(walkSet, ox, oy, occupied, used, count, maxDistance);
+    const out = [];
+    while (out.length < count) {
+      const [next] = nearbyWalkable(walkSet, ox, oy, occupied, halo(used), 1, maxDistance);
+      if (!next) break;
+      out.push(next);
+      used.add(keyOf(next[0], next[1]));
+    }
+    return out;
+  };
+
+  const tryAgentAnchor = (spot, subCount, requireSpacing, requireBothNeighbors, activeParent, activeSubs, roomy = false) => {
     const [ax, ay] = spot;
     if (occupied.has(keyOf(ax, ay))) return null;
     if (requireSpacing && tooClose(ax, ay)) return null;
     const battleBlocked = new Set([keyOf(ax, ay)]);
     let wildSpot = null;
     for (const [dx, dy] of wildDirs) {
+      if (roomy && Math.max(Math.abs(dx), Math.abs(dy)) < 2) continue;
       const wx = ax + dx, wy = ay + dy, wk = keyOf(wx, wy);
       if (!walkSet.has(wk) || occupied.has(wk) || battleBlocked.has(wk)) continue;
       if (Math.abs(dx) === 2 && dy === 0) {
@@ -332,7 +354,7 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
     const localUsed = new Set(battleBlocked);
     localUsed.add(keyOf(trainerSpot.x, trainerSpot.y));
     localUsed.add(keyOf(battleTrainerSpot.x, battleTrainerSpot.y));
-    const subCoords = nearbyWalkable(walkSet, ax, ay, occupied, localUsed, subCount);
+    const subCoords = pick(ax, ay, localUsed, subCount, 3, roomy);
     if ((requireBothNeighbors || activeEncounter) && subCoords.length < subCount) return null;
     for (const [x, y] of subCoords) localUsed.add(keyOf(x, y));
     const subWildSpots = Array.from({ length: subCount }, () => null);
@@ -346,7 +368,7 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
         donated = true;
         continue;
       }
-      const target = nearbyWalkable(walkSet, origin[0], origin[1], occupied, localUsed, 1, 6)[0];
+      const target = pick(origin[0], origin[1], localUsed, 1, 6, roomy)[0];
       if (!target) return null;
       localUsed.add(keyOf(target[0], target[1]));
       subWildSpots[index] = fieldSpot(...target);
@@ -399,7 +421,8 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
           ? tryAgentWaterAnchor(anchor, subs, false, activeSubs, false, false)
             ?? tryAgentWaterAnchor(anchor, subs, false, [], false, false)
             ?? tryAgentWaterAnchor(anchor, [], false, [], false, false)
-          : tryAgentAnchor(anchor, subCount, false, false, false, activeSubs)
+          : tryAgentAnchor(anchor, subCount, false, false, false, activeSubs, true)
+            ?? tryAgentAnchor(anchor, subCount, false, false, false, activeSubs)
             ?? tryAgentAnchor(anchor, subCount, false, false, false, []);
       } else {
         if (preferWater) {
@@ -411,11 +434,13 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
             if (chosen) break;
           }
         }
-        for (const [spacing, neighbors] of attempts) {
-          if (chosen) break;
-          for (const candidate of probes(spots, start)) {
-            chosen = tryAgentAnchor(candidate, subCount, spacing, neighbors, activeParent, activeSubs);
+        for (const roomy of [true, false]) {
+          for (const [spacing, neighbors] of attempts) {
             if (chosen) break;
+            for (const candidate of probes(spots, start)) {
+              chosen = tryAgentAnchor(candidate, subCount, spacing, neighbors, activeParent, activeSubs, roomy);
+              if (chosen) break;
+            }
           }
         }
       }

@@ -257,11 +257,6 @@ export default class SubagentView {
             this.actionNote = ok ? `已結束 ${sub.subagentId}。` : "強制結束失敗。";
             cx.notify();
           }, `結束 subagent ${sub.subagentId}`)))
-          .when(isHook, (e) => e.child(btn("hm-subv-dismiss", "隱藏", P.seaHi, P.paper, async () => {
-            await subagentsStore.dismiss(sub.parent, sub.subagentId);
-            if (p.overlay) closeOverlay(p.overlay);
-            else if (p.pane) run("pane.close", { pane: p.pane });
-          }, "從隊伍與世界隱藏這個 subagent")))
           .when(inPane && !!p.pane, (e) => e.child(btn("hm-subv-close-pane", "關閉", P.seaHi, P.paper, () => {
             run("pane.close", { pane: p.pane });
           }, "關閉這個檢視窗格")))));

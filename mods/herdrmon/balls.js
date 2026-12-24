@@ -91,8 +91,7 @@ const fieldKey = (actor) => actor.terminal ? `t:${actor.address}` : `h:${actor.i
 // In a terminal "done" means a turn ended, not the process. Hook records
 // instead describe an individual spawned job, independently of its parent's turns.
 function hookSignal(who) {
-  if (who.finishedAt != null || who.status === "done") return "ended";
-  return who.background ? "background" : "present";
+  return who.finishedAt != null || who.status === "done" ? "ended" : "present";
 }
 
 function observePresence({ who, kind }, old) {
@@ -101,10 +100,10 @@ function observePresence({ who, kind }, old) {
     hook = hookSignal(who);
     revision = who.finishedAt ?? who.updatedAt ?? who.startedAt ?? undefined;
     const prior = old?.hook ?? (old?.status === "recalled" ? "ended" : undefined);
-    // At equal timestamps, stop > background > launch. Settling the parent
+    // At equal timestamps, stop > launch. Settling the parent
     // tab changes field presence, not the revision of the child's hook file.
     if (old?.revision != null && (revision == null || revision < old.revision
-      || (revision === old.revision && (old.status === "gone" || prior === "ended" || (prior === "background" && hook === "present"))))) {
+      || (revision === old.revision && (old.status === "gone" || prior === "ended")))) {
       if (old.status === "gone") return old;
       hook = prior ?? "present";
       revision = old.revision;
@@ -116,7 +115,7 @@ function observePresence({ who, kind }, old) {
   let status = "present";
   if (kind === "ko") status = "ko";
   else if (who.exited || hook === "ended") status = "ended";
-  else if (parked || who.tabSettled || hook === "background") status = "background";
+  else if (parked || who.tabSettled) status = "background";
   return { status, hook, revision, paneHeld: !!who.pane || parked };
 }
 

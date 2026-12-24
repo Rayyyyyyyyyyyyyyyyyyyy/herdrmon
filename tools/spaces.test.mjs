@@ -3163,11 +3163,10 @@ test("World Arena places the sides and referee and opens subagent actions by can
   b.on_click(null, f.cx);
   f.render(1_301);
   assert.ok(f.nodes.has("hm-sub-bubble-job-b"));
-  f.nodes.get("hm-subb-inspect").on_click(null, f.cx);
   f.nodes.get("hm-subb-pane").on_click(null, f.cx);
   f.nodes.get("hm-subb-reply").on_click(null, f.cx);
   await f.nodes.get("hm-subb-stop").on_click(null, f.cx);
-  assert.deepEqual(f.commands.slice(-4), [["inspect", "job-b"], ["open", "job-b"], ["reply", "job-b"], ["stop", "job-b"]]);
+  assert.deepEqual(f.commands.slice(-3), [["open", "job-b"], ["reply", "job-b"], ["stop", "job-b"]]);
   // The visual positions, not tile midpoints, feed the link dots.
   const actors = f.world.interactionActors([], {}, { actors: [
     { person: proposer, type: "pokemon", anchor: { x: 3, y: 4 }, scale: 1, visualOffset: [5, -4], pixelOffsetX: 3 },

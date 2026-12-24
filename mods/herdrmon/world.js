@@ -30,7 +30,7 @@ import { RNG_REPORT_KEY, ROLLS_KEY, encounterPoolAt, formatRngReport, readRolls,
 import { monLabel } from "./editions/pokedex.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
-import { dialogWithSubagent, openSubagentInspector, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
+import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
 import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, placeCast } from "./field.js";
 import { sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
@@ -1638,7 +1638,8 @@ export default class World {
       entityTiles.add(`${x},${y}`);
       return { ...actor, anchor: { x, y }, terrain, presentation, face, visualOffset, pixelOffsetX, pixelOffsetY };
     });
-    const allowEncounters = frame?.allowEncounters ?? town.scene?.allowEncounters ?? true;
+    // The legends map bans encounters for its cutscene only; a fly-in visit is an ordinary town.
+    const allowEncounters = frame?.allowEncounters ?? (ambientSootopolis || (town.scene?.allowEncounters ?? true));
     const surfaceVisible = this.demo || (window()?.visible !== false && blockShown("world"));
     const actors = this.placedBallActors(regionList, surfaceVisible ? frame : null, surfaceVisible ? spots : {}, null, allowEncounters);
     const ledger = this.demo ? null : shared(FIELD_KEY);
@@ -2170,9 +2171,6 @@ export default class World {
             .child(clip(sub.task, 140)))))
         .child(div().px(7).py(4).bg(P.cream).border_t(1).border_color(P.shade).flex().items_center().justify_between().gap(4)
           .child(div().flex().items_center().gap(4)
-            .child(actionBtn("hm-subb-inspect", "檢視", P.seaHi, P.paper, (e) => {
-              if (!this.demo) openSubagentInspector(sub, { edition: X.key, anchor: e?.bounds ?? null });
-            }, "開啟浮動的對話紀錄／輸出視窗"))
             .child(actionBtn("hm-subb-pane", "窗格 ▸", P.seaLo, P.paper, () => {
               if (!this.demo) openSubagentPane(sub, { edition: X.key, place: "right" });
             }, isHook ? "在分割窗格開啟對話紀錄" : "在分割窗格開啟 subagent 終端機")))

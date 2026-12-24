@@ -8,7 +8,7 @@ import { P, txt, uiFont, uiSz, upper, clip, partnerIcon, walker, stateWord, anim
 import { cast } from "./model.js";
 import * as emu from "./emu.js";
 
-const button = (id, label, cmd, args) => div().id(id).px(5).bg(P.cream).border(2).border_color(P.line).cursor_pointer()
+const button = (id, label, cmd, args) => div().id(id).flex_none().px(5).bg(P.cream).border(2).border_color(P.line).cursor_pointer()
   .hover((s) => s.bg(P.gold)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd, args))
   .child(txt(label, { size: 13 }));
 
@@ -61,8 +61,9 @@ export default class PaneHead {
           .child(txt(upper(who.program?.name ?? "SHELL"), { size: 15 }));
     return div().id("hm-pane").size_full().flex().items_center().gap(8).px(8)
       .bg(isFocused ? P.cream : "#d8d8c0").border_b(2).border_color(P.line)
-      .child(lead)
-      .child(div().flex_1().min_w(0).child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#707070" })))
+      // narrow panes: lead and tab/folder text clip instead of running under or past the buttons
+      .child(div().flex().min_w(0).overflow_hidden().child(lead))
+      .child(div().flex_1().min_w(0).overflow_hidden().child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#707070" })))
       .child(button(`hm-split-r-${pane}`, "▸", "pane.split", { pane, direction: "right" }))
       .child(button(`hm-split-d-${pane}`, "▾", "pane.split", { pane, direction: "down" }))
       .child(button(`hm-zoom-${pane}`, info?.zoomed ? "▫" : "□", "pane.zoom", { pane }))

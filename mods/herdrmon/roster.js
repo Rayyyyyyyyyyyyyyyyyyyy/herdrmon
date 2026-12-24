@@ -297,13 +297,13 @@ export function battleInGrass(roster, { by, foe }, env) {
   return { roster: next, evolved: ctx.evolved };
 }
 
-/** A session's resting Pokémon meets a wild one on its stroll. At most one battle per STROLL_BATTLE_GAP_MS;
- *  the time is saved with its duty, so a reload or a second view can't pay twice. Null when none is due. */
-export function battleOnStroll(roster, key, pool, env) {
-  const duty = roster.duty[key], mon = duty && roster.mons[duty.mon];
-  if (!mon || duty.working || !pool?.length || env.at - (duty.foughtAt ?? -Infinity) < STROLL_BATTLE_GAP_MS) return null;
+/** A Pokémon between tasks meets a wild one on its stroll. At most one battle per STROLL_BATTLE_GAP_MS;
+ *  the time is saved with it, so a reload or a second view can't pay twice. Null when none is due. */
+export function battleOnStroll(roster, id, pool, env) {
+  const mon = roster.mons[id];
+  if (!mon || midTask(roster, id) || !pool?.length || env.at - (mon.foughtAt ?? -Infinity) < STROLL_BATTLE_GAP_MS) return null;
   const foe = wildFor(mon, pool, env), ctx = { evolved: [] };
-  const next = edit(roster, (r) => { r.duty[key].foughtAt = env.at; battle(r, r.mons[mon.id], foe, env, ctx); });
+  const next = edit(roster, (r) => { r.mons[id].foughtAt = env.at; battle(r, r.mons[id], foe, env, ctx); });
   return { roster: next, evolved: ctx.evolved, foe };
 }
 

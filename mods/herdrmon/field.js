@@ -658,20 +658,22 @@ export function strollAt(address, home, now, ground) {
     until: (Math.floor(now / STROLL_STEP_MS) + ahead) * STROLL_STEP_MS };
 }
 
-/** A home tile near `around` for each of `ids`, three tiles or more apart. One keeps its home in `kept` while
- *  that stays free, so nobody jumps when another leaves; one without room gets none. */
-export function roamHomes(map, around, ids, blocked, kept = new Map()) {
-  const walkSet = walkSetOf(map), homes = new Map(), far = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+/** A home tile for each of `ids`, scattered over the whole map and three tiles or more from each other and from
+ *  `taken`. One keeps its home in `kept` while that stays free, so nobody jumps when another leaves; one without
+ *  room gets none. */
+export function roamHomes(map, taken, ids, blocked, kept = new Map()) {
+  const walkSet = walkSetOf(map), homes = new Map();
   const free = (tile) => walkSet.has(keyOf(tile.x, tile.y)) && !blocked.has(keyOf(tile.x, tile.y));
   for (const id of ids) if (kept.has(id) && free(kept.get(id))) homes.set(id, kept.get(id));
   if (homes.size === ids.length) return homes; // every frame but the first
-  // The view is wider than it is high.
-  const reach = (tile) => Math.abs(tile.x - around.x) + 2 * Math.abs(tile.y - around.y);
-  const tiles = map.walk.map(([x, y]) => ({ x, y })).filter((tile) => free(tile) && far(tile, around) >= 3).sort((a, b) => reach(a) - reach(b));
+  const tiles = map.walk.map(([x, y]) => ({ x, y })).filter(free);
   for (const id of ids) {
     if (homes.has(id)) continue;
-    const tile = tiles.find((to) => [...homes.values()].every((other) => far(to, other) >= 3));
-    if (tile) homes.set(id, tile);
+    const others = [...taken, ...homes.values()];
+    const room = tiles.map((tile) => Math.min(99, ...others.map((other) => Math.abs(other.x - tile.x) + Math.abs(other.y - tile.y))));
+    // One of the emptier places by chance: the very emptiest are always the corners.
+    const most = Math.max(0, ...room), open = tiles.filter((_, i) => room[i] >= Math.max(3, most * 0.7));
+    if (open.length) homes.set(id, open[hash(`home:${id}`) % open.length]);
   }
   return homes;
 }

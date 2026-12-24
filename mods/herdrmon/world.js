@@ -1484,7 +1484,7 @@ export default class World {
   /** A strolling Pokémon may meet a wild one where it pauses. Saved at once; the view then plays it. */
   startStrollBattle(p, home, stroll, ground, mapKey, now, cx) {
     const spot = strollFoeSpot(home, stroll, ground), own = roster();
-    const met = spot && battleOnStroll(own, p.rollKey, landPool(this.X, mapKey, dayOf(now)),
+    const met = spot && battleOnStroll(own, p.monId, landPool(this.X, mapKey, dayOf(now)),
       { at: now, hour: new Date(now).getHours(), rand16, odds: shinyOdds(), ball: p.modelBall });
     if (!met) return null;
     saveRoster(met.roster, met.evolved, now);
@@ -1497,11 +1497,11 @@ export default class World {
     return fight;
   }
 
-  /** Your party members no session has called on, each around its own home on the shown map. */
-  roamers(scope, town, near, blocked, fighting) {
+  /** Your party members no session has called on, each around its own home somewhere on the shown map. */
+  roamers(scope, town, taken, blocked, fighting) {
     if (this.roam.scope !== scope) this.roam = { scope, homes: new Map() };
-    const [x, y, w, h] = town.town, resting = restingTeam(roster());
-    this.roam.homes = roamHomes(town, near ?? { x: Math.round(x + w / 2), y: Math.round(y + h / 2) }, resting.map(({ id }) => id), blocked, this.roam.homes);
+    const resting = restingTeam(roster());
+    this.roam.homes = roamHomes(town, taken, resting.map(({ id }) => id), blocked, this.roam.homes);
     return resting.filter(({ id }) => this.roam.homes.has(id) && id !== fighting)
       .map((mon) => { const home = this.roam.homes.get(mon.id); return { mon, home, at: home }; });
   }
@@ -1962,7 +1962,7 @@ export default class World {
     this.strollUntil = Infinity;
     const strollBattles = [];
     const roamers = frame || sceneMap || this.demo || checking() ? []
-      : this.roamers(`${spaceId}:${mapKey}`, town, spots[list[0]?.address], new Set([...entityTiles, ...(placed.reservedTiles ?? [])]), fight?.mon.id);
+      : this.roamers(`${spaceId}:${mapKey}`, town, Object.values(spots), new Set([...entityTiles, ...(placed.reservedTiles ?? [])]), fight?.mon.id);
     if (!fxOn || frame) this.strollFights.clear();
     else {
       const homes = [...Object.values(spots), ...roamers.map(({ home }) => home)], blocked = new Set([...entityTiles, ...[walkTo ?? targetSpot?.trainerSpot, ...Object.values(fight?.spots ?? {})].filter(Boolean).map(({ x, y }) => `${x},${y}`)]);
@@ -1988,9 +1988,20 @@ export default class World {
         drawSpots[p.address] = { ...drawSpots[p.address], x: stroll.x, y: stroll.y, stroll };
       }
       for (const roamer of roamers) {
-        const { mon, home } = roamer;
-        roamer.at = strollAt(`mon:${mon.id}`, home, now, { walkSet, homes: homes.filter((other) => other !== home), blocked });
-        this.strollUntil = Math.min(this.strollUntil, roamer.at.until);
+        const { mon, home } = roamer, p = { ...partnerOfMon(mon), address: `mon:${mon.id}`, shiny: mon.shiny, level: mon.level, moves: mon.moves, turn: turnAt(now) };
+        const ground = { walkSet, homes: homes.filter((other) => other !== home), blocked }, at = strollAt(p.address, home, now, ground);
+        const fought = this.strollFights.get(p.address);
+        this.strollFights.delete(p.address);
+        let going = fought && now < fought.until ? fought : null;
+        if (going) this.strollFights.set(p.address, going);
+        else if (at.out && at.arrived && (going = this.startStrollBattle(p, home, at, ground, mapKey, now, cx))) going.mon = mon;
+        if (going) {
+          Object.assign(at, going.at, { out: true, moving: true, dx: going.spot.x - going.at.x });
+          roamer.mon = going.mon; // as it was: one that evolves by this battle changes after it
+          strollBattles.push({ kind: "stroll-battle", y: at.y, p: { ...p, ...partnerOfMon(going.mon) }, fight: going });
+        }
+        roamer.at = at;
+        this.strollUntil = Math.min(this.strollUntil, at.until);
       }
     }
     // Lock the actual draw geometry, including Surf offsets and staged facings, for recall.

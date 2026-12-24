@@ -449,7 +449,10 @@ test("walking through grass meets a wild Pokémon: the player stops, a free Pok�
   f.X.wild = ["zigzagoon"];
   f.walk(Field.walkSetOf(field));
   f.state.roster = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
-  f.state.cast = [person("a", { status: "idle", focused: true, monId: f.state.roster.team[0] })];
+  const [lead] = f.state.roster.team;
+  f.state.roster = { ...f.state.roster, duty: { "a:a": { mon: lead, working: false } } };
+  f.state.roster.mons[lead].foughtAt = 1e6; // no battle on a stroll in between
+  f.state.cast = [person("a", { status: "idle", focused: true, monId: lead })];
   const press = (x, y) => f.id("hm-map").props.on_mouse_down(
     { local_position: { x: (x + 0.5) * 10, y: (y + 0.5) * 10 }, bounds: { width: 120, height: 120 } }, f.cx);
   f.render(world, 0);
@@ -500,15 +503,38 @@ test("party members without a session roam the map; opening one calls its Pokém
   assert.ok(f.has("hm-roam-90"), "still there without animations");
 });
 
+test("a roaming Pokémon meets wild ones too, and its battle reaches the battle screen", () => {
+  const f = fieldFixture(), world = f.make("world"), field = map();
+  f.X.wild = ["zigzagoon"];
+  f.X.art.towns.town = field;
+  f.walk(Field.walkSetOf(field));
+  const own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), [id] = own.team, key = `hm-mon:${id}-stroll-wild`;
+  f.state.roster = own;
+  let begun = null;
+  for (let at = 0; at < 60000; at += Field.STROLL_STEP_MS) {
+    f.render(world, at);
+    if (f.has(key) && begun == null) {
+      begun = at;
+      const [shown] = f.sharedState.get("herdrmon.battles");
+      assert.deepEqual([shown.mon.species, shown.foe.species], ["treecko", "zigzagoon"]);
+      assert.ok(f.has(`hm-roam-${id}`) && f.has("foe-plate"));
+    } else if (begun != null && at - begun >= 3600) assert.ok(!f.has(key), "over, and not again within five minutes");
+  }
+  assert.ok(begun != null && f.state.roster.mons[id].exp > own.mons[id].exp);
+  assert.equal(f.sharedState.get("herdrmon.battles").length, 0);
+});
+
 test("roaming homes keep apart, off taken tiles, and only as many as there is room for", () => {
   const field = { walk: Array.from({ length: 48 }, (_, i) => [i % 12, Math.floor(i / 12)]) }, blocked = new Set(["3,1", "9,2"]);
-  const homes = [...Field.roamHomes(field, { x: 6, y: 1 }, ["1", "2", "3", "4", "5", "6"], blocked).values()];
+  const homes = [...Field.roamHomes(field, [], ["1", "2", "3", "4", "5", "6"], blocked).values()];
   assert.equal(homes.length, 6);
+  const road = { walk: Array.from({ length: 1600 }, (_, i) => [i % 40, Math.floor(i / 40)]) }, wide = [...Field.roamHomes(road, [{ x: 20, y: 20 }], ["1", "2", "3", "4", "5", "6"], new Set()).values()];
+  for (const half of [(t) => t.x < 20, (t) => t.x >= 20, (t) => t.y < 20, (t) => t.y >= 20]) assert.ok(wide.some(half), "all over the map");
   for (const a of homes) {
     assert.ok(!blocked.has(Field.keyOf(a.x, a.y)));
     for (const b of homes) if (a !== b) assert.ok(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 3);
   }
-  assert.equal(Field.roamHomes({ walk: [[0, 0]] }, { x: 9, y: 9 }, ["1", "2"], new Set()).size, 1);
+  assert.equal(Field.roamHomes({ walk: [[0, 0]] }, [], ["1", "2"], new Set()).size, 1);
 });
 
 test("the grass and strolls bring the Pokémon of the road you are on", () => {
@@ -555,7 +581,7 @@ test("a strolling Pokémon meets a wild one, fights where it stands, and walks h
   }
   assert.equal(fights, 1);
   assert.ok(f.state.roster.mons[id].exp > own.mons[id].exp);
-  assert.equal(f.state.roster.duty["a:b"].foughtAt, begun);
+  assert.equal(f.state.roster.mons[id].foughtAt, begun);
 });
 
 test("walking off the edge takes the whole space to another road, in from the other side, and it stays there", () => {

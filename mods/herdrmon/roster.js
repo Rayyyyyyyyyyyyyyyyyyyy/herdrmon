@@ -73,7 +73,7 @@ export function readRoster(raw) {
     daycare: { ids: (raw.daycare?.ids ?? []).filter(known), egg: raw.daycare?.egg ?? null },
     duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
     wild: raw.wild ?? [], log: raw.log ?? [], logged: raw.logged ?? 0,
-    prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false }, rivals: raw.rivals ?? {},
+    prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false }, rivals: raw.rivals ?? {}, story: raw.story ?? 0,
   };
 }
 export const badgeCount = (roster) => LEADERS.slice(0, BADGES).filter(({ key }) => roster.gym.badges[key]).length;

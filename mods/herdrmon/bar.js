@@ -6,6 +6,7 @@ import { div, svg } from "gpui-kit";
 import { checking, focused, machines, nextCommand, notify, panes, run, setShared, shared, spaces, terminals, window } from "herdr";
 import { P, txt, uiFont, uiSz, upper, clip, frame, frameT, animPref, animOn, armOverlayToggle, blockShown, chevron, paneMode, panelFull, setAnimPref, setPaneMode, setPanelFull, cyclePaneMode, toggleOverlay } from "./kit.js";
 import { ackBlockedAgent, cast, demoSpaces, demoTown, effectiveSpaces, roster, saveRoster, shinyOdds, tabMeta, towns, weather } from "./model.js";
+import { syncBadgeCase } from "./badge-case.js";
 import { COLORWAY_KEYS, colorway } from "./appearance.js";
 import { gitStore, netEnabled } from "./git.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLE_KEY, panelChildId, panelChoice, readPanelStyle, panelShortcutPresentation, planBarTabs, readPanelState, resolveTabDrop, resolveTabSlotDrop, togglePanelChoice } from "./panels.js";
@@ -139,6 +140,7 @@ export default class Bar {
   settleRoster(people, rolls, unavailable, now, all) {
     const cur = roster();
     if (!hasRoster(cur)) return;
+    syncBadgeCase(cur);
     const odds = shinyOdds(), rand16 = () => this.rng.next16(now), actors = [];
     // `rolls` is the state from before this tick: a new minute drops the foe of a task that just ended.
     const actor = (who, role, parent = who) => ({

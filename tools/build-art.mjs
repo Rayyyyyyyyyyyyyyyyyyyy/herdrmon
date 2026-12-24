@@ -579,9 +579,69 @@ function bakeBoxes(dir) {
 }
 const keyIndex = (img) => { for (let i = 0; i < img.w * img.h; i++) if (!img.index[i]) img.data[i * 4 + 3] = 0; return img; };
 
+/** The Badges' pictures, fetched once into .cache/, or null when they can't be: the next bake tries again. */
+async function fetchBadges({ url, files }) {
+  const dir = join(REPO, ".cache", "badges");
+  mkdirSync(dir, { recursive: true });
+  try {
+    return await Promise.all(files.map(async (n) => {
+      const file = join(dir, `${n}.png`);
+      if (!existsSync(file)) {
+        const response = await fetch(`${url}/${n}.png`, { signal: AbortSignal.timeout(20_000) });
+        if (!response.ok) throw new Error(`${response.status} for ${n}.png`);
+        const bytes = Buffer.from(await response.arrayBuffer());
+        decode(bytes);
+        writeFileSync(file, bytes);
+      }
+      return decode(readFileSync(file));
+    }));
+  } catch (error) {
+    progress.info(`no Badge case behind the terminals: ${error.message}`);
+    return null;
+  }
+}
+
+/** case/0.png to case/8.png: the battle message box's teal with a hollow for every Badge, and those won lying in theirs. */
+function bakeBadgeCase(badges) {
+  const W = 1600, H = 820, SIZE = 190, WON = 0.36, mix = (a, b, k) => a + (b - a) * k;
+  const top = [0x1f, 0x48, 0x4e], end = [0x16, 0x36, 0x3c], hollow = [0x10, 0x2c, 0x31], shadow = [6, 20, 23], light = [0x4c, 0x80, 0x86];
+  const all = blank(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) all.data.set([...top.map((v, c) => Math.round(mix(v, end[c], y / H))), 255], (y * W + x) * 4);
+  const paint = (img, x, y, color, k) => { const at = (y * W + x) * 4; for (let c = 0; c < 3; c++) img.data[at + c] = Math.round(mix(img.data[at + c], color[c], k)); };
+  const places = badges.map((img, n) => {
+    let x0 = img.w, y0 = img.h, x1 = 0, y1 = 0;
+    for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) if (img.data[(y * img.w + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+    const k = SIZE / Math.max(x1 - x0, y1 - y0), left = Math.round(250 + (n % 4) * 367 - (x1 - x0) * k / 2), topY = Math.round(250 + (n >> 2) * 330 - (y1 - y0) * k / 2);
+    /** Colour and opacity at a pixel of the case, smoothly enlarged. */
+    const at = (x, y) => {
+      const u = (x + 0.5 - left) / k + x0 - 0.5, v = (y + 0.5 - topY) / k + y0 - 0.5, out = [0, 0, 0, 0];
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const px = Math.floor(u) + dx, py = Math.floor(v) + dy, part = (dx ? u - Math.floor(u) : 1 - u + Math.floor(u)) * (dy ? v - Math.floor(v) : 1 - v + Math.floor(v));
+        if (px < 0 || py < 0 || px >= img.w || py >= img.h) continue;
+        const i = (py * img.w + px) * 4, a = img.data[i + 3] / 255 * part;
+        for (let c = 0; c < 3; c++) out[c] += img.data[i + c] * a;
+        out[3] += a;
+      }
+      return out[3] ? [out[0] / out[3], out[1] / out[3], out[2] / out[3], out[3]] : out;
+    };
+    const area = { left: left - 12, top: topY - 12, right: left + SIZE + 12, bottom: topY + SIZE + 12 };
+    const solid = new Set(), key = (x, y) => y * W + x, each = (fn) => { for (let y = area.top; y < area.bottom; y++) for (let x = area.left; x < area.right; x++) fn(x, y); };
+    each((x, y) => { if (at(x, y)[3] > 0.43) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) solid.add(key(x + dx, y + dy)); });
+    each((x, y) => {
+      if (!solid.has(key(x, y))) return;
+      paint(all, x, y, hollow, 0.75);
+      if (!solid.has(key(x - 4, y - 4))) paint(all, x, y, shadow, 0.9);
+      if (!solid.has(key(x + 4, y + 4))) paint(all, x, y, light, 0.55);
+    });
+    return () => each((x, y) => { const [r, g, b, a] = at(x, y); if (a) paint(all, x, y, [r, g, b], a * WON); });
+  });
+  save("case/0.png", all);
+  places.forEach((fill, n) => { fill(); save(`case/${n + 1}.png`, all); });
+}
+
 // ---- main --------------------------------------------------------------------------------------
 
-function bake(source) {
+function bake(source, badges) {
   const layouts = JSON.parse(text("data/layouts/layouts.json")).layouts.filter((l) => l.id);
   const waterWild = ed.surfVariants
     ? editionModule.readWaterWild(JSON.parse(text(ed.surfVariants.encounters))) : null;
@@ -603,6 +663,7 @@ function bake(source) {
     manifest.trainers = Object.fromEntries(Object.entries(ed.battle.trainers).map(([key, name]) => [key, save(`battle/trainers/${key}.png`, scale(keyIndex(png(`graphics/trainers/front_pics/${name}.png`)), K))]));
     manifest.battle = Object.fromEntries(Object.entries(ed.battle.scenes).map(([key, from]) => [key, bakeBattleScene(ed.battle.dir, key, from)]));
   }
+  if (badges) { bakeBadgeCase(badges); manifest.caseVer = 1; }
   if (ed.balls) {
     manifest.ballVer = 1;
     manifest.ballFrame = ed.ballFrame;
@@ -673,14 +734,14 @@ function bake(source) {
   writeFileSync(join(bakeDir, "manifest.js"), `export default ${JSON.stringify(manifest)};\n`);
 }
 
-const source = fetchDecomp();
+const source = fetchDecomp(), badges = ed.badges ? await fetchBadges(ed.badges) : null;
 mkdirSync(dirname(OUT), { recursive: true });
 const stage = mkdtempSync(`${OUT}.build-`), previous = join(stage, "previous");
 bakeDir = join(stage, "art");
 let keepPrevious = false;
 try {
   // Read and validate all inputs before replacing a usable bake, including trusted sparse overrides.
-  bake(source);
+  bake(source, badges);
   if (existsSync(OUT)) renameSync(OUT, previous);
   try {
     renameSync(bakeDir, OUT);

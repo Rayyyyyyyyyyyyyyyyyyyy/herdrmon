@@ -2322,7 +2322,7 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   const people = [person], road = (key) => ({ key, name: key });
   const X = { wild: ["ralts"], towns: [{ key: "a", route: "route102" }, { key: "b", route: "route112" }], locations: [road("route102"), road("route112")],
     art: { towns: {}, locations: { route102: {}, route112: {} } } };
-  const Bar = roleWithStubs("bar", {
+  const Bar = roleWithStubs("bar", { syncBadgeCase() {},
     Date: class extends Date { static now() { return now; } },
     checking: () => checking,
     focused: () => ({ space: "s1" }),

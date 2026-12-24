@@ -12,6 +12,7 @@ import * as R from "../mods/herdrmon/roster.js";
 import { FILM_MS, filmMs, filmOf, stepOf } from "../mods/herdrmon/move-films.js";
 import { MOVES_BY_TYPE, TURN_MS, pickAttack } from "../mods/herdrmon/attacks.js";
 import source from "./editions/emerald.mjs";
+import { readFileSync } from "node:fs";
 import { lcg, winRate } from "./battle-balance.mjs";
 
 const stats = (move) => MOVE_STATS[MOVES.indexOf(move)];
@@ -202,4 +203,15 @@ test("a Gym battle plays in the game's order, and its HP and result are the batt
   assert.deepEqual(hits.map((b) => b[b.by === "mine" ? "foe" : "mine"].hp), landed.map(({ hp }) => hp));
   assert.ok(hits.every((b) => b[b.by === "mine" ? "foe" : "mine"].was >= b[b.by === "mine" ? "foe" : "mine"].hp));
   assert.ok(beats.at(-1).kind === "end" && beats.at(-1).text.includes(battle.won ? "打贏了" : "沒有能戰鬥"));
+});
+
+test("the Badge case is in both layouts, and a new Badge changes only its picture", () => {
+  const code = readFileSync(new URL("../mods/herdrmon/badge-case.js", import.meta.url), "utf8");
+  const withBadges = new Function(`${code.replace(/^import .*$/gm, "").replace(/^export /gm, "")}; return withBadges;`)();
+  for (const name of ["herdrmon", "Herdrmon-Emerald"]) {
+    const text = readFileSync(new URL(`../layouts/${name}.json`, import.meta.url), "utf8"), before = JSON.parse(text), after = JSON.parse(withBadges(text, 3));
+    assert.notDeepEqual(after, before);
+    assert.deepEqual(JSON.parse(withBadges(JSON.stringify(after), 0)), before);
+    assert.equal(withBadges(withBadges(text, 3), 3), withBadges(text, 3));
+  }
 });

@@ -121,6 +121,7 @@
                 {
                   "id": "arena-row",
                   "type": "row",
+                  "background": { "gradient": ["#1f484e", "#16363c"], "angle": 180 },
                   "resizable": false,
                   "children": [
                     {
@@ -142,13 +143,7 @@
                     {
                       "id": "main",
                       "type": "block",
-                      "background": {
-                        "gradient": [
-                          "#1f484e",
-                          "#16363c"
-                        ],
-                        "angle": 180
-                      },
+                      "background": { "image": "mods/herdrmon/art/emerald/case/0.png", "fit": "cover" },
                       "content": {
                         "tab": "active",
                         "pane": {

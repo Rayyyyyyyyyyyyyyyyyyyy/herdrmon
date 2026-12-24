@@ -75,6 +75,7 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
     const files = ["pc/hand.png", ...Object.keys(edition.pc.wallpapers).map((name) => `pc/${name}.png`)];
     if (!text.includes('"pcVer":1') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
+  if (edition.badges && (!text.includes('"caseVer":1') || [...edition.badges.files.keys(), 8].some((n) => !hasAsset(`case/${n}.png`)))) return false;
   if (edition.battle) {
     const files = [...Object.keys(edition.battle.scenes), "hp", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`);
     if (!text.includes('"battleVer":3') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;

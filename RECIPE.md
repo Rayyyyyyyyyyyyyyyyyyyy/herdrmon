@@ -198,6 +198,7 @@ Top to bottom:
   - `panels.js`: versioned per-space utility-panel state;
   - `pane.js`: the pane headers;
   - `battle-view.js`: a live battle screen per session in a battle, floating over the terminals (`battle`);
+  - `badge-case.js`: keeps the Badge case behind the terminals at the Badges you have won;
   - `battle-scene.js`: the game's battle scene, for the battle screens and the Gym battles in `pokemon.js`;
   - `move-films.js`: Emerald's own animation of every move, recorded by `tools/move-films/`;
   - `Frame` in `main.js`: one side of the text window frame (`props.side`);

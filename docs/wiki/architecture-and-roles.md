@@ -7,6 +7,7 @@ When `herdr-app check mods/herdrmon` runs with no `role`, `Herdrmon` instantiate
 ## Layout Grid (`layouts/herdrmon.json`)
 
 - **Root**: horizontal row (neutral `#303030` base, `titlebar: "none"`, traffic lights at `[16, 19]`); mod-rendered chrome uses the selected Emerald/Ruby/Sapphire palette. `workspace` paints the battle box's dark surround and `main` the green gradient behind the terminals (`terminal_opacity: 0`), so they match the sidebar.
+- **Behind the terminals (`main`)**: the Badge case, `art/emerald/case/<Badges>.png`, over the teal gradient of `arena-row`, which shows while there is no picture. Herdr keeps a picture once read, so `syncBadgeCase()` (`badge-case.js`, called by `Bar`) writes the new file name into the installed layout when a Gym is won.
 - **Left column (`party`)**: `340 px` (`240–460` resizable bounds):
   - `party-head` (`40 px`, `window_drag: true`): `PartyHead`
   - `party-body`: `Party`

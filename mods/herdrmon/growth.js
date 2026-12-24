@@ -219,6 +219,15 @@ const PRE = (() => {
   for (const [species, { evo }] of Object.entries(GROWTH)) for (const [, , to] of evo ?? []) out[to] ??= species;
   return out;
 })();
+/** The moves it could know instead: those of its level, its earlier forms' too, and those of machines. */
+export function learnable(mon) {
+  const level = new Set(), known = (move) => mon.moves.includes(move);
+  for (let species = mon.species; species; species = PRE[species]) {
+    const { learn } = growthOf(species);
+    for (let i = 0; i < learn.length; i += 2) if (learn[i] <= mon.level && !known(learn[i + 1])) level.add(learn[i + 1]);
+  }
+  return { level: [...level], tm: growthOf(mon.species).tm.filter((move) => !known(move) && !level.has(move)) };
+}
 export function babyOf(species) {
   let s = species;
   // Azurill and Wynaut hatch only when a parent holds an incense, which Herdrmon doesn't have.

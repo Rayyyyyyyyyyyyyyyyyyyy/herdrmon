@@ -775,6 +775,9 @@ test("attacks with a damage of their own", () => {
     assert.doesNotMatch(says(duel([move], { foeMoves: ["splash"], level: 60 }), move, () => 39), /沒有打中/, "1% more for each level");
   }
   const power = (move, prepare, more = {}) => lost(move, { prepare: (d) => { tank(d); prepare?.(d); }, foe: "blissey", ...more });
+  const fond = (move, friendship) => power(move, (d) => { d.me.mon = { ...d.me.mon, friendship }; });
+  assert.deepEqual(["return", "frustration"].map((move) => [255, 100, 0].map((n) => fond(move, n))), [[255, 100, 0], [0, 155, 255]].map((row) => row.map((n) => fond("return", n))), "one by friendship, the other by the lack of it");
+  assert.ok(fond("return", 255) > 2 * fond("return", 100) && fond("return", 0) > 0);
   const heavy = (foe) => power("low_kick", (d) => { d.it.stats = [...tank(duel(["splash"])).it.stats]; }, { foe });
   assert.ok(heavy("snorlax") > 4 * heavy("rattata"), "Low Kick by weight");
   for (const move of ["flail", "reversal"]) assert.ok(power(move, ({ me }) => { me.hp = 1; }) > 7 * power(move), move);
@@ -1052,6 +1055,11 @@ test("moves that become others, for this battle only", () => {
   const second = duel(["conversion_2"], { mine: "shuckle", foeMoves: ["surf"] });
   assert.match(says(second, "conversion_2"), /變成了(水|草|龍)屬性！/);
   assert.match(says(duel(["camouflage"], { mine: "shuckle", foeMoves: ["splash"] }), "camouflage"), /變成了一般屬性！/);
+  const swap = duel(["skill_swap"], { mine: "ninjask", foe: "swampert", foeMoves: ["splash"], foeHas: "torrent" }), had = swap.me.ability;
+  assert.match(says(swap, "skill_swap"), /特性變成了 激流！/);
+  assert.deepEqual([swap.me.ability, swap.it.ability], ["torrent", had]);
+  swap.it.ability = "wonder_guard";
+  assert.match(says(swap, "skill_swap"), FAILED);
   const role = duel(["role_play"], { mine: "ninjask", foe: "swampert", foeMoves: ["splash"], foeHas: "torrent" });
   assert.match(says(role, "role_play"), /特性變成了 激流！/);
 });
@@ -1410,7 +1418,7 @@ test("random battles with every move there is end with everything in range and i
   const items = Object.keys(R.ITEMS).filter(R.forBattle), held = [null, ...Object.keys(B.HOLDS)], used = new Set(), told = new Set(), seen = new Set();
   for (let seed = 1; seed <= 4000; seed++) {
     const rand16 = lcg(seed), any = (list) => list[rand16() % list.length];
-    const pool = seed % 20 ? MOVES : ["spikes", "rapid_spin", "spite", "tackle", "psychic"]; // which seldom meet
+    const pool = seed % 20 ? MOVES : ["spikes", "rapid_spin", "leech_seed", "spite", "tackle", "psychic"]; // which seldom meet
     const party = (n) => Array.from({ length: n }, () => mon(any(POKEDEX), 5 + rand16() % 60, [...new Set([any(pool), any(pool), any(pool), any(pool)])], { pid: rand16() * 0x10000 + rand16(), item: any(held) }));
     const parties = [party(3), party(3)], before = JSON.stringify(parties), battle = B.openBattle(...parties), start = B.opening(battle), stock = Object.fromEntries(items.map((item) => [item, 2]));
     let turns = 0;
@@ -1423,6 +1431,7 @@ test("random battles with every move there is end with everything in range and i
       if (action.item) stock[action.item]--;
       const field = B.onField(battle), rounds = B.takeTurn(battle, action, rand16);
       for (const { ability } of [battle.mine, battle.foe].map(({ team, out }) => team[out])) seen.add(ability);
+      for (const { ability } of rounds) if (ability) seen.add(ability); // Trace has become another by the end of the turn
       for (const { move } of rounds) if (move != null) used.add(MOVES[move]);
       for (const { what, ailment } of rounds) if (what) told.add([what, ailment].filter(Boolean).join(" "));
       for (const { text, mine, foe } of B.beatsOf({ rounds, won: B.wonBattle(battle), out: field }, "館主", () => 900)) {
@@ -1440,7 +1449,7 @@ test("random battles with every move there is end with everything in range and i
     }
     assert.equal(JSON.stringify(parties), before);
   }
-  assert.deepEqual(MOVES.filter((move) => !used.has(move)), [], "each of the 339 was played");
+  assert.deepEqual(MOVES.filter((move) => !used.has(move)), [], "each of the 347 was played");
   assert.deepEqual(HAS.filter((ability) => !seen.has(ability)), [], "and each of the 76 abilities was out");
   const phases = Object.entries(B.AILMENTS).flatMap(([key, words]) => ["starts", "stops", "lingers", "hurts", "ends"].filter((phase) => words[phase]).map((phase) => `${phase} ${key}`));
   assert.deepEqual([...told].sort(), [...phases, "ability", "again", "avoids", "barred", "becomes", "bell", "bounces", "center", "clear", "copy", "cost", "cured", "drains", "finds", "grudge", "heals", "held", "idle", "item", "knocks", "learns", "perish", "restored", "shares",

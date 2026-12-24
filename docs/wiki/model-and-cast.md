@@ -97,13 +97,17 @@ Pokémon belong to the player and sessions only borrow them.
 - Differences from the games: trades use a Link Cable item, the clock is the computer's, there are no
   TMs or contests, and an Everstone does not pass on a nature.
 
+### Choosing moves
+
+- `learnable(mon)` (`growth.js`) lists what a Pokémon could know instead: level-up moves up to its level, its earlier forms' too, and those of the TMs and HMs it can use (`tm` in `GROWTH`). `setMove()` (`roster.js`) swaps one in, free, or fills a free slot; it refuses while a move waits in `learn`. The summary opens the list under a clicked move. A Gym battle keeps the moves it began with.
+
 ### Trainer battles
 
 - `battle.js` plays a battle by turns: `openBattle()`, then `takeTurn(battle, { move } | { to } | { item, to }, rand16)` until `wonBattle()` isn't null. A switch or an
   item costs the turn, except a switch after a faint; the foe never switches and sends its next one in order. `movesOf()` is what you may pick: the moves with PP left that nothing bars, the one it is locked into,
   or only Struggle. `heldBy()` says why it can't be called back, and `passesOn()` whether Baton Pass asks whom to. Moves go by priority, then by speed.
 - Attacks follow Gen 3's damage formula: `statsOf()`, physical or special by type, same-type bonus, both of the target's types, critical hits, the 85–100% roll and accuracy.
-- **What moves do (`battle-rules.js`):** all 339 work, each by its effect's entry in the table `EFFECTS`; `battle.js` never asks for a move or an ability by name. `AILMENTS` has the status conditions and
+- **What moves do (`battle-rules.js`):** all 347 work, each by its effect's entry in the table `EFFECTS`; `battle.js` never asks for a move or an ability by name. `AILMENTS` has the status conditions and
   everything else that lasts, with the words for each phase, and `WEATHER` rain, sun, sandstorm and hail. A new rule is a new entry there. Moves without a use one against one (Teleport, Helping Hand) fail.
 - **Abilities (`ABILITIES`, same file):** 71 of the 76, from both sides' `abilityOf()`; the other five have no use here, and `tools/battle.test.mjs` lists why. `traitOf()` is the one way to ask for one.
   Those that act on entry run from `opening()` and on every switch, once both sides have one out. A fainted owner's ability still acts but isn't named.

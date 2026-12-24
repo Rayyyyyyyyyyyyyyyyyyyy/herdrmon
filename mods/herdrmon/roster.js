@@ -1,0 +1,305 @@
+// Your own Pokémon: a party of six, the bag (everyone else you caught), the Day Care, items and the
+// Pokédex. Sessions and sub-agents only borrow them: `duty` says who is out for which actor.
+// Pure functions over one JSON value, shared("herdrmon.trainer"); every edit returns a new value.
+// Bar runs settle(); dialogs run the player's own edits. Host calls live in the callers.
+import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, MAX_LEVEL, expAt } from "./growth.js";
+import { monLabel } from "./editions/pokedex.js";
+
+export const ROSTER_KEY = "herdrmon.trainer";
+export const TEAM_SIZE = 6;
+export const ROSTER_CAP = 420; // Emerald's 14 Boxes of 30
+const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
+
+const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具";
+const vitamin = (name, stat) => ({ name, kind: MEDICINE, stat, weight: 4, text: "努力值 +10（上限 100）" });
+const stone = (name) => ({ name, kind: STONE, weight: 3, text: "讓特定寶可夢進化" });
+const tradeItem = (name) => ({ name, kind: HELD, weight: 1, text: "攜帶後搭配連接線進化" });
+export const ITEMS = Object.freeze({
+  rare_candy: { name: "神奇糖果", kind: MEDICINE, weight: 6, text: "升 1 級" },
+  hp_up: vitamin("HP 增強劑", 0), protein: vitamin("攻擊增強劑", 1), iron: vitamin("防禦增強劑", 2),
+  carbos: vitamin("速度增強劑", 3), calcium: vitamin("特攻增強劑", 4), zinc: vitamin("特防增強劑", 5),
+  pokeblock: { name: "寶可方塊", kind: MEDICINE, weight: 3, text: "美麗 +20" },
+  fire_stone: stone("火之石"), water_stone: stone("水之石"), thunder_stone: stone("雷之石"),
+  leaf_stone: stone("葉之石"), moon_stone: stone("月之石"), sun_stone: stone("日之石"),
+  link_cable: { name: "連接線", kind: STONE, weight: 4, text: "代替通訊交換，讓寶可夢進化" },
+  exp_share: { name: "學習裝置", kind: HELD, weight: 1, text: "在隊伍中就能分到一半經驗值" },
+  lucky_egg: { name: "幸運蛋", kind: HELD, weight: 1, text: "經驗值 ×1.5" },
+  macho_brace: { name: "強制鍛鍊器", kind: HELD, weight: 1, text: "努力值 ×2" },
+  soothe_bell: { name: "安撫之鈴", kind: HELD, weight: 1, text: "親密度更快上升" },
+  everstone: { name: "不變之石", kind: HELD, weight: 1, text: "攜帶時不會進化" },
+  kings_rock: tradeItem("王者之證"), metal_coat: tradeItem("金屬膜"), dragon_scale: tradeItem("龍之鱗片"),
+  up_grade: tradeItem("升級資料"), deep_sea_tooth: tradeItem("深海之牙"), deep_sea_scale: tradeItem("深海鱗片"),
+});
+export const itemName = (key) => ITEMS[key]?.name ?? key;
+const DROPS = Object.entries(ITEMS), DROP_TOTAL = DROPS.reduce((n, [, item]) => n + item.weight, 0);
+
+const record = (v) => v && typeof v === "object" && !Array.isArray(v);
+export function readRoster(raw) {
+  if (!record(raw) || raw.version !== 1 || !record(raw.mons)) raw = {};
+  const mons = raw.mons ?? {}, known = (id) => Object.hasOwn(mons, id);
+  return {
+    version: 1, nextId: raw.nextId ?? 1, mons,
+    team: (raw.team ?? []).filter(known).slice(0, TEAM_SIZE),
+    daycare: { ids: (raw.daycare?.ids ?? []).filter(known), egg: raw.daycare?.egg ?? null },
+    duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
+    log: raw.log ?? [], logged: raw.logged ?? 0,
+  };
+}
+export const hasRoster = (roster) => Object.keys(roster.mons).length > 0;
+export const bagOf = (roster) => Object.values(roster.mons)
+  .filter((mon) => !roster.team.includes(mon.id) && !roster.daycare.ids.includes(mon.id));
+export const onDuty = (roster, id) => Object.values(roster.duty).some((duty) => duty.mon === id);
+/** The Pokémon out for an actor: a mon, null for a rental, undefined when nobody was assigned yet. */
+export const dutyMon = (roster, key) => {
+  const duty = roster.duty[key];
+  return duty ? roster.mons[duty.mon] ?? null : undefined;
+};
+export const nameOf = (mon) => mon.egg ? "蛋" : monLabel(mon.species);
+
+const edit = (roster, change) => { const next = JSON.parse(JSON.stringify(roster)); return change(next) === false ? roster : next; };
+const say = (r, text, at) => { r.log = [...r.log, { n: ++r.logged, text, at }].slice(-LOG_SIZE); };
+const caught = (r, species, at) => { r.dex.seen[species] ??= at; r.dex.caught[species] ??= at; };
+function add(r, mon, at) {
+  r.mons[mon.id] = mon;
+  if (!mon.egg) caught(r, mon.species, at);
+  if (r.team.length < TEAM_SIZE) { r.team.push(mon.id); return "隊伍"; }
+  return "背包";
+}
+
+export function chooseStarter(roster, species, { at, rand16, shiny = false }) {
+  if (hasRoster(roster)) return roster;
+  return edit(roster, (r) => { add(r, makeMon({ id: String(r.nextId++), species, level: 5, shiny, how: "starter", at }, rand16), at); });
+}
+
+// ---- evolution ----------------------------------------------------------------------------------
+
+function tryEvolve(r, mon, cause, at, ctx) {
+  const to = evolutionOf(mon, cause);
+  if (!to) return false;
+  const from = mon.species;
+  evolve(mon, to);
+  if (growthOf(from).evo.some(([method, need]) => method === "trade_item" && need === mon.item)) mon.item = null;
+  caught(r, to, at);
+  ctx.evolved.push(mon.id);
+  say(r, `${monLabel(from)} 進化成 ${monLabel(to)} 了！`, at);
+  const shed = growthOf(from).evo.find(([method]) => method === "level_shedinja")?.[2];
+  if (shed && r.team.length < TEAM_SIZE) {
+    const extra = { ...JSON.parse(JSON.stringify(mon)), id: String(r.nextId++), species: shed, item: null, evo: null, learn: [] };
+    extra.exp = expAt(shed, extra.level);
+    add(r, extra, at);
+    say(r, `空的精靈球裡出現了 ${monLabel(shed)}！`, at);
+  }
+  return true;
+}
+function afterLevels(r, mon, gained, { at, hour }, ctx) {
+  if (!gained) return;
+  say(r, `${monLabel(mon.species)} 升到 Lv. ${mon.level} 了！`, at);
+  if (mon.learn.length) say(r, `${monLabel(mon.species)} 想學新招式，到「我的寶可夢」決定。`, at);
+  tryEvolve(r, mon, { by: "level", hour }, at, ctx);
+}
+/** B was pressed during the evolution: back to the old species until the next level. */
+export const cancelMonEvolution = (roster, id) => edit(roster, (r) => record(r.mons[id]) ? undoEvolution(r.mons[id]) : false);
+
+// ---- one finished task = one battle and 256 steps ------------------------------------------------
+
+function battle(r, mon, foe, env, ctx) {
+  const level = mon?.level ?? 5, foeLevel = Math.min(MAX_LEVEL, Math.max(2, level - 2 + env.rand16() % 4));
+  r.dex.seen[foe.species] ??= env.at;
+  if (mon) {
+    const exp = battleExp(foe.species, foeLevel);
+    const sharers = r.team.map((id) => r.mons[id]).filter((m) => m && !m.egg && m.item === "exp_share");
+    const share = (m, amount) => {
+      trainEvs(m, foe.species);
+      afterLevels(r, m, gainExp(m, Math.max(1, amount) * (m.item === "lucky_egg" ? 1.5 : 1)), env, ctx);
+    };
+    const gains = new Map([[mon, sharers.length ? exp / 2 : exp]]);
+    for (const m of sharers) gains.set(m, (gains.get(m) ?? 0) + exp / 2 / sharers.length);
+    for (const [m, amount] of gains) share(m, Math.floor(amount));
+  }
+  // A species you already have is only worth a ball now and then, so the bag doesn't fill with Zigzagoon.
+  const wanted = foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0;
+  if (wanted && Object.keys(r.mons).length < ROSTER_CAP && catches(foe.species, foe.ball, env.rand16)) {
+    const got = makeMon({ id: String(r.nextId++), species: foe.species, level: foeLevel, shiny: foe.shiny, how: "wild", at: env.at }, env.rand16);
+    say(r, `抓到 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} 了！放進${add(r, got, env.at)}。`, env.at);
+  }
+  if (env.rand16() % 4 === 0) {
+    let roll = env.rand16() % DROP_TOTAL;
+    const [key] = DROPS.find(([, item]) => (roll -= item.weight) < 0);
+    r.items[key] = (r.items[key] ?? 0) + 1;
+    say(r, `撿到 ${itemName(key)}！`, env.at);
+  }
+}
+
+function walk(r, env) {
+  const team = r.team.map((id) => r.mons[id]);
+  for (const mon of team) {
+    if (!mon.egg) { befriend(mon, 1); continue; }
+    if (--mon.egg > 0) continue;
+    hatch(mon, env.at);
+    caught(r, mon.species, env.at);
+    say(r, `蛋孵化了，是 ${monLabel(mon.species)}${mon.shiny ? " ★" : ""}！`, env.at);
+  }
+  const guests = r.daycare.ids.map((id) => r.mons[id]);
+  for (const mon of guests) gainExp(mon, 256, { auto: true });
+  if (guests.length === 2 && !r.daycare.egg && env.rand16() * 100 / 65535 < compatibility(guests[0], guests[1])) {
+    r.daycare.egg = makeEgg({ id: String(r.nextId++), parents: guests, shiny: env.shiny(), at: env.at }, env.rand16);
+    say(r, "培育屋發現了一顆蛋！", env.at);
+  }
+  // Pokérus: 3 in 65,536 to catch, one in three to pass to a neighbour, gone after 1–4 days.
+  const well = team.filter((mon) => !mon.egg);
+  const infect = (mon, days) => { mon.pokerus = { until: env.at + days * DAY_MS }; say(r, `${monLabel(mon.species)} 染上寶可病毒了，努力值加倍！`, env.at); };
+  if ([0x4000, 0x8000, 0xC000].includes(env.rand16())) {
+    const mon = well[env.rand16() % well.length];
+    if (mon && !mon.pokerus) infect(mon, env.rand16() % 4 + 1);
+  }
+  const sick = team.findIndex((mon) => mon.pokerus?.until > env.at);
+  if (sick >= 0 && env.rand16() % 3 === 0) {
+    for (const next of [team[sick - 1], team[sick + 1]]) if (next && !next.egg && !next.pokerus) infect(next, env.rand16() % 4 + 1);
+  }
+}
+
+/**
+ * Bring `duty` in line with who is working, and pay out finished tasks. Runs every Bar tick and
+ * returns the same object when nothing happened.
+ *   actors: [{ key, role: "main" | "sub", status, fainted, foe: () => { species, shiny, ball } }]
+ *   env:    { at, hour, rand16, shiny(), reachable(key) }
+ * A task counts on working → done | idle. `working` lives in the state, so a reload or a second
+ * copy of the bar can't pay twice.
+ */
+export function settle(roster, actors, env) {
+  if (!hasRoster(roster)) return { roster, evolved: [] };
+  const live = new Map(actors.map((actor) => [actor.key, actor]));
+  const busy = new Set(Object.values(roster.duty).map((duty) => duty.mon).filter(Boolean));
+  const free = (r, role) => (role === "main" ? r.team.map((id) => r.mons[id]) : bagOf(r).sort((a, b) => (a.usedAt ?? 0) - (b.usedAt ?? 0)))
+    .find((mon) => !mon.egg && !busy.has(mon.id));
+  // A rental steps aside as soon as one of yours is free, but never in the middle of a task.
+  const wantsMon = (duty, actor) => !duty.mon && !duty.working && !actor.fainted;
+  const gone = (key, duty) => !live.has(key) && env.reachable(key) && (!duty.goneAt || env.at - duty.goneAt >= LEAVE_MS);
+  const changed = (key, actor) => {
+    const duty = roster.duty[key];
+    return !duty || !!duty.goneAt || !!duty.fainted !== !!actor.fainted
+      || (!actor.fainted && duty.working !== (actor.status === "working")) || (wantsMon(duty, actor) && !!free(roster, actor.role));
+  };
+  // Copying the state is the costly part, so look before editing: most ticks change nothing.
+  if (!Object.entries(roster.duty).some(([key, duty]) => gone(key, duty)) && ![...live].some(([key, actor]) => changed(key, actor))) {
+    return { roster, evolved: [] };
+  }
+
+  const ctx = { evolved: [] };
+  const next = edit(roster, (r) => {
+    for (const [key, duty] of Object.entries(r.duty)) {
+      if (!gone(key, duty)) continue;
+      // A restart or a reconnect hides actors for a moment; only a real absence sends them home.
+      if (!duty.goneAt) duty.goneAt = env.at;
+      else { busy.delete(duty.mon); delete r.duty[key]; }
+    }
+    for (const actor of live.values()) {
+      const { key, status, fainted } = actor, working = !fainted && status === "working";
+      const duty = r.duty[key] ??= { mon: null, working: false };
+      delete duty.goneAt;
+      if (wantsMon(duty, actor)) {
+        const mon = free(r, actor.role);
+        if (mon) { duty.mon = mon.id; mon.usedAt = env.at; busy.add(mon.id); }
+      }
+      if (fainted && !duty.fainted && duty.mon) befriend(r.mons[duty.mon], -1);
+      if (fainted) duty.fainted = true; else delete duty.fainted;
+      const finished = duty.working && !fainted && (status === "done" || status === "idle");
+      duty.working = working;
+      if (finished) {
+        battle(r, r.mons[duty.mon] ?? null, actor.foe(), env, ctx);
+        walk(r, env);
+      }
+    }
+  });
+  return { roster: next, evolved: ctx.evolved };
+}
+
+/** How the field draws one of yours. After an evolution the line spans that step, which is what
+ *  evolution.js needs to animate it, or to hold the old species when B stopped it. */
+export function partnerOfMon(mon) {
+  const line = mon.evo ? [mon.evo.from, mon.evo.level, mon.evo.to] : [mon.species];
+  return {
+    partnerKey: `mon:${mon.id}`, monId: mon.id, customFile: null, customName: null, customized: false,
+    line, species: mon.evo?.to ?? mon.species, displaySpecies: monLabel(mon.evo?.to ?? mon.species),
+  };
+}
+
+// ---- what the player does -----------------------------------------------------------------------
+
+const movable = (r, id) => record(r.mons[id]) && !onDuty(r, id);
+export const toBag = (roster, id) => edit(roster, (r) => {
+  // At least one Pokémon that can fight stays in the party, as in the games.
+  const others = r.team.filter((other) => other !== id && !r.mons[other].egg);
+  if (!movable(r, id) || !r.team.includes(id) || !others.length) return false;
+  r.team = r.team.filter((other) => other !== id);
+});
+export const toTeam = (roster, id) => edit(roster, (r) => {
+  if (!movable(r, id) || r.team.includes(id) || r.daycare.ids.includes(id) || r.team.length >= TEAM_SIZE) return false;
+  r.team.push(id);
+});
+export const moveUp = (roster, id) => edit(roster, (r) => {
+  const i = r.team.indexOf(id);
+  if (i < 1) return false;
+  [r.team[i - 1], r.team[i]] = [r.team[i], r.team[i - 1]];
+});
+export const release = (roster, id) => edit(roster, (r) => {
+  if (!movable(r, id) || r.team.includes(id) || r.daycare.ids.includes(id)) return false;
+  if (r.mons[id].item) r.items[r.mons[id].item] = (r.items[r.mons[id].item] ?? 0) + 1;
+  delete r.mons[id];
+});
+export const toDaycare = (roster, id) => edit(roster, (r) => {
+  if (!movable(r, id) || r.mons[id].egg || r.team.includes(id) || r.daycare.ids.includes(id) || r.daycare.ids.length >= 2) return false;
+  r.daycare.ids.push(id);
+});
+export const fromDaycare = (roster, id) => edit(roster, (r) => {
+  if (!r.daycare.ids.includes(id)) return false;
+  r.daycare.ids = r.daycare.ids.filter((other) => other !== id);
+});
+export const takeEgg = (roster) => edit(roster, (r) => {
+  if (!r.daycare.egg || r.team.length >= TEAM_SIZE || Object.keys(r.mons).length >= ROSTER_CAP) return false;
+  add(r, r.daycare.egg);
+  r.daycare.egg = null;
+});
+/** Settle the first waiting move: forget `slot` for it, or give up on it with slot = null. */
+export const decideMove = (roster, id, slot) => edit(roster, (r) => {
+  const mon = r.mons[id];
+  if (!mon?.learn.length) return false;
+  const move = mon.learn.shift();
+  if (slot != null) mon.moves[slot] = move;
+});
+
+const spend = (r, key) => { if (--r.items[key] <= 0) delete r.items[key]; };
+/** Use an item, or give a held one. Returns the same roster when it would have no effect. */
+export function applyItem(roster, id, key, { at, hour }) {
+  const item = ITEMS[key], ctx = { evolved: [] };
+  const next = edit(roster, (r) => {
+    const mon = r.mons[id];
+    if (!item || !(r.items[key] > 0) || !mon || mon.egg || r.daycare.ids.includes(id)) return false;
+    if (item.kind === HELD) {
+      if (mon.item === key) return false;
+      if (mon.item) r.items[mon.item] = (r.items[mon.item] ?? 0) + 1;
+      mon.item = key;
+    } else if (item.kind === STONE) {
+      if (!tryEvolve(r, mon, { by: key, hour }, at, ctx)) return false;
+    } else if (key === "rare_candy") {
+      if (mon.level >= MAX_LEVEL) return false;
+      afterLevels(r, mon, gainExp(mon, expAt(mon.species, mon.level + 1) - mon.exp), { at, hour }, ctx);
+    } else if (key === "pokeblock") {
+      if (mon.beauty >= 255) return false;
+      mon.beauty = Math.min(255, mon.beauty + 20);
+    } else {
+      const before = mon.evs[item.stat];
+      addEvs(mon, mon.evs.map((_, i) => i === item.stat ? 10 : 0), 100);
+      if (mon.evs[item.stat] === before) return false;
+      befriend(mon, [5, 3, 2]);
+    }
+    spend(r, key);
+  });
+  return { roster: next, evolved: ctx.evolved };
+}
+export const takeItem = (roster, id) => edit(roster, (r) => {
+  const mon = r.mons[id];
+  if (!mon?.item) return false;
+  r.items[mon.item] = (r.items[mon.item] ?? 0) + 1;
+  mon.item = null;
+});

@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as G from "../mods/herdrmon/growth.js";
+import * as R from "../mods/herdrmon/roster.js";
+import { GROWTH } from "../mods/herdrmon/editions/growth-data.js";
+import { POKEDEX, EVOLUTIONS } from "../mods/herdrmon/editions/pokedex.js";
+import { evolutionDisplay, evolutionLineKey, everstoneFor, speciesAt, EVO_LEAD_MS } from "../mods/herdrmon/evolution.js";
+
+const lcg = (seed = 1) => () => (seed = (Math.imul(seed, 0x41C64E6D) + 0x6073) >>> 0) >>> 16;
+const mon = (species, level, extra = {}) => ({ ...G.makeMon({ id: extra.id ?? "9", species, level, how: "wild", at: 0 }, lcg(5)), ...extra });
+const START = Date.UTC(2026, 11, 24);
+const starter = () => R.chooseStarter(R.readRoster(null), "charmander", { at: START, rand16: lcg(3) });
+const foe = () => ({ species: "zigzagoon", shiny: false, ball: "poke" });
+const actor = (key, status, extra = {}) => ({ key, role: "main", status, fainted: false, foe, ...extra });
+const envAt = (at = START, extra = {}) => ({ at, hour: 15, rand16: lcg(at % 9973 + 1), shiny: () => false, reachable: () => true, ...extra });
+const step = (roster, actors, env = envAt()) => R.settle(roster, actors, env).roster;
+/** One finished task for each key. */
+const finish = (roster, actors, env) => step(step(roster, actors.map((a) => ({ ...a, status: "working" })), env), actors.map((a) => ({ ...a, status: "done" })), env);
+
+test("growth data covers the whole Pokédex and agrees with the evolution lines the field uses", () => {
+  assert.deepEqual(Object.keys(GROWTH), POKEDEX);
+  for (const [species, { evo = [], learn }] of Object.entries(GROWTH)) {
+    assert.ok(learn.length >= 2 && evo.every(([, , to]) => GROWTH[to]), species);
+    const level = evo.length === 1 && evo[0][0] === "level" ? evo[0] : null;
+    if (level && EVOLUTIONS[species]) assert.deepEqual(EVOLUTIONS[species].slice(1, 3), level.slice(1), species);
+  }
+});
+
+test("EXP curves reach the games' level 100 totals and never step back", () => {
+  const totals = { charmander: 1059860, eevee: 1000000, clefairy: 800000, bagon: 1250000, nincada: 600000, wailmer: 1640000 };
+  for (const [species, total] of Object.entries(totals)) {
+    assert.equal(G.expAt(species, 100), total, species);
+    for (let n = 2; n <= 100; n++) {
+      assert.ok(G.expAt(species, n) > G.expAt(species, n - 1), `${species} ${n}`);
+      assert.equal(G.levelAt(species, G.expAt(species, n)), n);
+    }
+  }
+});
+
+test("stats, natures, effort and gender follow Gen 3", () => {
+  const max = { species: "charizard", level: 100, pid: 0, ivs: [31, 31, 31, 31, 31, 31], evs: [0, 0, 0, 252, 252, 6] };
+  assert.deepEqual(G.statsOf(max), [297, 204, 192, 299, 317, 207]);
+  assert.deepEqual(G.statsOf({ ...max, pid: 10 }).slice(1, 4), [183, 192, 328], "Timid: +Speed −Attack");
+  assert.equal(G.statsOf({ ...max, species: "shedinja" })[0], 1);
+  const m = mon("treecko", 10);
+  G.addEvs(m, [255, 255, 255, 255, 255, 255]);
+  assert.equal(m.evs.reduce((a, b) => a + b), 510);
+  assert.deepEqual(["magnemite", "chansey", "tauros"].map((species) => G.genderOf({ species, pid: 0 })), [null, "f", "m"]);
+});
+
+test("levels teach moves, and a fifth waits for the player", () => {
+  const m = mon("charmander", 5);
+  G.gainExp(m, G.expAt("charmander", 25) - m.exp);
+  assert.equal(m.level, 25);
+  assert.equal(m.moves.length, 4);
+  assert.ok(m.learn.length > 0);
+  const own = { ...starter(), mons: { 1: { ...m, id: "1" } } }, move = m.learn[0];
+  assert.equal(R.decideMove(own, "1", 2).mons[1].moves[2], move);
+  assert.deepEqual(R.decideMove(own, "1", null).mons[1].moves, m.moves);
+});
+
+test("every evolution cause works, and an Everstone holds level and trade ones", () => {
+  const level = { by: "level", hour: 15 };
+  const to = (m, cause = level) => G.evolutionOf(m, cause);
+  assert.equal(to(mon("charmander", 15)), null);
+  assert.equal(to(mon("charmander", 16)), "charmeleon");
+  assert.equal(to(mon("charmander", 16, { item: "everstone" })), null);
+  assert.equal(to(mon("eevee", 5), { by: "water_stone" }), "vaporeon");
+  assert.equal(to(mon("eevee", 5, { friendship: 220 })), "espeon");
+  assert.equal(to(mon("eevee", 5, { friendship: 220 }), { by: "level", hour: 3 }), "umbreon");
+  assert.equal(to(mon("kadabra", 30), { by: "link_cable" }), "alakazam");
+  assert.equal(to(mon("onix", 30), { by: "link_cable" }), null);
+  assert.equal(to(mon("onix", 30, { item: "metal_coat" }), { by: "link_cable" }), "steelix");
+  assert.equal(to(mon("feebas", 30, { beauty: 170 })), "milotic");
+  assert.deepEqual([0, 9].map((n) => to(mon("wurmple", 7, { pid: n * 65536 }))), ["silcoon", "cascoon"]);
+  assert.deepEqual([[31, 0], [0, 31], [15, 15]].map(([atk, def]) => to(mon("tyrogue", 100, { pid: 0, ivs: [0, atk, def, 0, 0, 0] }))),
+    ["hitmonlee", "hitmonchan", "hitmontop"]);
+});
+
+test("sessions borrow the party in order, sub-agents the bag, and extras get rentals", () => {
+  assert.equal(R.settle(R.readRoster(null), [actor("a:t1", "idle")], envAt()).roster.team.length, 0, "nothing happens before a starter");
+  let own = starter();
+  own = { ...own, mons: { ...own.mons, 7: mon("ralts", 5, { id: "7" }) } };
+  own = step(own, [actor("a:t1", "idle"), actor("a:t2", "idle"), actor("h:t1:s", "working", { role: "sub" }), actor("h:t1:u", "working", { role: "sub" })]);
+  assert.equal(R.dutyMon(own, "a:t1").species, "charmander");
+  assert.equal(R.dutyMon(own, "a:t2"), null, "a rental");
+  assert.equal(R.dutyMon(own, "h:t1:s").species, "ralts");
+  assert.equal(R.dutyMon(own, "h:t1:u"), null);
+  assert.equal(Object.keys(own.mons).length, 2, "opening sessions never adds a Pokémon");
+  const same = R.settle(own, [actor("a:t1", "idle"), actor("a:t2", "idle"), actor("h:t1:s", "working", { role: "sub" }), actor("h:t1:u", "working", { role: "sub" })], envAt(START + 250));
+  assert.equal(same.roster, own, "a quiet tick returns the same object, so nothing is saved");
+});
+
+test("a finished task pays once, survives the session, and blocked → idle pays nothing", () => {
+  let own = step(starter(), [actor("a:t1", "working")]);
+  const before = own.mons[1].exp;
+  assert.equal(step(step(own, [actor("a:t1", "blocked")]), [actor("a:t1", "idle")]).mons[1].exp, before);
+  own = step(own, [actor("a:t1", "done")]);
+  const after = own.mons[1].exp;
+  assert.ok(after > before);
+  assert.equal(step(own, [actor("a:t1", "done")]), own, "a second copy of the bar can't pay again");
+  own = step(own, [], envAt(START + 1000));
+  assert.ok(R.onDuty(own, "1"), "a short disappearance keeps the pairing");
+  assert.equal(step(own, [], envAt(START + 60000, { reachable: () => false })), own, "so does an unreachable machine");
+  own = step(own, [], envAt(START + 12000));
+  assert.ok(!R.onDuty(own, "1"));
+  own = step(own, [actor("a:t2", "idle")], envAt(START + 13000));
+  assert.equal(R.dutyMon(own, "a:t2").exp, after, "the next session gets the same, grown Pokémon");
+});
+
+test("a rental gives way between tasks, never during one", () => {
+  let own = step(starter(), [actor("a:t1", "idle"), actor("a:t2", "working")]);
+  const bench = (r) => ({ ...r, mons: { ...r.mons, 8: mon("aron", 5, { id: "8" }) }, team: [...r.team, "8"] });
+  own = step(bench(own), [actor("a:t1", "idle"), actor("a:t2", "working")]);
+  assert.equal(R.dutyMon(own, "a:t2"), null);
+  own = step(own, [actor("a:t1", "idle"), actor("a:t2", "blocked")]);
+  own = step(own, [actor("a:t1", "idle"), actor("a:t2", "blocked")]);
+  assert.equal(R.dutyMon(own, "a:t2").species, "aron");
+});
+
+test("a year of tasks raises the starter to its last stage and keeps every invariant", () => {
+  let own = starter(), evolutions = [];
+  const rand16 = lcg(77);
+  for (let i = 0; i < 1500; i++) {
+    const env = envAt(START + i * 60000, { rand16 });
+    for (const status of ["working", "done"]) {
+      const result = R.settle(own, [actor("a:t1", status, { foe: () => ({ species: ["zigzagoon", "ralts", "numel", "aron"][i % 4], shiny: false, ball: "ultra" }) })], env);
+      own = result.roster;
+      evolutions.push(...result.evolved);
+    }
+  }
+  const lead = own.mons[1];
+  assert.equal(lead.species, "charizard");
+  assert.ok(lead.level > 36 && lead.level <= 100);
+  assert.equal(evolutions.filter((id) => id === "1").length, 2);
+  assert.ok(own.team.length === 6 && R.bagOf(own).length > 0 && Object.keys(own.items).length > 5);
+  for (const m of Object.values(own.mons)) {
+    assert.equal(G.levelAt(m.species, m.exp), m.level);
+    assert.ok(m.moves.length <= 4 && m.evs.reduce((a, b) => a + b) <= 510 && m.friendship <= 255);
+  }
+  assert.deepEqual(R.readRoster(JSON.parse(JSON.stringify(own))), own, "state survives a save");
+});
+
+test("an evolution animates with the field's own rules, and B brings the old species back until the next level", () => {
+  let own = { ...starter() };
+  own.mons = { 1: mon("charmander", 15, { id: "1", exp: G.expAt("charmander", 16) - 1 }) };
+  const { roster, evolved } = R.settle(step(own, [actor("a:t1", "working")]), [actor("a:t1", "done")], envAt());
+  assert.deepEqual(evolved, ["1"]);
+  const m = roster.mons[1], partner = R.partnerOfMon(m), lineKey = evolutionLineKey(partner.line);
+  assert.deepEqual(partner.line, ["charmander", 16, "charmeleon"]);
+  const entry = { from: "charmander", to: "charmeleon", fromLevel: 15, partnerKey: partner.partnerKey, lineKey, at: START + EVO_LEAD_MS };
+  assert.equal(evolutionDisplay(entry, partner, m.level, START + EVO_LEAD_MS + 1).phase, "intro");
+  const undone = R.cancelMonEvolution(roster, "1"), back = undone.mons[1], shown = R.partnerOfMon(back);
+  assert.equal(back.species, "charmander");
+  assert.ok(everstoneFor({ species: "charmander", partnerKey: shown.partnerKey, lineKey, evolve: false, at: 0 }, shown, back.level));
+  assert.equal(speciesAt(shown.line, back.level), "charmeleon");
+  assert.equal(R.cancelMonEvolution(undone, "1"), undone);
+  back.exp = G.expAt("charmander", 17) - 1;
+  assert.equal(finish(undone, [actor("a:t1", "done")]).mons[1].species, "charmeleon", "the next level tries again");
+});
+
+test("the player's edits refuse what would lose or misplace a Pokémon", () => {
+  let own = starter();
+  assert.equal(R.toBag(own, "1"), own, "the last one stays");
+  own = { ...own, mons: { ...own.mons, 2: mon("ralts", 5, { id: "2" }) } };
+  assert.equal(R.release(own, "1"), own, "party members can't be released");
+  const pair = R.toTeam(own, "2");
+  assert.deepEqual(R.moveUp(pair, "2").team, ["2", "1"]);
+  const busy = step(pair, [actor("a:t1", "idle")]);
+  assert.equal(R.toBag(busy, "1"), busy, "nor moved while on duty");
+  assert.deepEqual(R.toBag(pair, "1").team, ["2"]);
+  assert.equal(Object.keys(R.release(own, "2").mons).length, 1);
+});
+
+test("items: stones, candy, vitamins, held items, and nothing is spent without effect", () => {
+  const at = { at: START, hour: 15 };
+  let own = { ...starter(), nextId: 4, items: { rare_candy: 1, protein: 11, water_stone: 1, link_cable: 1, metal_coat: 1, everstone: 1 } };
+  own.mons = { 1: own.mons[1], 2: mon("eevee", 5, { id: "2" }), 3: mon("onix", 20, { id: "3" }) };
+  assert.equal(R.applyItem(own, "1", "water_stone", at).roster, own);
+  const wet = R.applyItem(own, "2", "water_stone", at);
+  assert.equal(wet.roster.mons[2].species, "vaporeon");
+  assert.equal(wet.roster.items.water_stone, undefined);
+  assert.equal(R.applyItem(own, "1", "rare_candy", at).roster.mons[1].level, 6);
+  let fed = own;
+  for (let i = 0; i < 11; i++) fed = R.applyItem(fed, "1", "protein", at).roster;
+  assert.deepEqual([fed.mons[1].evs[1], fed.items.protein], [100, 1]);
+  assert.equal(R.applyItem(own, "3", "link_cable", at).roster, own);
+  const steel = R.applyItem(R.applyItem(own, "3", "metal_coat", at).roster, "3", "link_cable", at).roster;
+  assert.deepEqual([steel.mons[3].species, steel.mons[3].item], ["steelix", null]);
+  const swapped = R.applyItem(R.applyItem(own, "3", "metal_coat", at).roster, "3", "everstone", at).roster;
+  assert.deepEqual([swapped.mons[3].item, swapped.items.metal_coat], ["everstone", 1]);
+});
+
+test("EXP Share splits a battle and Lucky Egg stretches it", () => {
+  const gain = (items) => {
+    const own = { ...starter(), team: ["1", "2"], nextId: 3 };
+    own.mons = { 1: { ...own.mons[1], item: items[0] }, 2: mon("bagon", 5, { id: "2", item: items[1] }) };
+    const next = finish(own, [actor("a:t1", "done")]);
+    return [1, 2].map((id) => next.mons[id].exp - own.mons[id].exp);
+  };
+  const [plain, bench] = gain([null, null]), [half, shared] = gain([null, "exp_share"]);
+  assert.equal(bench, 0);
+  assert.equal(half, Math.floor(plain / 2));
+  assert.equal(shared, half);
+  assert.equal(gain(["lucky_egg", null])[0], Math.floor(plain * 1.5));
+});
+
+test("the Day Care breeds the mother's family, passes three IVs, and the egg hatches in the party", () => {
+  const father = mon("ivysaur", 20, { id: "2", pid: 255, ivs: [31, 31, 31, 31, 31, 31] });
+  const mother = mon("venusaur", 40, { id: "3", pid: 0, ivs: [31, 31, 31, 31, 31, 31] });
+  assert.deepEqual([G.genderOf(father), G.genderOf(mother)], ["m", "f"]);
+  assert.equal(G.compatibility(father, mother), 20);
+  assert.equal(G.compatibility(father, { ...father }), 0);
+  assert.equal(G.compatibility(mon("ditto", 5), mon("magnemite", 5)), 20);
+  assert.equal(G.compatibility(mon("ditto", 5), mon("mewtwo", 5)), 0);
+  assert.deepEqual(["raichu", "marill", "wobbuffet"].map(G.babyOf), ["pichu", "marill", "wobbuffet"]);
+  let own = starter();
+  own = { ...own, mons: { ...own.mons, 2: father, 3: mother }, nextId: 4 };
+  own = R.toDaycare(R.toDaycare(own, "2"), "3");
+  const rand16 = lcg(11);
+  for (let i = 0; i < 60 && !own.daycare.egg; i++) own = finish(own, [actor("a:t1", "done")], envAt(START, { rand16 }));
+  const { egg } = own.daycare;
+  assert.equal(egg.species, "bulbasaur");
+  assert.ok(egg.ivs.filter((iv) => iv === 31).length >= 3);
+  assert.ok(own.mons[2].exp > father.exp, "guests grow too");
+  own = R.takeEgg({ ...own, team: ["1"] });
+  assert.ok(own.team.includes(egg.id));
+  for (let i = 0; i < 20; i++) own = finish(own, [actor("a:t1", "done"), actor("a:t2", "idle")], envAt(START, { rand16 }));
+  assert.equal(own.mons[egg.id].egg, undefined);
+  assert.equal(own.mons[egg.id].level, 5);
+  assert.ok(own.dex.caught.bulbasaur);
+});
+
+test("catching follows the catch rate and a Master Ball never fails", () => {
+  const rate = (species, ball) => { const r = lcg(9); let n = 0; for (let i = 0; i < 2000; i++) n += G.catches(species, ball, r); return n / 2000; };
+  assert.equal(rate("larvitar", "master"), 1);
+  const [hard, easy, easier] = [rate("larvitar", "poke"), rate("zigzagoon", "poke"), rate("larvitar", "ultra")];
+  assert.ok(hard > 0.08 && hard < 0.2 && easy > 0.7 && easier > hard, `${hard} ${easy} ${easier}`);
+});

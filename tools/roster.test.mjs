@@ -236,6 +236,24 @@ test("items: stones, candy, vitamins, held items, and nothing is spent without e
   assert.deepEqual([swapped.mons[3].item, swapped.items.metal_coat], ["everstone", 1]);
 });
 
+test("six Berries clear one stat's effort each, and are kept when there is none", () => {
+  const evs = [10, 20, 30, 40, 50, 60], at = { at: START, hour: 15 }, keys = ["pomeg", "kelpsy", "qualot", "tamato", "hondew", "grepa"].map((name) => `${name}_berry`);
+  for (const [stat, key] of keys.entries()) {
+    const base = starter(), own = { ...base, items: { [key]: 2 }, mons: { 1: { ...base.mons[1], evs, friendship: 70 } } };
+    const once = R.applyItem(own, "1", key, at).roster;
+    assert.deepEqual([once.mons[1].evs, once.mons[1].friendship, once.items[key]], [evs.map((n, i) => i === stat ? 0 : n), 80, 1], key);
+    assert.equal(R.applyItem(once, "1", key, at).roster, once, "nothing left to clear");
+  }
+  const rand16 = lcg(2), found = new Set(Array.from({ length: 5000 }, () => R.randomItem(rand16)));
+  assert.ok(keys.every((key) => found.has(key)), "tasks bring them");
+});
+
+test("a Gold Bottle Cap makes all six IVs 31, once", () => {
+  const at = { at: START, hour: 15 }, own = { ...starter(), items: { gold_bottle_cap: 2 } }, once = R.applyItem(own, "1", "gold_bottle_cap", at).roster;
+  assert.deepEqual([once.mons[1].ivs, once.items.gold_bottle_cap], [Array(6).fill(31), 1]);
+  assert.equal(R.applyItem(once, "1", "gold_bottle_cap", at).roster, once);
+});
+
 test("the party shares a battle, EXP Share gives its holder all of it, and Lucky Egg stretches it", () => {
   const gain = (items, team = ["1", "2"], role = "main") => {
     const own = { ...starter(), team, nextId: 3 };

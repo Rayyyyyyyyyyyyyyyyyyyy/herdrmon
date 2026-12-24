@@ -237,7 +237,7 @@ function field(battle, rounds, rand16, to) {
   /** Everything an ability acts on and with, for the one out on `on`. */
   const at = (on) => {
     const who = up(battle[on]), other = OTHER[on];
-    return { battle, who, on, other, against: up(battle[other]), sky: skyOf(battle), rand16, tell, hurt, mend, afflict, confuse, shift, brew, show: () => show(on),
+    return { battle, who, on, other, against: up(battle[other]), sky: skyOf(battle), rand16, tell, hurt, mend, afflict, shift, brew, show: () => show(on),
       luck: (n) => rand16() % n === n - 1, open: (side, kind) => !bars(battle, up(battle[side]), kind) }; // Safeguard doesn't stop abilities
   };
   /** Names the ability that is at work, unless its owner has just fainted and is gone from the field. */
@@ -630,7 +630,6 @@ const SAYS = {
   perish: () => "聽到滅亡之歌的寶可夢，三回合後都會倒下！",
   held: ({ item }, name) => `${name} 的${ITEMS[item].name}發揮了效果！`,
   restored: (_, name) => `${name} 降低的能力恢復了！`,
-  refills: ({ cause }, name) => `${name} 的 ${moveLabel(cause)} 回復了 PP！`,
   takes: ({ item }, name) => `${name} 搶走了${ITEMS[item].name}！`,
   knocks: ({ item }, name) => `${name} 的${ITEMS[item].name}被打落了！`,
   swaps: ({ item }, name) => `${name} 和對手交換了道具${item ? `，得到${ITEMS[item].name}` : ""}！`,

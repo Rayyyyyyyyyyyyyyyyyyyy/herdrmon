@@ -18,18 +18,21 @@ const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
 
 const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具", BALL = "捕捉道具", BATTLE = "對戰用";
 const vitamin = (name, stat) => ({ name, kind: MEDICINE, stat, weight: 4, text: "努力值 +10（上限 100）" });
+// The games take 10 off; here one Berry clears the stat.
+const emptier = (name, stat, of) => ({ name, kind: MEDICINE, clears: stat, weight: 2, text: `${of}的努力值歸零，親密度提高` });
 const stone = (name) => ({ name, kind: STONE, weight: 3, text: "讓特定寶可夢進化" });
 const tradeItem = (name, also = "") => ({ name, kind: HELD, weight: 1, text: `${also}攜帶後搭配連接線進化` });
 // Held in battles (HOLDS in battle-rules.js), and found together as often as GEAR_WEIGHT says.
 const gear = (name, text) => ({ name, kind: HELD, weight: 0, gear: true, text }), GEAR_WEIGHT = 20;
 const once = (name, text) => gear(name, `${text}（用完就沒了）`);
 const typed = (name, type, by = 10) => gear(name, `${type}屬性招式的攻擊 +${by}%`);
-const bite = (name, stat) => once(name, `體力剩一半時回復 1/8，性格不擅長${stat}的會混亂`);
-const pinch = (name, stat) => once(name, `體力剩 1/4 時${stat}`);
 export const ITEMS = Object.freeze({
   rare_candy: { name: "神奇糖果", kind: MEDICINE, weight: 6, text: "升 1 級" },
   hp_up: vitamin("HP 增強劑", 0), protein: vitamin("攻擊增強劑", 1), iron: vitamin("防禦增強劑", 2),
   carbos: vitamin("速度增強劑", 3), calcium: vitamin("特攻增強劑", 4), zinc: vitamin("特防增強劑", 5),
+  pomeg_berry: emptier("榴石果", 0, "HP"), kelpsy_berry: emptier("藻根果", 1, "攻擊"), qualot_berry: emptier("比巴果", 2, "防禦"),
+  tamato_berry: emptier("茄番果", 3, "速度"), hondew_berry: emptier("哈密果", 4, "特攻"), grepa_berry: emptier("萄葡果", 5, "特防"),
+  gold_bottle_cap: { name: "金色王冠", kind: MEDICINE, weight: 2, text: "六項個體值全部變成 31" },
   pokeblock: { name: "寶可方塊", kind: MEDICINE, weight: 3, text: "美麗 +20" },
   fire_stone: stone("火之石"), water_stone: stone("水之石"), thunder_stone: stone("雷之石"),
   leaf_stone: stone("葉之石"), moon_stone: stone("月之石"), sun_stone: stone("日之石"),
@@ -50,12 +53,7 @@ export const ITEMS = Object.freeze({
   bright_powder: gear("光粉", "對手的命中率 -10%"), lax_incense: gear("悠閒薰香", "對手的命中率 -5%"),
   light_ball: gear("電氣球", "皮卡丘的特攻 ×2"), thick_club: gear("粗骨頭", "卡拉卡拉和嘎啦嘎啦的物理攻擊 ×2"), lucky_punch: gear("吉利拳", "吉利蛋很容易擊中要害"),
   stick: gear("大蔥", "大蔥鴨很容易擊中要害"), metal_powder: gear("金屬粉", "百變怪的防禦 ×2"), soul_dew: gear("心之水滴", "拉帝亞斯和拉帝歐斯的特攻與特防 ×1.5"),
-  oran_berry: once("橙橙果", "體力剩一半時回復 10 點"), berry_juice: once("樹果汁", "體力剩一半時回復 20 點"), sitrus_berry: once("文柚果", "體力剩一半時回復 30 點"),
-  cheri_berry: once("櫻子果", "治好麻痺"), chesto_berry: once("零餘果", "從睡眠中醒來"), pecha_berry: once("桃桃果", "治好中毒"), rawst_berry: once("莓莓果", "治好灼傷"), aspear_berry: once("利木果", "治好冰凍"),
-  persim_berry: once("柿仔果", "治好混亂"), lum_berry: once("木子果", "治好任何異常狀態與混亂"), leppa_berry: once("蘋野果", "招式沒有 PP 時回復 10"),
-  figy_berry: bite("勿花果", "攻擊"), wiki_berry: bite("異奇果", "特攻"), mago_berry: bite("芒芒果", "速度"), aguav_berry: bite("樂芭果", "特防"), iapapa_berry: bite("芭亞果", "防禦"),
-  liechi_berry: pinch("枝荔果", "攻擊提高"), ganlon_berry: pinch("龍睛果", "防禦提高"), salac_berry: pinch("沙鱗果", "速度提高"), petaya_berry: pinch("龍火果", "特攻提高"), apicot_berry: pinch("杏仔果", "特防提高"),
-  lansat_berry: pinch("蘭薩果", "更容易擊中要害"), starf_berry: pinch("星桃果", "隨機一項能力大幅提高"),
+  berry_juice: once("樹果汁", "體力剩一半時回復 20 點"),
   white_herb: once("白色香草", "恢復降低的能力"), mental_herb: once("心靈香草", "從著迷中恢復"),
   super_potion: { name: "好傷藥", kind: BATTLE, weight: 6, heal: 50, text: "回復 50 點體力" },
   hyper_potion: { name: "厲害傷藥", kind: BATTLE, weight: 3, heal: 200, text: "回復 200 點體力" },
@@ -470,6 +468,13 @@ export function applyItem(roster, id, key, { at, hour }) {
     } else if (key === "pokeblock") {
       if (mon.beauty >= 255) return false;
       mon.beauty = Math.min(255, mon.beauty + 20);
+    } else if (key === "gold_bottle_cap") {
+      if (mon.ivs.every((iv) => iv === 31)) return false;
+      mon.ivs = Array(6).fill(31);
+    } else if (item.clears != null) {
+      if (!mon.evs[item.clears]) return false;
+      mon.evs[item.clears] = 0;
+      befriend(mon, [10, 5, 2]);
     } else {
       const before = mon.evs[item.stat];
       addEvs(mon, mon.evs.map((_, i) => i === item.stat ? 10 : 0), 100);

@@ -636,7 +636,7 @@ async function fetchSprites({ url, badges, items }) {
       return [name, decode(readFileSync(file))];
     })));
   } catch (error) {
-    progress.info(`no Badges and no Linking Cord: ${error.message}`);
+    progress.info(`no Badges, Linking Cord or Gold Bottle Cap: ${error.message}`);
     return null;
   }
 }

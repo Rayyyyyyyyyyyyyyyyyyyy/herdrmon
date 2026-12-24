@@ -110,9 +110,9 @@ Pokémon belong to the player and sessions only borrow them.
 - **What lasts how long:** `status` and `pp` last the battle; types, ability, `stages`, `confused` and `now` until it leaves the field, when badly poisoned starts over; `turn` one turn; a side's `fx` (Reflect, Spikes, Wish…)
   whoever is out. Transform, Mimic and Sketch keep what it was in `own`. Nothing of it is saved. At the end of a turn come walls and Wish, the weather, each one's own damage and healing, Future Sight, Perish Song and then
   the foe's next one. Both may faint in one; whoever loses the last one first has lost.
-- **Held items (`HOLDS`, same file):** every one with a use in battle works for both sides, and leaders hold what they hold in Emerald (`item` in `LEADERS`). `heldOf()` is the one way to ask. `consume()` (`battle.js`) lets those that
-  act by themselves do so: status berries and herbs at once, the others at the end of a turn. What was used up (`ate`) is taken from the save by `settleChallenge()`, won or lost; what was knocked off, stolen or swapped goes back.
-  Only you can take or swap items, as in the games' trainer battles. The 56 marked `gear` in `ITEMS` drop together, about one find in five.
+- **Held items (`HOLDS`, same file):** every one with a use in battle but the Berries works for both sides, and leaders hold what else they hold in Emerald, Flannery's White Herb (`item` in `LEADERS`). `heldOf()` is the one way to ask. `consume()` (`battle.js`) lets those that
+  act by themselves do so: herbs at once, the others at the end of a turn. What was used up (`ate`) is taken from the save by `settleChallenge()`, won or lost; what was knocked off, stolen or swapped goes back.
+  Only you can take or swap items, as in the games' trainer battles. The 34 marked `gear` in `ITEMS` drop together, about one find in six. The six Berries in the game (`clears`) aren't for battles: each sets one stat's effort to 0. A Gold Bottle Cap, which Emerald doesn't have, makes all IVs 31.
 - **Left out:** moves that take two turns take one at half the power, except Solar Beam in the sun, and nobody faints of its own Explosion.
 - **The foe (`foeMove()`):** its move with the highest expected damage, or Struggle. When that can't make yours faint at once, half the time a status move that would do something and that it hasn't used.
 - **Items for battles (`kind` 對戰用 in `ITEMS`, `roster.js`):** Super and Hyper Potion, Full Heal, Revive and Elixir drop like any other and can't be given to a Pokémon. `helps()` says where one does anything.

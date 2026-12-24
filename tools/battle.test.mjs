@@ -1317,11 +1317,11 @@ test("Choice Band holds its user to one move until it leaves or loses the band",
   assert.equal(B.movesOf(two).length, 2);
 });
 
-test("berries and herbs work by themselves when they are needed, once", () => {
+test("Berry Juice, Leftovers and herbs work by themselves when they are needed, once", () => {
   const share = (n) => ({ me }) => { me.hp = Math.floor(me.stats[0] / n); };
   /** What a turn without damage does with it. */
   const after = (item, prepare, more) => { const d = holding(item, ["splash"], more); prepare(d); const { hp } = d.me, words = told(d.battle, () => d.turn("splash")); return { ...d, words, healed: d.me.hp - hp }; };
-  for (const [item, much] of [["oran_berry", 10], ["berry_juice", 20], ["sitrus_berry", 30]]) {
+  for (const [item, much] of [["berry_juice", 20]]) {
     const d = after(item, share(2));
     assert.deepEqual([d.healed, d.me.item, d.me.ate], [much, null, true], item);
     assert.match(d.words, new RegExp(`${R.ITEMS[item].name}發揮了效果！\\n.*體力回復了`));
@@ -1329,27 +1329,6 @@ test("berries and herbs work by themselves when they are needed, once", () => {
   }
   const left = after("leftovers", share(2));
   assert.deepEqual([left.healed, left.me.item], [Math.floor(left.me.stats[0] / 16), "leftovers"], "never used up");
-  // Natures that lower attack, sp. attack, speed, sp. defense and defense.
-  for (const [item, stat] of [["figy_berry", 1], ["wiki_berry", 4], ["mago_berry", 3], ["aguav_berry", 5], ["iapapa_berry", 2]]) {
-    const pid = Array.from({ length: 25 }, (_, n) => n).find((n) => G.natureEffect(n)?.down === stat), eat = (nature) => after(item, (d) => { share(2)(d); d.me.mon.pid = nature; });
-    assert.deepEqual([eat(0).healed, eat(0).me.confused, eat(pid).me.confused > 0], [Math.floor(eat(0).me.stats[0] / 8), 0, true], item);
-  }
-  for (const [item, kinds] of [["cheri_berry", ["paralysis"]], ["chesto_berry", ["sleep"]], ["pecha_berry", ["poison", "toxic"]], ["rawst_berry", ["burn"]], ["aspear_berry", ["freeze"]], ["lum_berry", ["paralysis", "sleep", "poison", "toxic", "burn", "freeze"]]]) {
-    for (const kind of ["paralysis", "sleep", "poison", "toxic", "burn", "freeze"]) {
-      const d = holding(null, [{ paralysis: "thunder_wave", sleep: "spore", poison: "poison_gas", toxic: "toxic", burn: "will_o_wisp", freeze: "splash" }[kind]], { foeItem: item });
-      if (kind === "freeze") ail(d.it, kind);
-      d.turn(MOVES[d.me.mon.moves[0]], () => kind === "freeze" ? 1 : 0); // 0 would thaw it
-      assert.deepEqual([d.it.status?.kind ?? null, d.it.item], kinds.includes(kind) ? [null, null] : [kind, item], `${item} ${kind}`);
-    }
-  }
-  for (const item of ["persim_berry", "lum_berry"]) { const d = holding(null, ["confuse_ray"], { foeItem: item }); d.turn("confuse_ray"); assert.deepEqual([d.it.confused, d.it.item], [0, null], item); }
-  const pp = after("leppa_berry", ({ me }) => { me.pp[0] = 1; });
-  assert.equal(pp.me.pp[0], 10); assert.match(pp.words, /躍起 回復了 PP！/);
-  for (const [item, stat] of [["liechi_berry", 1], ["ganlon_berry", 2], ["salac_berry", 3], ["petaya_berry", 4], ["apicot_berry", 5]]) {
-    assert.deepEqual([after(item, share(4)).me.stages[stat], after(item, share(3)).me.stages[stat]], [1, 0], item);
-  }
-  assert.ok(after("lansat_berry", share(4)).me.now.focus);
-  assert.deepEqual(after("starf_berry", share(4)).me.stages, [0, 2, 0, 0, 0, 0, 0, 0]);
   const herb = holding(null, ["growl"], { foeItem: "white_herb" });
   assert.match(told(herb.battle, () => herb.turn("growl")), /白色香草發揮了效果！\n.*降低的能力恢復了！/);
   herb.turn("growl");
@@ -1388,12 +1367,12 @@ test("moves that take, swap, knock off and find items", () => {
     wall.turn(move);
     assert.equal(wall.it.item, "leftovers", `${move} against a substitute`);
   }
-  const again = holding("sitrus_berry", ["recycle"]);
+  const again = holding("berry_juice", ["recycle"]);
   again.me.hp = 20;
   assert.match(told(again.battle, () => again.turn("recycle")), /但是失敗了！/);
   again.me.hp = again.me.stats[0];
-  assert.match(told(again.battle, () => again.turn("recycle")), /找回了文柚果！/);
-  assert.deepEqual([again.me.item, again.me.ate], ["sitrus_berry", false]);
+  assert.match(told(again.battle, () => again.turn("recycle")), /找回了樹果汁！/);
+  assert.deepEqual([again.me.item, again.me.ate], ["berry_juice", false]);
 });
 
 test("every held item with a use in battle has a rule, and the rest is for elsewhere", () => {
@@ -1402,9 +1381,9 @@ test("every held item with a use in battle has a rule, and the rest is for elsew
   const found = new Map(), rand16 = lcg(8), gear = Object.keys(R.ITEMS).filter((key) => R.ITEMS[key].gear);
   for (let i = 0; i < 40000; i++) { const key = R.randomItem(rand16); found.set(key, (found.get(key) ?? 0) + 1); }
   assert.deepEqual(gear.filter((key) => !found.has(key)), []);
-  assert.ok(Math.abs(gear.reduce((n, key) => n + found.get(key), 0) / 40000 - 20 / 103) < 0.02, "a fifth of what is found");
-  assert.deepEqual(L.LEAGUE.map(({ party }) => party.map(({ item }) => item).filter(Boolean).join()), ["oran_berry", ...Array(2).fill("sitrus_berry"), "white_herb", "sitrus_berry", "oran_berry", "sitrus_berry,sitrus_berry", "chesto_berry", ...Array(5).fill("sitrus_berry")]);
-  const parties = () => [[mon("snorlax", 50, ["body_slam"], { item: "choice_band" })], [mon("snorlax", 50, ["body_slam"], { item: "sitrus_berry" })]], bare = parties().map((list) => list.map(({ item, ...rest }) => rest));
+  assert.ok(Math.abs(gear.reduce((n, key) => n + found.get(key), 0) / 40000 - 20 / 117) < 0.02, "a fifth of what is found");
+  assert.deepEqual(L.LEAGUE.flatMap(({ party }) => party.map(({ item }) => item)).filter(Boolean), ["white_herb"]);
+  const parties = () => [[mon("snorlax", 50, ["body_slam"], { item: "choice_band" })], [mon("snorlax", 50, ["body_slam"], { item: "berry_juice" })]], bare = parties().map((list) => list.map(({ item, ...rest }) => rest));
   assert.deepEqual(B.fight(...parties(), lcg(3)), B.fight(...bare, lcg(3)), "battles nobody steers don't count them");
 });
 
@@ -1412,11 +1391,11 @@ test("a used-up item is gone after the battle, won or lost; one that was taken o
   const start = own(60), hold = (item) => ({ ...start, mons: { ...start.mons, 1: { ...start.mons[1], item } } });
   const settle = (item, change, won) => { const roster = hold(item), battle = L.startChallenge(roster, "roxanne"); Object.assign(battle.mine.team[0], change); return L.settleChallenge(roster, "roxanne", { ...battle, won }, env()).roster; };
   for (const won of [true, false]) {
-    const eaten = settle("sitrus_berry", { item: null, ate: true }, won);
+    const eaten = settle("berry_juice", { item: null, ate: true }, won);
     assert.equal(eaten.mons[1].item, null);
-    assert.ok(eaten.log.some(({ text }) => text.includes("用掉了攜帶的文柚果")));
+    assert.ok(eaten.log.some(({ text }) => text.includes("用掉了攜帶的樹果汁")));
     assert.equal(settle("leftovers", { item: null, lost: true }, won).mons[1].item, "leftovers");
-    assert.equal(settle("choice_band", { item: "sitrus_berry" }, won).mons[1].item, "choice_band", "nor is what it got by Trick yours");
+    assert.equal(settle("choice_band", { item: "berry_juice" }, won).mons[1].item, "choice_band", "nor is what it got by Trick yours");
   }
 });
 
@@ -1464,7 +1443,7 @@ test("random battles with every move there is end with everything in range and i
   assert.deepEqual(MOVES.filter((move) => !used.has(move)), [], "each of the 339 was played");
   assert.deepEqual(HAS.filter((ability) => !seen.has(ability)), [], "and each of the 76 abilities was out");
   const phases = Object.entries(B.AILMENTS).flatMap(([key, words]) => ["starts", "stops", "lingers", "hurts", "ends"].filter((phase) => words[phase]).map((phase) => `${phase} ${key}`));
-  assert.deepEqual([...told].sort(), [...phases, "ability", "again", "avoids", "barred", "becomes", "bell", "bounces", "center", "clear", "copy", "cost", "cured", "drains", "finds", "grudge", "heals", "held", "idle", "item", "knocks", "learns", "perish", "refills", "restored", "shares",
+  assert.deepEqual([...told].sort(), [...phases, "ability", "again", "avoids", "barred", "becomes", "bell", "bounces", "center", "clear", "copy", "cost", "cured", "drains", "finds", "grudge", "heals", "held", "idle", "item", "knocks", "learns", "perish", "restored", "shares",
     "snatches", "spent", "spite", "stage", "stock", "swaps", "takes", "times", "trait", "types", "weather"].sort(), "every line is told, and nothing else");
 });
 

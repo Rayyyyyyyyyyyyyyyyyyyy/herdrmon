@@ -1,6 +1,6 @@
 // What moves and conditions do in the battles you play, by pokeemerald's battle scripts. battle.js plays them and names
 // no move itself: a new rule is a new entry here.
-import { STAT_LABELS, genderOf, moveLabel, natureEffect, natureOf } from "./growth.js";
+import { STAT_LABELS, genderOf, moveLabel } from "./growth.js";
 import { GROWTH, MOVES } from "./editions/growth-data.js";
 import { MOVE_STATS, TYPE_CHART, WEIGHTS } from "./editions/battle-data.js";
 
@@ -348,16 +348,6 @@ export const traitOf = ({ ability }) => ABILITIES[ability] ?? {};
 
 const boosts = (type, times = 1.1) => ({ attack: (x) => x.type === type ? times : 1 });
 const isOne = ({ mon }, ...species) => species.includes(mon.species);
-const below = (n) => ({ hp, stats }) => hp <= f(stats[0] / n);
-const tonic = (much) => ({ when: below(2), does: ({ who, on, mend }) => mend(on, much(who)) });
-/** Heals an eighth, and confuses one whose nature lowers `stat`, for its taste. */
-const tasty = (stat) => ({ when: below(2), does: ({ who, on, mend, confuse }) => {
-  mend(on, part(who, 8));
-  if (natureEffect(natureOf(who.mon))?.down === stat && !who.confused && !traitOf(who).bars?.includes("confusion")) confuse(on);
-} });
-const cures = (...kinds) => ({ soon: true, when: ({ status }) => kinds.includes(status?.kind), does: ({ who, on, tell }) => { who.status = null; tell("cured", on, { status: null }); } });
-const pinched = (stat) => ({ when: (who) => below(4)(who) && who.stages[stat] < TOP, does: ({ on, shift }) => shift(on, stat, 1) });
-const growing = ({ stages }) => [ATTACK, DEFENSE, SPEED, SP_ATTACK, SP_DEFENSE].filter((stat) => stages[stat] < TOP);
 /**
  * What each held item does; those that aren't here do nothing in these battles. `attack`, `defense`: times its holder's when it
  * attacks or is hit, by the move's context. `slow`: half the speed. `rushes`: goes first one time in five. `binds`: to its first
@@ -377,15 +367,7 @@ export const HOLDS = {
   macho_brace: { slow: true }, quick_claw: { rushes: true }, bright_powder: { dodges: 0.9 }, lax_incense: { dodges: 0.95 }, focus_band: { clings: 10 }, kings_rock: { flinches: 10 }, shell_bell: { drinks: 8 },
   scope_lens: { crit: () => 1 }, lucky_punch: { crit: (user) => isOne(user, "chansey") ? 2 : 0 }, stick: { crit: (user) => isOne(user, "farfetchd") ? 2 : 0 },
   leftovers: { lasts: true, when: ({ hp, stats }) => hp < stats[0], does: ({ who, on, mend }) => mend(on, part(who, 16)) },
-  oran_berry: tonic(() => 10), berry_juice: tonic(() => 20), sitrus_berry: tonic(() => 30),
-  figy_berry: tasty(ATTACK), wiki_berry: tasty(SP_ATTACK), mago_berry: tasty(SPEED), aguav_berry: tasty(SP_DEFENSE), iapapa_berry: tasty(DEFENSE),
-  cheri_berry: cures("paralysis"), chesto_berry: cures("sleep"), pecha_berry: cures("poison", "toxic"), rawst_berry: cures("burn"), aspear_berry: cures("freeze"),
-  persim_berry: { soon: true, when: ({ confused }) => confused, does: ({ who, on, tell }) => { who.confused = 0; tell("cured", on, { status: who.status?.kind ?? null }); } },
-  lum_berry: { soon: true, when: ({ status, confused }) => status || confused, does: ({ who, on, tell }) => { Object.assign(who, { status: null, confused: 0 }); tell("cured", on, { status: null }); } },
-  leppa_berry: { when: ({ pp }) => pp.includes(0), does: ({ who, on, tell }) => { const at = who.pp.indexOf(0), move = who.mon.moves[at]; who.pp[at] = Math.min(10, fullPp(move)); tell("refills", on, { cause: move }); } },
-  liechi_berry: pinched(ATTACK), ganlon_berry: pinched(DEFENSE), salac_berry: pinched(SPEED), petaya_berry: pinched(SP_ATTACK), apicot_berry: pinched(SP_DEFENSE),
-  lansat_berry: { when: (who) => below(4)(who) && !who.now.focus, does: ({ who, on, tell }) => { who.now.focus = {}; tell("starts", on, { ailment: "focus" }); } },
-  starf_berry: { when: (who) => below(4)(who) && growing(who).length, does: ({ who, on, rand16, shift }) => shift(on, any(growing(who), rand16), 2) },
+  berry_juice: { when: ({ hp, stats }) => hp <= f(stats[0] / 2), does: ({ on, mend }) => mend(on, 20) },
   white_herb: { soon: true, when: ({ stages }) => stages.some((n) => n < 0), does: ({ who, on, tell }) => { who.stages = who.stages.map((n) => Math.max(0, n)); tell("restored", on); } },
   mental_herb: { soon: true, when: ({ now }) => now.love, does: ({ who, on, tell }) => { delete who.now.love; tell("ends", on, { ailment: "love" }); } },
 };

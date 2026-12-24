@@ -24,7 +24,7 @@ const PLACES = {
   phoebe: place("芙蓉", HALL, { rare_candy: 3, link_cable: 1 }),
   glacia: place("波妮", HALL, { rare_candy: 3, link_cable: 1 }),
   drake: place("源治", HALL, { rare_candy: 3, dragon_scale: 1 }),
-  wallace: place("米可利", HALL, { master_ball: 1, rare_candy: 5, lucky_egg: 1 }),
+  wallace: place("米可利", HALL, { master_ball: 1, rare_candy: 5, lucky_egg: 1, gold_bottle_cap: 1 }),
 };
 /** Everyone in order: { key, name, town, items, party: mons for battle.js }. */
 export const LEAGUE = Object.freeze(LEADERS.map(({ key, party }) => ({ key, ...PLACES[key],

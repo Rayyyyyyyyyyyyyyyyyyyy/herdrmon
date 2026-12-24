@@ -189,7 +189,7 @@ export default {
   // The Badge case behind the terminals: Hoenn's eight Badges, which the game itself has only in grey, 16 px wide.
   // And the Linking Cord, an item of later games: [picture, the square of it to keep].
   sprites: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites",
-    badges: [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `badges/${n}`), items: { link_cable: ["items/linking-cord", 22, 22, 84] } },
+    badges: [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `badges/${n}`), items: { link_cable: ["items/linking-cord", 22, 22, 84], gold_bottle_cap: ["items/gold-bottle-cap", 5, 5, 20] } },
   battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
   // [frame, bg] tile counts are graphics_file_rules.mk's -num_tiles (null keeps the whole sheet).
@@ -212,9 +212,7 @@ export default {
     ...["protein", "iron", "carbos", "calcium", "zinc"].map((key) => [key, "vitamin"]), ["pokeblock", "pokeblock_case", "pokeblock_case"],
     ...["rare_candy", "hp_up", "fire_stone", "water_stone", "thunder_stone", "leaf_stone", "moon_stone", "sun_stone", "exp_share", "lucky_egg", "macho_brace",
       "soothe_bell", "everstone", "kings_rock", "metal_coat", "dragon_scale", "up_grade", "deep_sea_tooth", "deep_sea_scale", "master_ball",
-      ...["cheri", "chesto", "pecha", "rawst", "aspear", "leppa", "oran", "persim", "lum", "sitrus", "figy", "wiki", "mago", "aguav", "iapapa",
-        "liechi", "ganlon", "salac", "petaya", "apicot", "lansat", "starf"].map((name) => `${name}_berry`), "berry_juice",
-      "bright_powder", "quick_claw", "choice_band", "silver_powder", "soul_dew", "focus_band", "scope_lens", "leftovers", "light_ball", "soft_sand", "hard_stone", "miracle_seed",
+      ...["pomeg", "kelpsy", "qualot", "tamato", "hondew", "grepa"].map((name) => `${name}_berry`), "berry_juice", "bright_powder", "quick_claw", "choice_band", "silver_powder", "soul_dew", "focus_band", "scope_lens", "leftovers", "light_ball", "soft_sand", "hard_stone", "miracle_seed",
       "magnet", "mystic_water", "sharp_beak", "poison_barb", "never_melt_ice", "spell_tag", "twisted_spoon", "charcoal", "dragon_fang", "silk_scarf",
       "sea_incense", "lax_incense", "lucky_punch", "metal_powder", "thick_club", "stick"].map((key) => [key]),
     ["white_herb", "in_battle_herb"], ["mental_herb", "in_battle_herb"], ["shell_bell", "shell_bell", "shell"],

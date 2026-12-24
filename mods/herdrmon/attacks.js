@@ -5,6 +5,7 @@ import { monTypes } from "./editions/pokedex.js";
 import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
 import { MOVE_NAMES } from "./editions/names.js";
+import { FILM_MOVES } from "./move-films.js";
 import { hash } from "./shiny.js";
 
 export const MOVES_BY_TYPE = {
@@ -273,19 +274,35 @@ export const MOVES_BY_TYPE = {
   ],
 };
 
+// Moves that do no damage, for the map and the party; the battle screen plays the game's own (move-films.js).
+const wave = (bg, y, p) => ({ x: [24, 48], y, w: 3, h: 9, r: 2, bg, o: [1, -0.1], p, e: "linear" });
+const STATUS_MOVES = {
+  leer: [{ x: 40, y: 10, w: 3, h: 9, r: 1, bg: "#f8e050", o: [-0.5, 1.5], p: 480 }, { x: 37, y: 13, w: 9, h: 3, r: 1, bg: "#f8f8f8", o: [-0.5, 1.5], p: 480 }],
+  growl: [wave("#f87830", 10, 420), wave("#f8d038", 22, 420), wave("#f87830", 34, 420)],
+  screech: [wave("#b868e0", 14, 380), wave("#d8a8f0", 26, 460)],
+  sandstorm: [{ x: [2, 50], y: 8, w: 10, h: 3, r: 1, bg: "#e0c890", o: 0.8, p: 420, e: "linear" }, { x: [0, 48], y: 22, w: 12, h: 3, r: 1, bg: "#c8a860", o: 0.8, p: 520, e: "linear" }, { x: [4, 50], y: 36, w: 9, h: 3, r: 1, bg: "#e0c890", o: 0.8, p: 360, e: "linear" }],
+  thunder_wave: [{ x: [22, 46], y: 14, w: 8, h: 2, bg: "#f8b018", o: [-0.5, 2], p: 300, e: "linear" }, { x: [22, 46], y: 26, w: 8, h: 2, bg: "#f8e050", o: [2, -0.5], p: 300, e: "linear" }],
+  yawn: [{ x: [26, 46], y: [24, 12], w: 9, h: 9, r: 5, bg: "#f8e0f0", o: [1, 0], p: 1100, e: "linear" }],
+  encore: [{ x: [18, 24], y: 18, w: 5, h: 10, r: 2, bg: "#f8d8c8", bd: "#c89078", o: 1, p: 200 }, { x: [36, 30], y: 18, w: 5, h: 10, r: 2, bg: "#f8d8c8", bd: "#c89078", o: 1, p: 200 }],
+  slack_off: [{ x: 14, y: [34, 8], w: 4, h: 4, r: 2, bg: "#a8e0f8", o: [1, 0], p: 800, e: "linear" }, { x: 34, y: [30, 4], w: 4, h: 4, r: 2, bg: "#f8f8f8", o: [1, 0], p: 1000, e: "linear" }],
+  curse: [{ x: 14, y: [2, 36], w: 2, h: 8, bg: "#f8f8f8", o: 0.7, p: 460, e: "linear" }, { x: 30, y: [0, 34], w: 2, h: 8, bg: "#c0a0e0", o: 0.7, p: 560, e: "linear" }],
+};
+
 const keyOf = ({ name }) => name.toLowerCase().replace(/[ -]/g, "_");
-const ANIMATED = new Map(Object.entries(MOVES_BY_TYPE).flatMap(([type, list]) =>
-  list.map((move) => [keyOf(move), { type, ...move, name: MOVE_NAMES[keyOf(move)] }])));
+const ANIMATED = new Map([
+  ...Object.entries(MOVES_BY_TYPE).flatMap(([type, list]) => list.map((move) => [keyOf(move), { key: keyOf(move), type, ...move, name: MOVE_NAMES[keyOf(move)] }])),
+  ...Object.entries(STATUS_MOVES).map(([key, layers]) => [key, { key, type: MOVE_STATS[MOVES.indexOf(key)]?.[0], layers, name: MOVE_NAMES[key] }]),
+]);
 
 /** How long a move stays on screen; every view counts turns from the clock, so all show the same one. */
 export const TURN_MS = 3000;
 export const turnAt = (now) => Math.floor(now / TURN_MS);
 
-/** A move's own effect, or for one that does damage without having one, an effect of its type. */
+/** A move's own effect, or for one without that does damage or has a film, an effect of its type. */
 function effectOf(index) {
   const key = MOVES[index], own = ANIMATED.get(key), [type, power] = MOVE_STATS[index] ?? [];
-  if (own || !power || !MOVES_BY_TYPE[type]) return own;
-  return { type, ...MOVES_BY_TYPE[type][index % MOVES_BY_TYPE[type].length], name: MOVE_NAMES[key] };
+  if (own || !(power || FILM_MOVES.includes(key)) || !MOVES_BY_TYPE[type]) return own;
+  return { key, type, ...MOVES_BY_TYPE[type][index % MOVES_BY_TYPE[type].length], name: MOVE_NAMES[key] };
 }
 
 /** One of your own Pokémon uses the attacks it knows (`moves` index MOVES), the next one each `turn`.

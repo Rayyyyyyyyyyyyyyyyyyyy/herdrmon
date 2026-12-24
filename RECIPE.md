@@ -198,6 +198,7 @@ Top to bottom:
   - `panels.js`: versioned per-space utility-panel state;
   - `pane.js`: the pane headers;
   - `battle-view.js`: a live battle screen per session in a battle, floating over the terminals (`battle`);
+  - `move-films.js`: Emerald's own animations of twenty moves, for the battle screen;
   - `Frame` in `main.js`: one side of the text window frame (`props.side`);
   - `tracks.js`: the track list & playback controls popup;
   - `options.js` + `settings-model.js`: the grouped, sprite-guided top-bar Herdrmon settings dropdown;

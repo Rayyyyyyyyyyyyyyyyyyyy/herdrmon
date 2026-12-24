@@ -506,6 +506,38 @@ function bakeBattleScene(dir, name) {
   return { file: save(`battle/${name}.png`, scale(crop(img, 0, 0, 240, img.h), K)) };
 }
 
+/** One picture of the move animations as a row of frames; colour 0 is clear. */
+function bakeMoveFx(dir, key, { file, pal: colors, w, h, step = h, flip, ink }) {
+  const img = png(`${dir}/${file}`);
+  if (!img.index || img.w !== w || img.h < h) throw new Error(`unexpected move picture: ${file}`);
+  if (colors) recolor(img, pal(`${dir}/${colors}`));
+  for (let i = 0; i < img.w * img.h; i++) {
+    if (!img.index[i]) img.data[i * 4 + 3] = 0;
+    else if (ink) img.data.set(ink, i * 4);
+  }
+  const frames = Math.floor((img.h - h) / step) + 1, sheet = blank(w * frames * (flip ? 2 : 1), h);
+  for (let f = 0; f < frames; f++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const px = img.data.subarray(((f * step + y) * w + x) * 4, ((f * step + y) * w + x) * 4 + 4);
+    sheet.data.set(px, (y * sheet.w + f * w + x) * 4);
+    if (flip) sheet.data.set(px, ((flip.includes("v") ? h - 1 - y : y) * sheet.w + (frames + f) * w + (flip.includes("h") ? w - 1 - x : x)) * 4);
+  }
+  return { file: save(`battle/fx/${key}.png`, scale(sheet, K)), fw: w, fh: h, frames: frames * (flip ? 2 : 1) };
+}
+
+/** A 256 × 256 backdrop that repeats, from its tiles and map. */
+function bakeBackdrop(dir, key, name) {
+  const tiles = png(`${dir}/${name}.png`), map = read(`${dir}/${name}.bin`), cols = tiles.w / 8, img = blank(256, 256);
+  if (map.length !== 2048 || !tiles.index) throw new Error(`unexpected move backdrop: ${name}`);
+  for (let i = 0; i < 1024; i++) {
+    const e = map.readUInt16LE(i * 2), t = e & 0x3ff, hf = (e >> 10) & 1, vf = (e >> 11) & 1;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const at = (Math.floor(t / cols) * 8 + (vf ? 7 - y : y)) * tiles.w + (t % cols) * 8 + (hf ? 7 - x : x);
+      if (tiles.index[at]) img.data.set(tiles.data.subarray(at * 4, at * 4 + 4), ((Math.floor(i / 32) * 8 + y) * 256 + (i % 32) * 8 + x) * 4);
+    }
+  }
+  return { file: save(`battle/fx/${key}.png`, scale(img, 2)) };
+}
+
 // ---- main --------------------------------------------------------------------------------------
 
 function bake(source) {
@@ -524,7 +556,10 @@ function bake(source) {
     manifest.pc = bakePc(ed.pc);
   }
   if (ed.battle) {
-    manifest.battleVer = 1;
+    const { animDir, fx, backdrops } = ed.battle;
+    manifest.battleVer = 2;
+    manifest.moveFx = Object.fromEntries(Object.entries(fx).map(([key, cfg]) => [key, bakeMoveFx(`${animDir}/sprites`, key, cfg)]));
+    manifest.backdrops = Object.fromEntries(Object.entries(backdrops).map(([key, name]) => [key, bakeBackdrop(`${animDir}/backgrounds`, key, name)]));
     manifest.battle = Object.fromEntries(ed.battle.scenes.map((name) => [name, bakeBattleScene(ed.battle.dir, name)]));
   }
   if (ed.balls) {

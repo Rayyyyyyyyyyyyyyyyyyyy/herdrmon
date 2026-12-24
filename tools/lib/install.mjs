@@ -76,8 +76,8 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
     if (!text.includes('"pcVer":1') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
   if (edition.battle) {
-    const files = edition.battle.scenes.map((name) => `battle/${name}.png`);
-    if (!text.includes('"battleVer":1') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
+    const files = [...edition.battle.scenes, ...[edition.battle.fx, edition.battle.backdrops].flatMap((list) => Object.keys(list).map((key) => `fx/${key}`))].map((name) => `battle/${name}.png`);
+    if (!text.includes('"battleVer":2') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
   if (edition.surfVariants) {
     let art;

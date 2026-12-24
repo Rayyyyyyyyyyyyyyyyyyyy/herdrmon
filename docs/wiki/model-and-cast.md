@@ -102,6 +102,11 @@ Pokémon belong to the player and sessions only borrow them.
   settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.
 - Attack effects change every `TURN_MS` (3 s, `attacks.js`) by the clock, so World, Party, Sanctuary and the battle screen show the same move; `redrawEachTurn()` (`kit.js`) redraws them. `pickAttack()` goes through the attacks a Pokémon knows; one without its own effect borrows one of its type, and moves that do no damage are left out.
   Limit: a foe on water that no view has drawn is settled from the land pool.
+- **The game's own animations (`move-films.js`):** Twenty moves play on the battle screen as in Emerald: one generator per move, after
+  `data/battle_anim_scripts.s` and `src/battle_anim_*.c`, run at 60 steps a second into a film with a picture every `FILM_MS` (50 ms).
+  One longer than a turn plays faster. `BattleView` redraws itself only while a film plays, and squeezes a sprite as 16 strips, because
+  pictures keep their proportions. Views can't turn a picture either: Low Kick pushes the foe instead of tilting it. World and Party keep
+  the small effects, and `STATUS_MOVES` (`attacks.js`) has one for each filmed move that does no damage. Other moves show the small effect everywhere.
 
 ## Levels & Evolutions
 

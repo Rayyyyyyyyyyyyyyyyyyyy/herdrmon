@@ -132,6 +132,15 @@ const TRAINER_ART = { ...Object.fromEntries(["roxanne", "brawly", "wattson", "fl
 const SCENES = { tall_grass: ["tall_grass"], water: ["water"], leader: ["building", "leader"],
   ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake", "wallace"].map((key) => [key, ["stadium", key]])) };
 
+// The summary screen: the tilemaps of each page, one over the other, and each type's plate with the palette it is in
+// (sMoveTypeToOamPaletteNum in src/pokemon_summary_screen.c).
+const SUMMARY = {
+  dir: "graphics/summary_screen",
+  pages: { info: ["page_info"], skills: ["page_info", "page_skills"], moves: ["page_info", "page_battle_moves"], egg: ["page_info_egg"] },
+  types: { ...Object.fromEntries([["normal", "ground", "rock", "steel", "fire", "electric", "dark"], ["flying", "poison", "ghost", "water", "psychic", "ice"], ["bug", "grass", "dragon"]]
+    .flatMap((types, n) => types.map((type) => [type, [type, n + 1]]))), fighting: ["fight", 1] },
+};
+
 export default {
   ...ed,
   decomp: {
@@ -156,6 +165,8 @@ export default {
       ...["healthbox_singles_opponent", "healthbox_singles_player", "hpbar"].map((name) => `/graphics/battle_interface/${name}.png`),
       ...["textbox.png", "textbox_0.pal", "textbox_1.pal", "textbox_map.bin"].map((name) => `/graphics/battle_interface/${name}`),
       "/graphics/party_menu/", ...["menu.png", "menu.bin", "menu_male.pal"].map((name) => `/graphics/bag/${name}`),
+      ...["tiles.png", ...Object.values(SUMMARY.pages).flat().map((name) => `${name}.bin`)].map((name) => `/${SUMMARY.dir}/${name}`),
+      ...[...Object.values(SUMMARY.types).map(([name]) => `${name}.png`), "move_types_1.pal", "move_types_2.pal", "move_types_3.pal"].map((name) => `/graphics/types/${name}`),
     ],
   },
   // The song behind each soundtrack track, in the tracklist's order (tools/build-music.mjs).
@@ -193,6 +204,7 @@ export default {
   // their own palettes. [icon, palette] per baked key.
   bag: { sheet: "graphics/bag/bag_male.png", pal: "graphics/bag/bag.pal", frame: 64 },
   egg: "graphics/pokemon/egg/icon.png",
+  summary: SUMMARY,
   // The battle scenes (battle-scene.js): backgrounds, move animations, and the trainers' portraits.
   // The Badge case behind the terminals: Hoenn's eight Badges, which the game itself has only in grey, 16 px wide.
   // And the Linking Cord, an item of later games: [picture, the square of it to keep].

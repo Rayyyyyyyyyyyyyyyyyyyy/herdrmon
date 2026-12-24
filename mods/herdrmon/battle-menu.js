@@ -7,21 +7,22 @@ import { monLabel } from "./editions/pokedex.js";
 import { hpColor, statusTag, trimmed } from "./battle-scene.js";
 import { genderMark } from "./party-menu.js";
 
-const INK = { color: "#4a4a4a", shadow: "#d5d5cd" }, SAID = { color: "#ffffff", shadow: "#6a5a73" }, PALE = { color: "#ffffff", shadow: "#525263" };
+export const INK = { color: "#4a4a4a", shadow: "#d5d5cd" }, SAID = { color: "#ffffff", shadow: "#6a5a73" };
+export const PALE = { color: "#ffffff", shadow: "#525263" };
 // The numbers' colours as PP run out: half left, a quarter, none (text_pp.pal).
 const PP_LOW = [{ color: "#d5c500", shadow: "#fff68b" }, { color: "#ff8300", shadow: "#ffee73" }, { color: "#e61800", shadow: "#f6de9c" }];
 /** Emerald's GetCurrentPPToMaxPPState(). */
 const ppLook = (pp, full) => pp === full ? INK : full <= 7 ? (pp > (full <= 2 ? 1 : 2) ? INK : PP_LOW[Math.min(2, 2 - pp)])
   : pp === 0 ? PP_LOW[2] : pp <= Math.floor(full / 4) ? PP_LOW[1] : pp > Math.floor(full / 2) ? INK : PP_LOW[0];
 
-const at = (x, y, s) => div().absolute().left(x * s).top(y * s);
-const word = (x, y, s, text, look, size = 11) => at(x, y, s).child(txt(text, { size: size * s, ...look }));
+export const at = (x, y, s) => div().absolute().left(x * s).top(y * s);
+export const word = (x, y, s, text, look, size = 11) => at(x, y, s).child(txt(text, { size: size * s, ...look }));
 /** Text whose right end is at `x`. */
-const endAt = (x, y, s, text, look, size) => at(x - 60, y, s).w(60 * s).flex().justify_end().child(txt(text, { size: size * s, ...look }));
-const art = (X, file, x, y, w, h, s) => file ? [trimmed(image(`${X.dir}/${file}`).w(w * s).h(h * s), w * s, h * s).absolute().left(x * s).top(y * s)] : [];
-const page = (X, id, h, s, file, fill) => div().id(id).relative().w(240 * s).h(h * s).flex_none().overflow_hidden().bg(file ? "#000000" : fill).children(art(X, file, 0, 0, 240, h, s));
+export const endAt = (x, y, s, text, look, size) => at(x - 60, y, s).w(60 * s).flex().justify_end().child(txt(text, { size: size * s, ...look }));
+export const art = (X, file, x, y, w, h, s) => file ? [trimmed(image(`${X.dir}/${file}`).w(w * s).h(h * s), w * s, h * s).absolute().left(x * s).top(y * s)] : [];
+export const page = (X, id, h, s, file, fill) => div().id(id).relative().w(240 * s).h(h * s).flex_none().overflow_hidden().bg(file ? "#000000" : fill).children(art(X, file, 0, 0, 240, h, s));
 
-const wide = (text) => [...text].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.5 : 1), 0);
+export const wide = (text) => [...text].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.5 : 1), 0);
 /** `text` in lines of at most `room` Chinese characters, broken at spaces where there are any. */
 export function linesOf(text, room = 18) {
   const lines = [""];
@@ -33,7 +34,7 @@ export function linesOf(text, room = 18) {
 }
 
 /** An area of the screen that is `options[i]`: pointing at it moves the hand there, a click picks it. */
-const spot = ({ id, on, tip }, i, hand, x, y, w, h, s) => at(x, y, s).id(id).w(w * s).h(h * s)
+export const spot = ({ id, on, tip }, i, hand, x, y, w, h, s) => at(x, y, s).id(id).w(w * s).h(h * s)
   .when(!!tip, (e) => e.tooltip(tip)).on_hover((over, cx) => { if (over) hand.over(i, cx); })
   .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
   .when(on, (e) => e.cursor_pointer().on_click((_e, cx) => hand.pick(i, cx)));

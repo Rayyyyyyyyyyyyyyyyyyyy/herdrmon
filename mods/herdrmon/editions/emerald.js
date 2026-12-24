@@ -36,7 +36,8 @@ export default {
   locations: [
     { key: "route117", name: "117 號道路 · 培育屋", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
     // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones, at least 40 tiles wide: the World shows about 37.
-    { key: "route101", name: "101 號道路", layout: "LAYOUT_ROUTE101" },
+    // Route 101 is only 20 wide, so it is drawn again on both sides (`repeat`); nobody walks there.
+    { key: "route101", name: "101 號道路", layout: "LAYOUT_ROUTE101", repeat: true },
     { key: "route102", name: "102 號道路", layout: "LAYOUT_ROUTE102" },
     { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 0, 50, 22] },
     { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },

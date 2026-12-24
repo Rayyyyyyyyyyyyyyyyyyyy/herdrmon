@@ -164,7 +164,10 @@ function bakeMap(entry, layouts, bucket) {
   const img = blank(TW * 16, TH * 16), rawWalk = new Map(), rawSurf = new Map(), ground = [], water = [];
   for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
     const mx = tx - ox, my = ty - oy, inside = mx >= 0 && my >= 0 && mx < W && my < H;
-    const v = inside ? blocks.readUInt16LE(((my + cy) * l.width + mx + cx) * 2) : border.readUInt16LE((((my & 1) * 2) + (mx & 1)) * 2);
+    // Around a crop the rest of its layout goes on, and a `repeat` road beside itself; border blocks fill what is left.
+    const ly = my + cy, lx = entry.repeat ? (mx + cx + TW * l.width) % l.width : mx + cx;
+    const real = lx >= 0 && ly >= 0 && lx < l.width && ly < l.height;
+    const v = real ? blocks.readUInt16LE((ly * l.width + lx) * 2) : border.readUInt16LE((((my & 1) * 2) + (mx & 1)) * 2);
     const id = v & 0x3ff, collision = inside ? (v >> 10) & 3 : 1;
     const set = id < NUM_PRIMARY_METATILES ? ts.primary : ts.secondary, mid = id < NUM_PRIMARY_METATILES ? id : id - NUM_PRIMARY_METATILES;
     const m = set.metatiles[mid];

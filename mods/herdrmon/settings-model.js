@@ -27,7 +27,7 @@ export const KEY_GROUPS = [
     id: "world",
     label: "世界與版面",
     entries: [
-      command("只看世界（隱藏／並排終端機）", "overworld"),
+      command("地圖全螢幕（再按一次恢復）", "overworld"),
       command("切換終端機（並排／隱藏／最大）", "panes"),
       command("檔案面板（背包）", "files"),
       command("變更面板（POKéNAV）", "changes"),

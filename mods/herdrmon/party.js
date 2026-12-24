@@ -312,7 +312,7 @@ export default class Party {
     return div().flex_none().flex().flex_col().gap(2).child(strip)
       .child(div().id("hm-own-wild").px(8).py(2).bg(shiny ? P.pick : P.paper).border(2).border_color(shiny ? P.gold : G.menu).rounded(4).cursor_pointer()
         .hover((s) => s.border_color(P.gold))
-        .on_click(() => openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, tab: "wild" }, kind: "dialog", width: 900, height: 620 }))
+        .on_click(() => openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, tab: "wild" }, kind: "dialog", width: 900, height: 660 }))
         .child(small(`遇到 ${own.wild.length} 隻野生寶可夢${shiny ? " ★" : ""} ▸`, shiny ? P.line : P.ink, 11)));
   }
 

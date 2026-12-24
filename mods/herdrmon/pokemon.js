@@ -4,7 +4,7 @@
 import { div, image } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, focused, props, setShared, shared, spaces } from "herdr";
-import { P, animPref, battleBox, effect, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
+import { P, animPref, effect, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
 import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
@@ -17,11 +17,12 @@ import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, eggBlock, forBattle, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam, useUp,
 } from "./roster.js";
-import { AILMENTS, beatSound, beatsOf, helps, movesOf, mustSwitch, onField, opening, supports, takeTurn, wonBattle } from "./battle.js";
+import { beatSound, beatsOf, helps, movesOf, mustSwitch, onField, opening, supports, takeTurn, wonBattle } from "./battle.js";
 import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
+import { actionBox, bagScreen, moveBox, partyScreen, saysBox } from "./battle-menu.js";
 import { TAB, genderMark, partyMenu } from "./party-menu.js";
 import { drawBox } from "./pc.js";
 import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
@@ -172,7 +173,8 @@ export default class Pokemon {
   shell(body, own) {
     return div().id("hm-pokemon").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line).track_focus(this.focus)
       .on_key_down((e, cx) => {
-        if (e.key === "escape") { cx.stop_propagation(); closeOverlay(props()?.overlay); }
+        if (own && this.press(e.key, cx)) cx.stop_propagation();
+        else if (e.key === "escape") { cx.stop_propagation(); closeOverlay(props()?.overlay); }
         else if (own && ["left", "right", "up", "down"].includes(e.key)) { cx.stop_propagation(); this.move(e.key, cx); }
       })
       .child(div().flex_none().flex().items_center().justify_between().px(12).py(7).bg(P.versionLo).border_b(2).border_color(P.line)
@@ -377,7 +379,7 @@ export default class Pokemon {
     const battle = startChallenge(this.own, leader.key);
     this.note = battle ? null : "現在不能這麼做。";
     if (!battle) return cx.notify();
-    this.fight = ongoing = { leader, battle, won: null, news: [], beats: null, recap: null, menu: null, item: null, quitting: false };
+    this.fight = ongoing = { leader, battle, won: null, news: [], beats: null, recap: null, menu: null, item: null, hands: {} };
     this.score();
     this.show(opening(battle), null);
   }
@@ -415,7 +417,7 @@ export default class Pokemon {
       const film = this.filmFor(round);
       return film ? Math.max(700, filmMs(film, round.by === "foe", MOVE_MS)) : 900;
     });
-    Object.assign(mine, { beats, at: Date.now(), heard: null, recap: null, menu: null, item: null, quitting: false });
+    Object.assign(mine, { beats, at: Date.now(), heard: null, recap: null, menu: null, item: null });
     if (!animPref()) return this.skip(this.cx);
     const tick = (c) => {
       if (this.closed || this.fight !== mine || mine.beats !== beats) return;
@@ -470,17 +472,14 @@ export default class Pokemon {
     return this.arena(battleScene(X, { id: "hm-mon-fight", place: this.hall(leader), mine: beat.mine?.mon ?? null, foe: beat.foe?.mon ?? null, s, anim: true, play, poses })
       .children(slide != null && trainer ? [trimmed(image(`${X.dir}/${trainer}`).w(64 * s).h(64 * s), 64 * s, 64 * s).absolute().left((144 + slide) * s).top(8 * s)] : [])
       .children(box("foe")).children(box("mine")).children(kind === "intro" ? readAhead(X, this.pictures(battle)) : []),
-    [txt(text, { size: 19, color: P.paper, shadow: "#183038" }).whitespace_normal(),
-      div().absolute().right(28).bottom(20).child(button("hm-mon-skip", "略過", (_e, cx) => this.skip(cx)))]);
+    saysBox(X, text, s, (_e, cx) => this.skip(cx)), "點文字框或按 Enter 略過");
   }
 
   hall({ key }) { return this.X.art.battle?.[key] ? key : "leader"; }
 
-  /** The battle screen over its message box, which holds `says`. */
-  arena(scene, says) {
-    return div().flex().flex_col().items_center().child(scene)
-      .child(div().id("hm-mon-fight-says").relative().w(240 * SCENE).min_h(140).children(battleBox(16, "#285068"))
-        .child(div().relative().px(32).py(18).flex().flex_col().gap(7).children(says)));
+  /** The battle screen over its `box`, and under them a line that isn't the game's. */
+  arena(scene, box, note) {
+    return div().flex().flex_col().items_center().children(scene ? [scene] : []).child(box).child(div().w(240 * SCENE).pt(5).child(label(note, { size: 11, color: "#d4e8fc" }).whitespace_normal()));
   }
 
   /** Everyone's picture, and the films of the two who fight, read before the turn that needs them. */
@@ -490,34 +489,67 @@ export default class Pokemon {
       both.flatMap(({ species, moves }) => moves.map((move) => this.filmFor({ species, move }, ready))));
   }
 
-  /** Your turn: a move, another Pokémon, an item, or giving up. */
+  /** The menu that is open, "party" also when one has to be sent, and what can be done in it: [{ id, on, tip, go(cx), … }]
+   *  in the order battle-menu.js draws them, the way back last. */
+  orders() {
+    const { battle, menu: open, item } = this.fight, fallen = mustSwitch(battle), menu = fallen || item ? "party" : open ?? "actions";
+    const { team, out } = battle.mine, { mon, pp } = team[out], usable = movesOf(battle);
+    const to = (change) => (cx) => { Object.assign(this.fight, change); cx.notify(); }, back = { id: "hm-mon-fight-back", on: true, go: (cx) => this.back(cx) };
+    const into = (next) => to({ menu: next, hands: { ...this.fight.hands, [next]: next === "moves" ? this.fight.hands.moves : 0 } });
+    const option = (id, text, go, on = true) => ({ id: `hm-mon-fight-${id}`, text, on, go });
+    return { menu, options: {
+      actions: () => [option("fight", "戰鬥", usable[0] == null ? (cx) => this.choose({ move: null }, cx) : into("moves")), option("items", "背包", into("items")),
+        option("party", "寶可夢", into("party")), option("quit", "逃走", into("quit"))],
+      quit: () => [option("yes", "是", (cx) => { this.decide(false, cx); this.skip(cx); }), option("no", "否", back.go)],
+      moves: () => mon.moves.map((id, i) => { const [type, , , full] = MOVE_STATS[id];
+        return { ...option(`move-${id}`, moveLabel(id), (cx) => this.choose({ move: id }, cx), usable.includes(id)), tip: moveTip(id, mon.species), pp: pp[i], full, type: TYPE_LABELS[type] }; }),
+      items: () => [...Object.keys(ITEMS).filter((key) => forBattle(key) && this.own.items[key] > 0).map((key) => ({
+        ...option(`item-${key}`, itemName(key), to({ item: key, hands: { ...this.fight.hands, party: 0 } }), team.some((_, at) => helps(battle, key, at))), key, count: this.own.items[key], about: ITEMS[key].text })),
+      { ...back, text: "關閉背包", about: "回到對戰。" }],
+      party: () => [out, ...team.map((_, at) => at).filter((at) => at !== out)].map((at) => ({ id: `hm-mon-fight-to-${at}`, who: team[at], tip: team[at].mon.moves.map(moveLabel).join("、"),
+        on: item ? helps(battle, item, at) : team[at].hp > 0 && at !== out, go: (cx) => this.choose(item ? { item, to: at } : { to: at }, cx) })).concat(fallen ? [] : [back]),
+    }[menu]() };
+  }
+
+  back(cx) {
+    const { item } = this.fight;
+    Object.assign(this.fight, item ? { item: null } : { menu: null });
+    cx.notify();
+  }
+
+  /** A key in a battle: true when it was for it. */
+  press(key, cx) {
+    if (this.tab !== "gym" || !this.fight || this.fight.won != null && !this.beat()) return false;
+    const go = ["enter", "space", "z"].includes(key);
+    if (this.beat()) { if (go) this.skip(cx); return go; }
+    const { menu, options } = this.orders(), at = this.handAt(menu, options);
+    if (["escape", "x", "backspace"].includes(key)) {
+      if (!this.fight.menu) return false;
+      this.back(cx);
+      return true;
+    }
+    if (go) { if (options[at].on) options[at].go(cx); return true; }
+    const list = menu === "party" || menu === "items", next = { up: at - (list ? 1 : 2), down: at + (list ? 1 : 2), left: list ? 0 : at & 1 ? at - 1 : at, right: list ? at || 1 : at | 1 }[key];
+    if (next == null) return false;
+    if (options[next]) this.point(menu, next, cx);
+    return true;
+  }
+
+  handAt(menu, options) { return Math.min(this.fight.hands[menu] ?? 0, options.length - 1); }
+  point(menu, i, cx) { if (this.fight.hands[menu] !== i) { this.fight.hands[menu] = i; cx.notify(); } }
+
+  /** Your turn, on the screen of the menu that is open. */
   command() {
-    const X = this.X, { leader, battle, menu, item, quitting, recap } = this.fight, { mine, foe } = onField(battle), fallen = mustSwitch(battle);
-    const { team, out } = battle.mine, usable = movesOf(battle), row = () => div().flex().flex_wrap().items_center().gap(6);
-    const set = (change) => (_e, cx) => { Object.assign(this.fight, change); cx.notify(); };
-    const box = (side, who) => who ? [hpBox(X, `hm-mon-hp-${side}`, who, who.hp, side === "mine", SCENE)] : [];
-    const move = (id, i) => { const [type, power, , pp] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"} · PP ${team[out].pp[i]}/${pp}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id, team[out].mon.species) }).w(380); };
-    const bag = Object.keys(ITEMS).filter((key) => forBattle(key) && this.own.items[key] > 0);
-    const choices = !fallen && menu === "items" && !item
-      ? [bag.length ? row().children(bag.map((key) => button(`hm-mon-fight-item-${key}`, `${itemName(key)} ×${this.own.items[key]}`, set({ item: key }), { on: team.some((_, at) => helps(battle, key, at)), tip: ITEMS[key].text })))
-        : label("沒有對戰用的道具。完成任務時會撿到。")]
-      : fallen || menu
-      ? [row().children(team.map(({ mon, hp, stats, status }, at) => div().w(250).flex().items_center().gap(4).child(icon(X, mon.species, false, `hm-mon-fight-i-${at}`, 1, mon.shiny))
-        .child(button(`hm-mon-fight-to-${at}`, `${monLabel(mon.species)} Lv${mon.level} · ${hp}/${stats[0]}${status ? ` · ${AILMENTS[status.kind].label}` : ""}`, (_e, cx) => this.choose(item ? { item, to: at } : { to: at }, cx), { on: item ? helps(battle, item, at) : hp > 0 && at !== out, tip: mon.moves.map(moveLabel).join("、") }))))]
-      : [row().children(team[out].mon.moves.map(move)).children(usable[0] == null ? [button("hm-mon-fight-struggle", "掙扎", (_e, cx) => this.choose({ move: null }, cx))] : [])];
-    return this.arena(battleScene(X, { id: "hm-mon-fight", place: this.hall(leader), mine: mine?.mon ?? null, foe: foe.mon, s: SCENE, anim: animPref() })
+    const X = this.X, s = SCENE, { leader, battle, item, recap } = this.fight, { mine, foe } = onField(battle), { menu, options } = this.orders();
+    const hand = { at: this.handAt(menu, options), over: (i, cx) => this.point(menu, i, cx), pick: (i, cx) => options[i].go(cx) };
+    const note = recap || "方向鍵選擇，Enter 決定，Esc 返回";
+    if (menu === "items") return this.arena(null, bagScreen(X, options, hand, s), note);
+    if (menu === "party") return this.arena(null, partyScreen(X, item ? `${itemName(item)}要用在哪隻身上？` : mustSwitch(battle) ? "要派出哪隻寶可夢？" : "要換哪隻上場？", options, hand, s), note);
+    const box = (side, who) => who ? [hpBox(X, `hm-mon-hp-${side}`, who, who.hp, side === "mine", s)] : [];
+    const asks = menu === "quit" ? ["訓練家對戰不能逃走！", "要認輸嗎？"] : [monLabel(mine.mon.species), "要做什麼？"];
+    return this.arena(battleScene(X, { id: "hm-mon-fight", place: this.hall(leader), mine: mine.mon, foe: foe.mon, s, anim: animPref() })
       .children(box("foe", foe)).children(box("mine", mine)).children(readAhead(X, this.pictures(battle))),
-    [...(recap ? [label(recap, { size: 11, color: "#d4e8fc" }).whitespace_normal()] : []),
-      div().flex().items_center().gap(6)
-        .child(div().flex_1().min_w(0).child(txt(fallen ? "要派出哪隻寶可夢？" : item ? `${itemName(item)}要用在哪隻身上？會用掉這一回合。` : menu === "items" ? "要用哪個道具？" : menu ? "要換哪隻上場？會用掉這一回合。" : `${monLabel(team[out].mon.species)} 要做什麼？`, { size: 16, color: P.paper, shadow: "#183038" })))
-        .children(fallen ? [] : menu ? [button("hm-mon-fight-back", "返回", set({ menu: item ? menu : null, item: null, quitting: false }))]
-          : [button("hm-mon-fight-party", "寶可夢", set({ menu: "party", quitting: false })), button("hm-mon-fight-items", "道具", set({ menu: "items", quitting: false }))])
-        .child(button("hm-mon-fight-quit", quitting ? "確定認輸？" : "認輸", (_e, cx) => {
-          if (!quitting) return set({ quitting: true })(_e, cx);
-          this.decide(false, cx);
-          this.skip(cx);
-        }, { danger: quitting })),
-      ...choices]);
+    menu === "moves" ? moveBox(X, options, hand, s) : actionBox(X, asks, options, hand, s), note);
   }
 
   gym(own) {

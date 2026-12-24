@@ -147,6 +147,8 @@ export default {
       ...new Set([...Object.values(films.pics).flat(2), ...films.backs.flat()].filter(Boolean).map((file) => posix.normalize(`/${ANIMS}/${file}`))),
       ...Object.values(LEAGUE_ART).map((name) => `/graphics/trainers/front_pics/${name}.png`),
       ...["healthbox_singles_opponent", "healthbox_singles_player", "hpbar"].map((name) => `/graphics/battle_interface/${name}.png`),
+      ...["textbox.png", "textbox_0.pal", "textbox_1.pal", "textbox_map.bin"].map((name) => `/graphics/battle_interface/${name}`),
+      "/graphics/party_menu/", ...["menu.png", "menu.bin", "menu_male.pal"].map((name) => `/graphics/bag/${name}`),
     ],
   },
   // The song behind each soundtrack track, in the tracklist's order (tools/build-music.mjs).
@@ -203,7 +205,7 @@ export default {
   },
   items: Object.fromEntries([
     ["potion"], ["poke_ball"], ["escape_rope"], ["full_heal"], ["tm_case"],
-    ["super_potion", "large_potion"], ["hyper_potion", "large_potion"], ["revive"], ["elixir", "ether"],
+    ["super_potion", "potion"], ["hyper_potion", "potion"], ["revive"], ["elixir", "ether"],
     ...["normal", "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark", "steel", "rock", "ground", "poison", "fighting", "flying", "ghost"]
       .map((type) => [`tm_${type}`, "tm", `${type}_tm_hm`]),
     // What you can own (ITEMS in roster.js).

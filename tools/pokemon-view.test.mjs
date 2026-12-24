@@ -20,7 +20,7 @@ import { MOVE_TEXT } from "../mods/herdrmon/editions/move-text.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 
 // Each file keeps its own names, as a module does, and hands its exports to the next one.
-const code = ["battle-scene.js", "party-menu.js", "pc.js", "pokemon.js"].map((file) => {
+const code = ["battle-scene.js", "battle-menu.js", "party-menu.js", "pc.js", "pokemon.js"].map((file) => {
   const source = readFileSync(new URL(`../mods/herdrmon/${file}`, import.meta.url), "utf8").replace(/^import [\s\S]*?;\n/gm, "").replace("export default class", "export const Pokemon = class");
   const names = [...source.matchAll(/^export (?:const|function) (\w+)/gm)].map(([, name]) => name);
   return `(() => {\n${source.replace(/^export /gm, "")}\nObject.assign(globalThis, { ${names.join(", ")} });\n})();`;
@@ -44,9 +44,9 @@ const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).ma
 function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, tab } = {}) {
   const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), sounds: [], town: emerald.towns[0] };
   const spaces = [{ id: "s", active: true }];
-  const X = { ...emerald, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
+  const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species ?? mon), clip: (v) => v, front: (_X, species) => div().child(species),
     effect: (_X, key, id) => div().id(id).child(key), renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -65,6 +65,7 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
   return { state, view, X, globals, find, text: () => { draw(); return textOf(root); }, tip: (id) => find(id).props.tooltip,
     ids: (prefix) => draw().map((n) => n.props.id).filter((id) => id?.startsWith(prefix)),
     key(key) { draw(); root.props.on_key_down({ key }, cx); }, hand: () => { const { left, top } = find("hm-mon-hand").props; return [left, top]; },
+    hover(id) { find(id).props.on_hover(true, cx); },
     can: (id) => !!find(id)?.props.on_click, click(id) { const node = find(id); assert.ok(node?.props.on_click, `${id} can be clicked`); node.props.on_click({}, cx); } };
 }
 
@@ -415,7 +416,7 @@ const strong = (level) => {
 const battleOn = (f, seen, ms = 100) => {
   for (let i = 0; i < 200; i++) {
     play(f, ms, seen);
-    const [next] = [...f.ids("hm-mon-fight-move-"), ...f.ids("hm-mon-fight-struggle"), ...f.ids("hm-mon-fight-to-")].filter((id) => f.can(id));
+    const [next] = [...f.ids("hm-mon-fight-move-"), ...f.ids("hm-mon-fight-fight"), ...f.ids("hm-mon-fight-to-")].filter((id) => f.can(id));
     if (!next) return;
     f.click(next);
   }
@@ -449,13 +450,16 @@ test("a Gym battle is played turn by turn, saved once decided, shown the way the
   const saved = f.state.own;
   f.click("hm-mon-challenge-brawly");
   f.click("hm-mon-skip");
-  assert.match(f.text(), /要求對戰.*巨沼怪 要做什麼？/);
+  assert.match(f.text(), /巨沼怪 要做什麼？.*要求對戰/);
   assert.equal(f.state.own, saved, "nothing is decided yet");
-  const [first] = f.ids("hm-mon-fight-move-").filter((id) => f.can(id)), pp = () => /PP (\d+)\/(\d+)/.exec(textOf(f.find(first))).slice(1).map(Number);
+  f.click("hm-mon-fight-fight");
+  const [first] = f.ids("hm-mon-fight-move-").filter((id) => f.can(id)), pp = () => /PP (\d+)\/(\d+)/.exec(textOf(f.find("hm-mon-fight-moves"))).slice(1).map(Number);
+  f.hover(first);
   const [left, full] = pp();
   f.click(first);
   f.click("hm-mon-skip");
-  assert.deepEqual([left, pp()], [full, [full - 1, full]]);
+  f.click("hm-mon-fight-fight");
+  assert.deepEqual([left, pp()], [full, [full - 1, full]], "still on the move used last");
   battleOn(f);
   assert.match(f.text(), /打贏了 藤樹.*徽章 2 \/ 8/);
   assert.equal(Object.keys(f.state.own.gym.badges).length, 2);
@@ -483,7 +487,7 @@ test("you can switch Pokémon; leaving keeps the battle, and giving up is a loss
   f.click("hm-mon-fight-party");
   assert.ok(!f.can("hm-mon-fight-to-0") && f.can("hm-mon-fight-to-1"), "not the one that is out");
   f.click("hm-mon-fight-to-1");
-  assert.match(f.text(), /巨沼怪，回來吧！ 去吧！耿鬼！ .*耿鬼 要做什麼？/);
+  assert.match(f.text(), /耿鬼 要做什麼？.*巨沼怪，回來吧！ 去吧！耿鬼！ /);
   f.click("hm-mon-tab-team");
   f.click("hm-mon-tab-gym");
   assert.match(f.text(), /耿鬼 要做什麼？/);
@@ -492,8 +496,11 @@ test("you can switch Pokémon; leaving keeps the battle, and giving up is a loss
   f.view.init({}, f.X, { notify() {}, focus_handle: () => ({ focus() {} }), timer: { after() {} } });
   assert.match(f.text(), /耿鬼 要做什麼？/, "a new window opens on it");
   f.click("hm-mon-fight-quit");
+  assert.match(f.text(), /要認輸嗎？/);
+  f.click("hm-mon-fight-no");
   assert.ok(!f.state.own.gym.rest, "asks first");
   f.click("hm-mon-fight-quit");
+  f.click("hm-mon-fight-yes");
   assert.ok(f.state.own.gym.rest);
   assert.match(f.text(), /挑戰 杜娟 輸了/);
 });
@@ -502,13 +509,15 @@ test("status moves show their story with and without animations, and the HP box 
   const own = strong(60), move = (key) => MOVES.indexOf(key), moves = ["toxic", "swords_dance", "disable"].map(move);
   for (const animate of [true, false]) {
     const f = fixture({ own: { ...own, mons: { 1: { ...own.mons[1], moves } } }, animate }), seen = new Set();
-    const go = (key) => { f.click(`hm-mon-fight-move-${move(key)}`); if (animate) play(f, 100, () => seen.add(f.text())); else seen.add(f.text()); };
+    const go = (key) => { f.click("hm-mon-fight-fight"); f.click(`hm-mon-fight-move-${move(key)}`); if (animate) play(f, 100, () => seen.add(f.text())); else seen.add(f.text()); };
     f.state.random = 0;
     f.click("hm-mon-tab-gym");
     f.click("hm-mon-challenge-roxanne");
     play(f, 100);
+    f.click("hm-mon-fight-fight");
     assert.ok(!f.can(`hm-mon-fight-move-${move("disable")}`));
     assert.match(f.tip(`hm-mon-fight-move-${move("disable")}`), /這裡還不支援這招$/);
+    f.key("escape");
     go("swords_dance");
     go("toxic");
     const said = [...seen].join("\n");
@@ -543,7 +552,7 @@ test("the 道具 menu in a battle takes the item from the newest save first, and
   f.click("hm-mon-fight-to-0");
   assert.match(f.text(), /對 巨沼怪 使用了 好傷藥！體力回復了 \d+ 點！ 對手的 /);
   assert.deepEqual([f.state.own.items.super_potion, f.state.own.log.at(-1).text], [1, "meanwhile"]);
-  assert.ok(f.can(f.ids("hm-mon-fight-move-")[0]), "back to the moves");
+  assert.ok(f.can("hm-mon-fight-fight"), "back to what to do");
   f.click("hm-mon-fight-items");
   me.hp = 5;
   f.click("hm-mon-fight-item-super_potion");
@@ -554,6 +563,35 @@ test("the 道具 menu in a battle takes the item from the newest save first, and
   node.props.on_click({}, { notify() {} });
   assert.deepEqual([me.hp, f.view.fight.battle.rounds.length], [5, turns], "gone from the save meanwhile: refused");
   assert.match(f.text(), /好傷藥已經用完了/);
+});
+
+test("a battle's menus are Emerald's, by mouse or by keys", () => {
+  const own = strong(60), second = Growth.makeMon({ id: "2", species: "gengar", level: 60, how: "wild", at: 0 }, lcg(5));
+  const f = fixture({ own: { ...own, team: ["1", "2"], mons: { ...own.mons, 2: second }, items: { super_potion: 1 } } });
+  const keys = (...list) => list.forEach((key) => f.key(key));
+  f.click("hm-mon-tab-gym");
+  f.click("hm-mon-challenge-roxanne");
+  assert.match(textOf(f.find("hm-mon-fight-actions")), /巨沼怪 要做什麼？ 戰鬥 背包 寶可夢 逃走/);
+  keys("enter");
+  const [, , ...moves] = own.mons[1].moves, { type } = { type: textOf(f.find("hm-mon-fight-moves")) };
+  assert.match(type, /PP \d+\/\d+ 屬性\//);
+  keys("right", "down");
+  const { hands } = f.view.fight, last = own.mons[1].moves[3];
+  assert.equal(hands.moves, moves.length === 2 ? 3 : 1);
+  assert.match(textOf(f.find("hm-mon-fight-moves")), new RegExp(`PP ${MOVE_STATS[last][3]}/${MOVE_STATS[last][3]}`), "of the move pointed at");
+  keys("escape", "right", "enter");
+  assert.match(textOf(f.find("hm-mon-fight-bag")), /回復 50 點體力.*好傷藥 ×1.*關閉背包/);
+  keys("enter");
+  assert.ok(f.find("hm-mon-fight-bag"), "nobody is hurt, so it can't be picked");
+  keys("down", "enter", "left", "down", "enter");
+  assert.match(textOf(f.find("hm-mon-fight-team")), /要換哪隻上場？/);
+  assert.deepEqual(f.ids("hm-mon-fight-to-").filter((id) => /-\d$/.test(id)), ["hm-mon-fight-to-0", "hm-mon-fight-to-1"]);
+  keys("enter");
+  assert.ok(f.find("hm-mon-fight-team"), "the one out can't come in");
+  keys("right", "enter");
+  assert.match(f.text(), /去吧！耿鬼！/);
+  f.click("hm-mon-fight-party");
+  assert.deepEqual(f.ids("hm-mon-fight-to-").filter((id) => /-\d$/.test(id)), ["hm-mon-fight-to-1", "hm-mon-fight-to-0"], "the one out comes first");
 });
 
 test("throwing at everyone leaves a legendary alone; it can be tried again until its throws run out", () => {

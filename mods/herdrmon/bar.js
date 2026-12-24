@@ -379,7 +379,7 @@ export default class Bar {
 
   openSanctuary() { toggleOverlay("sanctuary", () => ({ mod: "herdrmon", props: { role: "sanctuary", edition: this.X.key, demo: this.demo, demoView: this.demo ? this.demoView : null }, kind: "dialog", width: 900, height: 580 })); }
 
-  openPokemon() { toggleOverlay("pokemon", () => ({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, demo: this.demo }, kind: "dialog", width: 900, height: 620 })); }
+  openPokemon() { toggleOverlay("pokemon", () => ({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, demo: this.demo }, kind: "dialog", width: 900, height: 660 })); }
   openSprites() { toggleOverlay("sprites", () => ({ mod: "herdrmon", props: { role: "sprites", edition: this.X.key, demo: this.demo }, kind: "dialog", width: 860, height: 560 })); }
 
   openFonts() { toggleOverlay("fonts", () => ({ mod: "herdrmon", props: { role: "fonts", edition: this.X.key }, kind: "dialog", width: 820, height: 540 })); }

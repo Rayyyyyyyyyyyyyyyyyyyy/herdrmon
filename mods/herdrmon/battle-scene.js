@@ -6,6 +6,8 @@ import { P, customSprite, front, renderAttack, txt } from "./kit.js";
 import { monLabel } from "./editions/pokedex.js";
 import { stepOf } from "./move-films.js";
 import { AILMENTS } from "./battle.js";
+import { expRatio } from "./growth.js";
+import { genderMark } from "./party-menu.js";
 
 const STRIPS = 16; // of a squeezed sprite
 const MINE = { left: 40, feet: 112 }, FOE = { left: 144, feet: 70 };
@@ -90,21 +92,23 @@ export const picturesOf = (X, mons, films) => [...Object.values(X.art.boxes ?? {
   ...mons.flatMap(([mon, behind]) => { const art = X.art.mons[mon.species] ?? {}; return [behind ? backOf(X, mon) : (mon.shiny && art.frontShiny) || art.front]; }),
   ...films.filter(Boolean).flatMap((film) => [...film.pics.map((pic) => pic[0]), ...Object.values(film.backs).map(({ file }) => file)])];
 
+const EXP_X = 32; // where the EXP bar starts in your box
 const AILMENT_COLORS = { sleep: "#8c8c74", paralysis: "#b89810", poison: "#b058a0", toxic: "#803890", burn: "#d85838" };
-/** The game's box with a Pokémon's name, level, HP and status; yours also has the numbers. */
+export const statusTag = (kind, id, s) => div().id(id).px(s).rounded(s).bg(AILMENT_COLORS[kind]).child(txt(AILMENTS[kind].label, { size: 6 * s, color: "#f8f8f8" }));
+export const hpColor = (hp, maxHp) => hp * 2 > maxHp ? "#58d080" : hp * 5 > maxHp ? "#f8c030" : "#f85838";
+/** The game's box with a Pokémon's name, gender, level, HP and status; yours also has the numbers and its EXP. */
 export function hpBox(X, id, { mon, maxHp, status }, hp, behind, s) {
   const art = X.art.boxes?.[behind ? "mine" : "foe"], label = X.art.boxes?.hp, left = behind ? 13 : 7, bar = behind ? 47 : 39, full = Math.ceil(48 * hp / maxHp);
-  const color = hp * 2 > maxHp ? "#58d080" : hp * 5 > maxHp ? "#f8c030" : "#f85838";
   return div().id(id).absolute().left((behind ? 126 : 12) * s).top((behind ? 72 : 14) * s).w(112 * s).h((behind ? 40 : 32) * s)
     .children(art ? [trimmed(image(`${X.dir}/${art.file}`).w(art.w * s).h(art.h * s), art.w * s, art.h * s).absolute().left(0).top(0)] : [])
     .child(div().absolute().left(left * s).top(4 * s).w(82 * s).flex().items_center().justify_between()
-      .child(txt(`${monLabel(mon.species)}${mon.shiny ? " ★" : ""}`, { size: 8.5 * s })).child(txt(`Lv${mon.level}`, { size: 8 * s })))
+      .child(div().flex().items_center().gap(2 * s).child(txt(`${monLabel(mon.species)}${mon.shiny ? " ★" : ""}`, { size: 8.5 * s })).child(txt(genderMark(mon), { size: 8 * s, color: genderMark(mon) === "♂" ? "#4a83ff" : "#ff6a5a" }))).child(txt(`Lv${mon.level}`, { size: 8 * s })))
     .children(label ? [trimmed(image(`${X.dir}/${label.file}`).w(label.w * s).h(label.h * s), label.w * s, label.h * s).absolute().left((bar - 16) * s).top(17 * s)] : [])
-    .children(status ? [div().id(`${id}-status`).absolute().left(left * s).top((behind ? 24 : 17) * s).px(s).rounded(s).bg(AILMENT_COLORS[status])
-      .child(txt(AILMENTS[status].label, { size: 6 * s, color: "#f8f8f8" }))] : [])
+    .children(status ? [div().absolute().left(left * s).top((behind ? 24 : 17) * s).child(statusTag(status, `${id}-status`, s))] : [])
     .child(div().absolute().left((bar - 1) * s).top(18 * s).w(50 * s).h(6 * s).rounded(2 * s).bg("#526a5a")
       .child(div().absolute().left(s).top(s).w(48 * s).h(4 * s).bg("#f8f8f8"))
       .child(div().absolute().left(s).top(2 * s).w(48 * s).h(2 * s).bg("#4a415a"))
-      .child(div().absolute().left(s).top(2 * s).w(full * s).h(2 * s).bg(color)))
-    .children(behind ? [div().absolute().left(left * s).top(23 * s).w(82 * s).flex().justify_end().child(txt(`${Math.round(hp)}/${maxHp}`, { size: 7 * s }))] : []);
+      .child(div().absolute().left(s).top(2 * s).w(full * s).h(2 * s).bg(hpColor(hp, maxHp))))
+    .children(behind ? [div().absolute().left(left * s).top(23 * s).w(82 * s).flex().justify_end().child(txt(`${Math.round(hp)}/${maxHp}`, { size: 7 * s })),
+      div().id(`${id}-exp`).absolute().left(EXP_X * s).top(35 * s).w(Math.floor(64 * expRatio(mon)) * s).h(2 * s).bg("#41cdff")] : []);
 }

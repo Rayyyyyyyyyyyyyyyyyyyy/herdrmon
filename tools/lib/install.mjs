@@ -82,8 +82,8 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
     if (!text.includes('"caseVer":2') || files.some((file) => !hasAsset(file))) return false;
   }
   if (edition.battle) {
-    const files = [...Object.keys(edition.battle.scenes), "hp", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`);
-    if (!text.includes('"battleVer":3') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
+    const files = [...Object.keys(edition.battle.scenes), "hp", "box-says", "box-actions", "box-moves", "arrow", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`).concat("party/back.png", "bag/menu.png");
+    if (!text.includes('"battleVer":4') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
   if (edition.surfVariants) {
     let art;

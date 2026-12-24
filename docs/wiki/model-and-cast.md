@@ -114,7 +114,8 @@ Pokémon belong to the player and sessions only borrow them.
   with their Emerald parties from `editions/battle-data.js`. `startChallenge()` sends the whole party and `settleChallenge()` applies the result to the roster as it is by then. A win pays 1.5× EXP for each foe
   through the usual sharing (`reward()`), the Badge and a fixed prize, once. After a loss the party rests (`gym.rest`) until any task is done.
   Once beaten, the Elite Four and Wallace battle again without limit (`isRematch()`), for EXP only and with no rest after a loss; Gym Leaders don't.
-- You play these battles: `command()` (`pokemon.js`) offers the moves, the party, the items and giving up, which counts as a loss. The result is saved the moment it is decided.
+- You play these battles: `command()` (`pokemon.js`) shows the menu that is open and `orders()` lists what can be done in it, for the mouse and the keys (`press()`) alike. `battle-menu.js` draws
+  them as Emerald does, at the places its window templates give: what to do and which move under the scene, the party and the Bag over the whole screen. 逃走 asks whether to give up, which counts as a loss. The result is saved the moment it is decided.
   The battle is kept in memory (`ongoing`) when the tab or window closes, and is dropped without a loss when the app restarts.
 - Each turn plays as in the game: `beatsOf()` (`battle.js`) turns its `rounds` into timed beats
   (the leader's portrait, Pokémon sent out or called back, a move, the hit, what else happens, a faint, the end) and `replay()` (`pokemon.js`) draws the beat of the moment

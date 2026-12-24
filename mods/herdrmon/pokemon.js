@@ -1,10 +1,10 @@
 // "My Pokémon": the starter choice, then your party, bag, waiting wild Pokémon, Gyms, Pokédex, items and Day Care with one
 // Pokémon's full summary beside them. Opened from the party strip, Options or herdrmon.pokemon.
 // All rules live in roster.js, league.js and growth.js; this role only draws them and saves the result.
-import { div } from "gpui-kit";
+import { div, image } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, focused, props, setShared, shared, spaces } from "herdr";
-import { P, animPref, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
+import { P, animPref, battleBox, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
 import { THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
@@ -14,7 +14,10 @@ import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
-import { sceneAt } from "./battle.js";
+import { beatsOf } from "./battle.js";
+import { pickAttack } from "./attacks.js";
+import { FILM_MS, filmMs, filmOf } from "./move-films.js";
+import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
 import { LEAGUE, challenge, leaderBlock, nextLeader } from "./league.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
@@ -27,7 +30,7 @@ const BALLS = { poke: "精靈球", great: "超級球", ultra: "高級球", maste
 const SORTS = [["recent", "最近加入"], ["level", "等級"], ["dex", "圖鑑編號"], ["ivs", "個體值合計"]];
 const TYPE_LABELS = { normal: "一般", fire: "火", water: "水", grass: "草", electric: "電", ice: "冰", fighting: "格鬥", poison: "毒", ground: "地面",
   flying: "飛行", psychic: "超能力", bug: "蟲", rock: "岩石", ghost: "幽靈", dragon: "龍", dark: "惡", steel: "鋼" };
-const REPLAY_MS = 500;
+const MOVE_MS = 2200, SCENE = 3.5; // the longest a move plays; logical px per game pixel
 const PAGE = { bag: 30, dex: 40 };
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx.stop_propagation();
@@ -38,6 +41,7 @@ const button = (id, text, onClick, { on = true, active = false, danger = false, 
   .when(on, (e) => e.cursor_pointer().hover((s) => s.border_color(P.gold)).on_mouse_down("left", stop).on_click(onClick))
   .child(label(text, { size: 11.5 }));
 
+const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 const ordinary = (own) => own.wild.filter((foe) => !foe.balls).map((foe) => foe.id);
 
 function sample() {
@@ -47,7 +51,7 @@ function sample() {
 
 export default class Pokemon {
   init(pr, X, cx) {
-    this.X = X;
+    this.X = X; this.cx = cx;
     this.live = !pr.demo && !checking();
     this.tab = pr.tab ?? "team"; this.thrown = null; this.fight = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.typesOpen = false; this.item = null; this.releasing = null; this.note = null;
     this.scroll = ScrollHandle.new();
@@ -241,43 +245,64 @@ export default class Pokemon {
     const before = this.own, { roster: next, evolved, battle } = challenge(before, leader.key, { at: Date.now(), hour: new Date().getHours(), rand16 });
     this.save(next, cx, { evolved });
     if (!battle) return;
-    const mine = this.fight = { leader, battle, at: animPref() ? Date.now() : 0, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text) };
+    const news = next.log.filter(({ n }) => n > before.logged).map(({ text }) => text), mine = this.fight = { leader, won: battle.won, news, beats: null, pictures: [] };
+    if (!animPref()) return;
+    const start = () => {
+      if (this.closed || this.fight !== mine || mine.beats) return;
+      const mons = [...battle.foes.map((mon) => [mon, false]), ...battle.mine.map((mon) => [mon, true])];
+      Object.assign(mine, { at: Date.now(), pictures: picturesOf(this.X, mons, battle.rounds.map((round) => this.filmFor(round))), beats: beatsOf(battle, titleOf(leader), (round) => {
+        const film = this.filmFor(round);
+        return film ? Math.max(700, filmMs(film, round.by === "foe", MOVE_MS)) : 900;
+      }) });
+      tick(this.cx); // a click's own cx is gone by the time the films are read
+    };
+    // Reading the films first tells how long each move takes; a battle doesn't wait on one that can't be read.
     const tick = (c) => {
       if (this.closed || this.fight !== mine) return;
       c.notify();
-      if (this.replayStep() != null) c.timer.after(REPLAY_MS, tick);
+      if (this.beat()) c.timer.after(FILM_MS, tick);
     };
-    cx.timer.after(REPLAY_MS, tick);
+    const ready = () => { if (battle.rounds.map((round) => this.filmFor(round, ready)).every((film) => film !== false)) start(); };
+    ready();
+    if (!mine.beats) this.cx.timer.after(1500, start);
   }
 
-  /** The attack on screen, or null once the battle is over. */
-  replayStep() {
-    const i = Math.floor((Date.now() - this.fight.at) / REPLAY_MS);
-    return i < this.fight.battle.rounds.length ? i : null;
+  attackOf({ species, move }) { return pickAttack(species, false, "", move == null ? [] : [move], 0); }
+  filmFor(round, ready) { return filmOf(this.X, this.attackOf(round)?.key, ready); }
+
+  /** What the battle shows now, or null once it is over. */
+  beat() {
+    const { beats, at } = this.fight, now = Date.now() - at;
+    return beats?.find((beat) => now < beat.at + beat.len) ?? null;
   }
 
-  replay(step) {
-    const { leader, battle } = this.fight, round = battle.rounds[step], scene = sceneAt(battle, step);
-    const side = ({ mon, hp, maxHp }, key) => div().flex_1().flex().flex_col().items_center().gap(4)
-      .child(div().when(hp === 0, (e) => e.opacity(0.35)).child(icon(this.X, mon.species, false, `hm-mon-fight-${key}`, 2.5, mon.shiny, key === "mine" ? "right" : "left")))
-      .child(label(`${monLabel(mon.species)}${mon.shiny ? " ★" : ""} Lv ${mon.level}`))
-      .child(div().id(`hm-mon-hp-${key}`).w(160).h(8).bg(P.line).rounded(3)
-        .child(div().h_full().rounded(3).w(Math.ceil(160 * hp / maxHp)).bg(hp * 2 > maxHp ? "#58d080" : hp * 5 > maxHp ? "#f8c030" : "#f85838")))
-      .child(label(`${hp} / ${maxHp}`, { size: 10.5, color: "#d4e8fc" }));
-    const effect = round.missed ? "沒有打中！" : round.effect > 1 ? "效果絕佳！" : round.effect < 1 ? "效果不太好……" : "";
-    return div().flex().flex_col().gap(12).p(12).bg(P.seaHi).border(2).border_color(P.gold).rounded(6)
-      .child(div().flex().items_center().justify_between().child(txt(`挑戰 ${leader.name}`, { size: 15, color: P.paper, shadow: P.line }))
-        .child(button("hm-mon-skip", "略過", (_e, cx) => { this.fight.at = 0; cx.notify(); })))
-      .child(div().flex().items_center().child(side(scene.mine, "mine")).child(label("VS", { color: P.gold })).child(side(scene.foe, "foe")))
-      .child(label(`${round.by === "mine" ? "" : `${leader.name} 的 `}${monLabel(round.species)} 使用${round.move == null ? "掙扎" : ` ${moveLabel(round.move)}`}！${effect}${round.fainted ? `${monLabel(round.target)} 倒下了！` : ""}`).whitespace_normal());
+  replay(beat) {
+    const X = this.X, { leader } = this.fight, { kind, by, len, text, round } = beat, t = Date.now() - this.fight.at - beat.at, s = SCENE;
+    const part = (from, ms) => Math.max(0, Math.min(1, (t - from) / ms)), rest = { x: 0, y: 0, w: 1, h: 1 }, poses = { mine: rest, foe: rest };
+    const hit = by === "mine" ? "foe" : "mine";
+    if (kind === "send") { const w = 0.1 + 0.9 * part(by === "foe" ? 450 : 150, 300); poses[by] = { ...rest, w, h: w, feet: true, alpha: w > 0.1 ? 1 : 0 }; }
+    if (kind === "hit" && t < 420 && Math.floor(t / 70) % 2) poses[hit] = { ...rest, alpha: 0 };
+    if (kind === "faint") poses[by] = { ...rest, sink: 1 + 64 * part(100, 400) };
+    const place = X.art.battle?.[leader.key] ? leader.key : "leader", trainer = X.art.trainers?.[leader.key];
+    // The trainer slides in from the left, leaves to the right for the first Pokémon, and comes back beaten.
+    const slide = kind === "intro" ? -180 * (1 - part(0, 700)) : kind === "send" && by === "foe" && !beat.mine ? 100 * part(0, 400) : kind === "end" && this.fight.won ? 100 * (1 - part(0, 500)) : null;
+    const box = (side) => beat[side] && !(kind === "send" && by === side && t < 750) && !(kind === "faint" && by === side && t > 500)
+      ? [hpBox(X, `hm-mon-hp-${side}`, beat[side], beat[side].was + (beat[side].hp - beat[side].was) * part(100, 450), side === "mine", s)] : [];
+    const play = kind === "move" && len > 700 ? { move: this.attackOf(round), film: this.filmFor(round) || null, byFoe: by === "foe", ms: t, maxMs: MOVE_MS } : null;
+    return div().flex().flex_col().items_center().child(battleScene(X, { id: "hm-mon-fight", place, mine: beat.mine?.mon ?? null, foe: beat.foe?.mon ?? null, s, anim: true, play, poses })
+      .children(slide != null && trainer ? [trimmed(image(`${X.dir}/${trainer}`).w(64 * s).h(64 * s), 64 * s, 64 * s).absolute().left((144 + slide) * s).top(8 * s)] : [])
+      .children(box("foe")).children(box("mine")).children(kind === "intro" ? readAhead(X, this.fight.pictures) : []))
+      .child(div().id("hm-mon-fight-says").relative().w(240 * s).h(96).children(battleBox(16, "#285068"))
+        .child(div().absolute().left(32).right(110).top(22).child(txt(text, { size: 19, color: P.paper, shadow: "#183038" }).whitespace_normal()))
+        .child(div().absolute().right(28).bottom(20).child(button("hm-mon-skip", "略過", (_e, cx) => { this.fight.beats = null; cx.notify(); }))));
   }
 
   gym(own) {
-    const step = this.fight && this.replayStep();
-    if (step != null) return this.replay(step);
+    const beat = this.fight && this.beat();
+    if (beat) return this.replay(beat);
     const next = nextLeader(own);
     return div().flex().flex_col().gap(6)
-      .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.battle.won ? P.pick : P.pickLo).border(2).border_color(this.fight.battle.won ? P.gold : P.line)
+      .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`整支隊伍依順序上場。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .children(LEAGUE.map((leader, i) => {

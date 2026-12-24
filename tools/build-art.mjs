@@ -490,8 +490,8 @@ function bakePc({ dir, wallpapers, hand }) {
 
 // A battle background: the 240 × 112 screen above the message box. Its palette file holds background
 // palettes 2 to 4.
-function bakeBattleScene(dir, name) {
-  const tiles = png(`${dir}/${name}/tiles.png`), colors = pal(`${dir}/${name}/palette.pal`), map = read(`${dir}/${name}/map.bin`);
+function bakeBattleScene(dir, key, [name, colorway = "palette"]) {
+  const tiles = png(`${dir}/${name}/tiles.png`), colors = pal(`${dir}/${name}/${colorway}.pal`), map = read(`${dir}/${name}/map.bin`);
   const W = 32, H = 14, cols = tiles.w / 8, img = blank(W * 8, H * 8);
   if (map.length < W * H * 2 || !tiles.index) throw new Error(`unexpected battle background: ${name}`);
   for (let i = 0; i < W * H; i++) {
@@ -503,40 +503,81 @@ function bakeBattleScene(dir, name) {
       img.data.set([...c, 255], ((Math.floor(i / W) * 8 + y) * img.w + (i % W) * 8 + x) * 4);
     }
   }
-  return { file: save(`battle/${name}.png`, scale(crop(img, 0, 0, 240, img.h), K)) };
+  return { file: save(`battle/${key}.png`, scale(crop(img, 0, 0, 240, img.h), K)) };
 }
 
-/** One picture of the move animations as a row of frames; colour 0 is clear. */
-function bakeMoveFx(dir, key, { file, pal: colors, w, h, step = h, flip, ink }) {
-  const img = png(`${dir}/${file}`);
-  if (!img.index || img.w !== w || img.h < h) throw new Error(`unexpected move picture: ${file}`);
-  if (colors) recolor(img, pal(`${dir}/${colors}`));
-  for (let i = 0; i < img.w * img.h; i++) {
-    if (!img.index[i]) img.data[i * 4 + 3] = 0;
-    else if (ink) img.data.set(ink, i * 4);
-  }
-  const frames = Math.floor((img.h - h) / step) + 1, sheet = blank(w * frames * (flip ? 2 : 1), h);
-  for (let f = 0; f < frames; f++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const px = img.data.subarray(((f * step + y) * w + x) * 4, ((f * step + y) * w + x) * 4 + 4);
-    sheet.data.set(px, (y * sheet.w + f * w + x) * 4);
-    if (flip) sheet.data.set(px, ((flip.includes("v") ? h - 1 - y : y) * sheet.w + (frames + f) * w + (flip.includes("h") ? w - 1 - x : x)) * 4);
-  }
-  return { file: save(`battle/fx/${key}.png`, scale(sheet, K)), fw: w, fh: h, frames: frames * (flip ? 2 : 1) };
-}
+/** Emerald's 16 colours of a picture: its own, or a palette file's. */
+const colorsOf = (file) => file.endsWith(".pal") ? pal(file) : (png(file).palette ?? []);
 
-/** A 256 × 256 backdrop that repeats, from its tiles and map. */
-function bakeBackdrop(dir, key, name) {
-  const tiles = png(`${dir}/${name}.png`), map = read(`${dir}/${name}.bin`), cols = tiles.w / 8, img = blank(256, 256);
-  if (map.length !== 2048 || !tiles.index) throw new Error(`unexpected move backdrop: ${name}`);
-  for (let i = 0; i < 1024; i++) {
-    const e = map.readUInt16LE(i * 2), t = e & 0x3ff, hf = (e >> 10) & 1, vf = (e >> 11) & 1;
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-      const at = (Math.floor(t / cols) * 8 + (vf ? 7 - y : y)) * tiles.w + (t % cols) * 8 + (hf ? 7 - x : x);
-      if (tiles.index[at]) img.data.set(tiles.data.subarray(at * 4, at * 4 + 4), ((Math.floor(i / 32) * 8 + y) * 256 + (i % 32) * 8 + x) * 4);
+/** The move animations: one picture file for each sprite sheet, holding every frame and turn the films show (the app
+ *  can't turn a picture), the backdrops, and one film per move with just what it uses. */
+function bakeFilms(dir, { pics, backs, looks, films }) {
+  const cells = looks.map(() => null), sheets = new Map(), colors = new Map();
+  // Tiles in reading order, 8 px wide, so a sheet the game puts together from several pictures is one too.
+  const tilesOf = (file) => {
+    const { w, h, index } = png(`${dir}/${file}`), out = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) { const x = i % w, y = Math.floor(i / w); out[((y >> 3) * (w >> 3) + (x >> 3)) * 64 + (y & 7) * 8 + (x & 7)] = index[i] % 16; }
+    return out;
+  };
+  const sheet = (file) => { const key = String(file); if (!sheets.has(key)) sheets.set(key, Buffer.concat([file].flat().map(tilesOf))); return sheets.get(key); };
+  const palette = (file) => { if (!colors.has(file)) colors.set(file, colorsOf(`${dir}/${file}`)); return colors.get(file); };
+  for (const [tag, [file]] of Object.entries(pics)) {
+    const drawn = looks.flatMap(([look, colorTag, tile, w, h, turn], at) => {
+      if (String(look) !== tag) return [];
+      const src = sheet(file), rgb = palette(pics[colorTag]?.[1] ?? [file].flat()[0]);
+      const [a, b, c, d] = Array.isArray(turn) ? turn.map((v) => v / 16) : [turn & 1 ? -1 : 1, 0, 0, turn & 2 ? -1 : 1], det = a * d - b * c;
+      const cw = Math.ceil((Math.abs(a) * w + Math.abs(b) * h) * K / 2) * 2, ch = Math.ceil((Math.abs(c) * w + Math.abs(d) * h) * K / 2) * 2, img = blank(cw, ch);
+      if (Math.abs(det) > 0.01) for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const dx = (x + 0.5 - cw / 2) / K, dy = (y + 0.5 - ch / 2) / K;
+        const u = Math.floor((d * dx - b * dy) / det + w / 2), v = Math.floor((a * dy - c * dx) / det + h / 2);
+        if (u < 0 || v < 0 || u >= w || v >= h) continue;
+        const index = src[(tile + (v >> 3) * (w / 8) + (u >> 3)) * 64 + (v & 7) * 8 + (u & 7)];
+        if (index && rgb[index]) img.data.set([...rgb[index].slice(0, 3), 255], (y * cw + x) * 4);
+      }
+      return [{ at, img }];
+    });
+    if (!drawn.length) continue;
+    const cw = Math.max(...drawn.map(({ img }) => img.w)), ch = Math.max(...drawn.map(({ img }) => img.h));
+    const cols = Math.min(drawn.length, Math.max(1, Math.floor(2048 / cw))), rows = Math.ceil(drawn.length / cols), all = blank(cols * cw, rows * ch);
+    drawn.forEach(({ img }, n) => blit(all, img, (n % cols) * cw + (cw - img.w) / 2, Math.floor(n / cols) * ch + (ch - img.h) / 2));
+    const out = save(`battle/fx/${tag}.png`, all);
+    drawn.forEach(({ at }, n) => { cells[at] = [out, cw / K, ch / K, cols, rows, n]; });
+  }
+  looks.forEach(([tag], i) => { if (tag < 2) cells[i] = tag; });
+  const places = backs.map(([file, colorway, map], n) => {
+    const src = sheet(file), rgb = palette(colorway), e = read(`${dir}/${map}`), w = e.length > 2048 ? 512 : 256, img = blank(w, 256);
+    for (let i = 0; i < e.length / 2; i++) {
+      const v = e.readUInt16LE(i * 2), t = v & 0x3ff, left = (i >> 10) * 256 + (i % 32) * 8, top = ((i % 1024) >> 5) * 8;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const index = src[t * 64 + (v & 0x800 ? 7 - y : y) * 8 + (v & 0x400 ? 7 - x : x)];
+        if (index && rgb[index]) img.data.set([...rgb[index].slice(0, 3), 255], ((top + y) * w + left + x) * 4);
+      }
     }
+    return { file: save(`battle/fx/back-${n}.png`, scale(img, 2)), w, h: 256 };
+  });
+  mkdirSync(join(bakeDir, "battle/films"), { recursive: true });
+  for (const [move, by] of Object.entries(films)) {
+    const used = new Map(), local = (look) => { if (!used.has(look)) used.set(look, used.size); return used.get(look); };
+    const film = { by: by.map((frames) => frames.map((f) => [...f.slice(0, 8), f[8].map(([look, ...rest]) => [local(look), ...rest])])) };
+    film.pics = [...used.keys()].map((look) => cells[look]);
+    film.backs = Object.fromEntries([...new Set(by.flat().flatMap((f) => [f[0], f[5] ? f[5][0] : -1]))].filter((n) => n >= 0).map((n) => [n, places[n]]));
+    if (film.pics.includes(null)) throw new Error(`a picture is missing from ${move}`);
+    writeFileSync(join(bakeDir, `battle/films/${move}.json`), JSON.stringify(film));
   }
-  return { file: save(`battle/fx/${key}.png`, scale(img, 2)) };
+  return "battle/films";
 }
+
+/** The boxes with a Pokémon's name and HP, without the marker the game draws its bar over; and the word HP. */
+function bakeBoxes(dir) {
+  const box = (name, h, last) => {
+    const img = keyIndex(png(`${dir}/${name}.png`)), end = img.index.subarray(8 * img.w, 9 * img.w).lastIndexOf(2);
+    for (let y = 9; y <= last; y++) for (let x = 40; x <= end; x++) img.data.copyWithin((y * img.w + x) * 4, (8 * img.w + 40) * 4, (8 * img.w + 41) * 4);
+    return save(`battle/${name}.png`, scale(crop(img, 0, 0, 112, h), K));
+  };
+  return { foe: { file: box("healthbox_singles_opponent", 32, 21), w: 112, h: 32 }, mine: { file: box("healthbox_singles_player", 40, 28), w: 112, h: 40 },
+    hp: { file: save("battle/hp.png", scale(crop(keyIndex(png(`${dir}/hpbar.png`)), 8, 0, 16, 8), K)), w: 16, h: 8 } };
+}
+const keyIndex = (img) => { for (let i = 0; i < img.w * img.h; i++) if (!img.index[i]) img.data[i * 4 + 3] = 0; return img; };
 
 // ---- main --------------------------------------------------------------------------------------
 
@@ -556,11 +597,11 @@ function bake(source) {
     manifest.pc = bakePc(ed.pc);
   }
   if (ed.battle) {
-    const { animDir, fx, backdrops } = ed.battle;
-    manifest.battleVer = 2;
-    manifest.moveFx = Object.fromEntries(Object.entries(fx).map(([key, cfg]) => [key, bakeMoveFx(`${animDir}/sprites`, key, cfg)]));
-    manifest.backdrops = Object.fromEntries(Object.entries(backdrops).map(([key, name]) => [key, bakeBackdrop(`${animDir}/backgrounds`, key, name)]));
-    manifest.battle = Object.fromEntries(ed.battle.scenes.map((name) => [name, bakeBattleScene(ed.battle.dir, name)]));
+    manifest.battleVer = 3;
+    manifest.films = bakeFilms(ed.battle.anims, ed.battle.films());
+    manifest.boxes = bakeBoxes("graphics/battle_interface");
+    manifest.trainers = Object.fromEntries(Object.entries(ed.battle.trainers).map(([key, name]) => [key, save(`battle/trainers/${key}.png`, scale(keyIndex(png(`graphics/trainers/front_pics/${name}.png`)), K))]));
+    manifest.battle = Object.fromEntries(Object.entries(ed.battle.scenes).map(([key, from]) => [key, bakeBattleScene(ed.battle.dir, key, from)]));
   }
   if (ed.balls) {
     manifest.ballVer = 1;

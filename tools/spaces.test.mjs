@@ -4306,14 +4306,12 @@ test("MOVES_BY_TYPE covers every Pokédex type with 1-3 attack animations", () =
   assert.equal(custom.type, "normal");
 });
 
-test("your own Pokémon uses the moves it knows in turn, and its type's when none of them attacks", () => {
+test("your own Pokémon uses the moves it knows in turn, and its type's when it knows none", () => {
   const index = (...names) => names.map((name) => MOVES.indexOf(name));
   const known = index("tail_whip", "vine_whip", "tackle", "shadow_ball");
   assert.ok(!known.includes(-1));
-  assert.deepEqual([0, 1, 2, 3].map((turn) => pickAttack("charmander", null, "t1", known, turn).name), ["藤鞭", "撞擊", "暗影球", "藤鞭"]);
-  assert.deepEqual([1, 2].map((turn) => pickAttack("charmander", null, "t1", known, turn).type), ["normal", "ghost"], "Tackle borrows an effect of its type");
-  assert.equal(pickAttack("charmander", null, "t1", index("growl", "tackle"), 0).name, "叫聲", "a move without damage has its turn when the game's animation is there");
-  assert.deepEqual(pickAttack("charmander", null, "t1", index("tail_whip"), 5), pickAttack("charmander", null, "t1"));
+  assert.deepEqual([0, 1, 2, 3].map((turn) => pickAttack("charmander", null, "t1", known, turn).name), ["搖尾巴", "藤鞭", "撞擊", "暗影球"]);
+  assert.deepEqual([2, 3].map((turn) => pickAttack("charmander", null, "t1", known, turn).type), ["normal", "ghost"], "Tackle borrows an effect of its type");
   assert.deepEqual(pickAttack("charmander", null, "t1", [-1], 0), pickAttack("charmander", null, "t1"));
 });
 

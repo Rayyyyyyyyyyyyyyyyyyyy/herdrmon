@@ -3,7 +3,7 @@
 
 import { div, image, svg } from "gpui-kit";
 import { TextView } from "gpui-base";
-import { agents, checking, closeOverlay, exec, layout, openOverlay, panes, run, setShared, settings, shared, spaces, window } from "herdr";
+import { agents, appHome, checking, closeOverlay, exec, layout, openOverlay, panes, readTextFile, run, setShared, settings, shared, spaces, window } from "herdr";
 import emerald from "./editions/emerald.js";
 import emeraldArt from "./art/emerald/manifest.js";
 import { FONT_DEFAULTS, FONT_DESIGN_SIZES, colorway, scaleFontSize } from "./appearance.js";
@@ -162,6 +162,13 @@ export function redrawEachTurn(cx, visible) {
   cx.timer.after(wait(), tick);
 }
 
+/** The battle screen's message box: a red frame, thick at the sides, around `fill`. */
+export const battleBox = (t, fill) => [
+  div().absolute().left(0).right(0).top(0).bottom(0).bg("#4a4152"),
+  div().absolute().left(2).right(2).top(2).bottom(2).rounded(14).bg("#d54a39"),
+  div().absolute().left(t - 2).right(t - 2).top(6).bottom(6).rounded(11).bg(fill).border(2).border_color("#838b8b"),
+];
+
 export function clearEvolutionWake(view) {
   view.evoWake?.timer?.cancel?.();
   view.evoWake = null;
@@ -228,7 +235,8 @@ export const uiSz = (n) => (IS_CHECK ? n : scaleFontSize(n, uiSize(), FONT_DESIG
 
 export function edition(key) {
   const e = EDITIONS[key] ?? EDITIONS.emerald;
-  return { ...e.ed, art: e.art, dir: `mods/herdrmon/art/${e.ed.key}` };
+  const dir = `mods/herdrmon/art/${e.ed.key}`;
+  return { ...e.ed, art: e.art, dir, read: (file) => readTextFile(`${appHome()}/${dir}/${file}`) };
 }
 
 const activeColorway = () => colorway(IS_CHECK ? "green" : shared("herdrmon.trainerColor"));

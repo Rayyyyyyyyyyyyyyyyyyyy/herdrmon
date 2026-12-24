@@ -61,7 +61,7 @@ export function decode(buf) {
     }
   }
   // Indexed images keep their palette indices: the decomp marks transparency as index 0.
-  return { w, h, data, index: data.index ?? null };
+  return { w, h, data, index: data.index ?? null, palette: plte ? Array.from({ length: plte.length / 3 }, (_, i) => [...plte.subarray(i * 3, i * 3 + 3)]) : null };
 }
 
 const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });

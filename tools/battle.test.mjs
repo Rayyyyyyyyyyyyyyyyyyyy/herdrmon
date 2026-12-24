@@ -9,7 +9,7 @@ import * as B from "../mods/herdrmon/battle.js";
 import * as G from "../mods/herdrmon/growth.js";
 import * as L from "../mods/herdrmon/league.js";
 import * as R from "../mods/herdrmon/roster.js";
-import { FILM_MOVES, FILM_MS, filmOf } from "../mods/herdrmon/move-films.js";
+import { FILM_MS, filmMs, filmOf, stepOf } from "../mods/herdrmon/move-films.js";
 import { MOVES_BY_TYPE, TURN_MS, pickAttack } from "../mods/herdrmon/attacks.js";
 import source from "./editions/emerald.mjs";
 import { lcg, winRate } from "./battle-balance.mjs";
@@ -163,24 +163,43 @@ test("one battle screen for each session in a battle, in any space", () => {
   assert.deepEqual(ids([B.playedBattle("gone", { foe, until: 10 })]), ["a", "c"]);
 });
 
-test("every move animation fits its turn, uses baked pictures, and hands both Pokémon back in shape", () => {
-  const { fx } = source.battle, room = TURN_MS - 3 * FILM_MS;
-  for (const move of FILM_MOVES) {
-    assert.ok(MOVES.includes(move), move);
-    const film = filmOf(move, 90, 45, room);
-    assert.ok(film.length > 4 && film.length * FILM_MS <= room, `${move}: ${film.length}`);
-    assert.ok(film.some(({ me, foe, sprites }) => sprites.length || me.x || foe.x || me.w !== 1 || foe.w !== 1), `${move} moves`);
-    for (const { me, foe, dim, sprites } of film) {
-      assert.ok([me.x, me.y, me.w, me.h, foe.x, foe.y, foe.w, foe.h, dim].every(Number.isFinite), move);
-      assert.ok(me.w > 0.5 && me.w < 1.6 && foe.h > 0.5 && foe.h < 1.6 && dim >= 0 && dim <= 1, move);
-      for (const { key, x, y, scale } of sprites) assert.ok((key === "line" || fx[key]) && [x, y].every(Number.isFinite) && scale > 0, `${move}: ${key}`);
+test("every move has the game's animation for both sides, whole, and it fits its turn", () => {
+  const { pics, backs, looks, films } = source.battle.films(), room = TURN_MS - 3 * FILM_MS;
+  assert.deepEqual(MOVES.filter((move) => !films[move]), []);
+  for (const [move, by] of Object.entries(films)) for (const byFoe of [false, true]) {
+    const film = { by, pics: looks, backs }, ms = filmMs(film, byFoe, room);
+    assert.ok(ms > 200 && ms <= room, `${move}: ${ms}`);
+    assert.equal(stepOf(film, byFoe, ms, room), null, "over");
+    for (let at = 0; at < ms; at += FILM_MS) {
+      const { mine, foe, sprites, dark, back, wave } = stepOf(film, byFoe, at, room);
+      assert.ok([mine, foe].every((m) => Object.values(m).every(Number.isFinite) && m.w >= 0 && m.alpha >= 0 && m.alpha <= 1), move);
+      assert.ok(Math.abs(dark) <= 1 && back !== undefined && (!wave || wave.file && wave.to > wave.from), move);
+      for (const { pic, x, y, scale, alpha } of sprites) assert.ok((pic[0] < 2 || pics[pic[0]]?.[0]) && [x, y].every(Number.isFinite) && scale >= 0 && alpha >= 0 && alpha <= 1, move);
     }
-    const shown = pickAttack("treecko", false, "a", [MOVES.indexOf(move)], 0);
-    assert.ok(shown.key === move && shown.name && shown.layers.length, `${move} also shows on the map`);
   }
-  assert.equal(filmOf("splash", 90, 45, room), null);
-  assert.equal(filmOf("constructor", 90, 45, room), null);
+  const shown = pickAttack("treecko", false, "a", [MOVES.indexOf("splash")], 0);
+  assert.ok(shown.key === "splash" && shown.layers.length, "on the map too, with an effect of its type");
   assert.ok(Object.values(MOVES_BY_TYPE).flat().every(({ layers }) => layers.length));
-  const wrap = filmOf("wrap", 90, 45, room);
-  assert.ok(wrap.some(({ foe }) => foe.w < 0.9 && foe.h > 1.05) && wrap.some(({ me }) => me.x > 4) && wrap.some(({ me }) => me.x < -4), "you circle while the foe is squeezed");
+});
+
+test("a film is read once, and a move without one says so", async () => {
+  let reads = 0;
+  const X = { art: { films: "battle/films" }, read: async (file) => { reads++; return file.endsWith("/ember.json") ? '{"by":[[],[]]}' : null; } };
+  assert.equal(await new Promise((done) => { assert.equal(filmOf(X, "ember", () => done(filmOf(X, "ember").by.length)), false); filmOf(X, "ember"); }), 2);
+  assert.equal(await new Promise((done) => { filmOf(X, "missing", () => done(filmOf(X, "missing"))); }), null);
+  assert.equal(reads, 2);
+  assert.equal(filmOf({ art: {} }, "tackle"), null, "art baked before there were films");
+});
+
+test("a Gym battle plays in the game's order, and its HP and result are the battle's", () => {
+  const mine = [mon("swampert", 14, ["water_gun"])], foes = L.LEAGUE[0].party;
+  const battle = B.fight(mine, foes, lcg(5)), beats = B.beatsOf({ ...battle, mine, foes }, "館主 Roxanne", () => 1000);
+  assert.deepEqual(beats.slice(0, 4).map(({ kind, by }) => [kind, by]).slice(0, 3), [["intro", undefined], ["send", "foe"], ["send", "mine"]]);
+  assert.equal(beats.filter(({ kind }) => kind === "move").length, battle.rounds.length);
+  assert.equal(beats.filter(({ kind }) => kind === "faint").length, battle.rounds.filter(({ fainted }) => fainted).length);
+  beats.forEach((beat, i) => { if (i) assert.equal(beat.at, beats[i - 1].at + beats[i - 1].len); });
+  const hits = beats.filter(({ kind }) => kind === "hit"), landed = battle.rounds.filter(({ missed }) => !missed);
+  assert.deepEqual(hits.map((b) => b[b.by === "mine" ? "foe" : "mine"].hp), landed.map(({ hp }) => hp));
+  assert.ok(hits.every((b) => b[b.by === "mine" ? "foe" : "mine"].was >= b[b.by === "mine" ? "foe" : "mine"].hp));
+  assert.ok(beats.at(-1).kind === "end" && beats.at(-1).text.includes(battle.won ? "打贏了" : "沒有能戰鬥"));
 });

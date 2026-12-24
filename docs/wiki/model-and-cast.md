@@ -91,8 +91,10 @@ Pokémon belong to the player and sessions only borrow them.
 - `league.js` holds the 道館 tab's rules. `LEAGUE` is the eight Gym Leaders, the Elite Four and Wallace, in order,
   with their Emerald parties from `editions/battle-data.js`. `challenge()` sends the whole party. A win pays 1.5× EXP for each foe
   through the usual sharing (`reward()`), the Badge and a fixed prize, once. After a loss the party rests (`gym.rest`) until any task is done.
-- The result is saved on the press. The tab then plays `rounds` back at 500 ms each (`sceneAt()`), can skip, and goes straight
-  to the result without animations.
+- The result is saved on the press. The tab then plays it back as in the game: `beatsOf()` (`battle.js`) turns `rounds` into timed beats
+  (the leader's portrait, Pokémon sent out, a move, the hit, a faint, the end) and `replay()` (`pokemon.js`) draws the beat of the moment
+  with `battleScene()` and `hpBox()` (`battle-scene.js`) and the message box. The eight Gyms share one hall; the Elite Four and Wallace have their own.
+  It can be skipped, and goes straight to the result without animations. The films are read before it starts, for at most 1.5 s.
 - `node tools/battle-balance.mjs` prints how often a fair party beats each leader. At Roxanne's levels it wins about 68%, five
   levels lower 6%, fifteen higher 100%.
 - Trainers on the road use the same `fight()`; see [Overworld & Weather](overworld-and-weather.md).
@@ -100,13 +102,15 @@ Pokémon belong to the player and sessions only borrow them.
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which
   settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.
-- Attack effects change every `TURN_MS` (3 s, `attacks.js`) by the clock, so World, Party, Sanctuary and the battle screen show the same move; `redrawEachTurn()` (`kit.js`) redraws them. `pickAttack()` goes through the attacks a Pokémon knows; one without its own effect borrows one of its type, and moves that do no damage are left out.
+- Attack effects change every `TURN_MS` (3 s, `attacks.js`) by the clock, so World, Party, Sanctuary and the battle screen show the same move; `redrawEachTurn()` (`kit.js`) redraws them. `pickAttack()` goes through the attacks a Pokémon knows; one without its own effect borrows one of its type.
   Limit: a foe on water that no view has drawn is settled from the land pool.
-- **The game's own animations (`move-films.js`):** Twenty moves play on the battle screen as in Emerald: one generator per move, after
-  `data/battle_anim_scripts.s` and `src/battle_anim_*.c`, run at 60 steps a second into a film with a picture every `FILM_MS` (50 ms).
-  One longer than a turn plays faster. `BattleView` redraws itself only while a film plays, and squeezes a sprite as 16 strips, because
-  pictures keep their proportions. Views can't turn a picture either: Low Kick pushes the foe instead of tilting it. World and Party keep
-  the small effects, and `STATUS_MOVES` (`attacks.js`) has one for each filmed move that does no damage. Other moves show the small effect everywhere.
+- **The game's own animations (`move-films.js`):** Every move plays in the battle scenes as in Emerald, whichever side uses it.
+  `tools/move-films/record.sh` runs pokeemerald's own animation code natively and writes where each picture is in every third game frame to
+  `tools/editions/emerald-films.json.gz` (no pictures in it); the bake makes one `battle/films/<move>.json` each, read on first use by `filmOf()`.
+  One longer than its turn plays faster. `BattleView` redraws itself only while a film plays. Views can't turn a picture, so turned ones are
+  baked, and a squeezed Pokémon is 16 strips. World and Party keep the small effects, of the move or its type.
+  Left out: a Pokémon tilting (it is scaled instead), colour changes on Pokémon and pictures, the metal shine, layers cut to a Pokémon's outline,
+  the first turn of two-turn moves, and sound.
 
 ## Levels & Evolutions
 

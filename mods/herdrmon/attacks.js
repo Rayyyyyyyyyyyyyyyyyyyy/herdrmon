@@ -5,7 +5,6 @@ import { monTypes } from "./editions/pokedex.js";
 import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
 import { MOVE_NAMES } from "./editions/names.js";
-import { FILM_MOVES } from "./move-films.js";
 import { hash } from "./shiny.js";
 
 export const MOVES_BY_TYPE = {
@@ -274,7 +273,7 @@ export const MOVES_BY_TYPE = {
   ],
 };
 
-// Moves that do no damage, for the map and the party; the battle screen plays the game's own (move-films.js).
+// Moves that do no damage, for the map and the party; the battle scenes play the game's own (move-films.js).
 const wave = (bg, y, p) => ({ x: [24, 48], y, w: 3, h: 9, r: 2, bg, o: [1, -0.1], p, e: "linear" });
 const STATUS_MOVES = {
   leer: [{ x: 40, y: 10, w: 3, h: 9, r: 1, bg: "#f8e050", o: [-0.5, 1.5], p: 480 }, { x: 37, y: 13, w: 9, h: 3, r: 1, bg: "#f8f8f8", o: [-0.5, 1.5], p: 480 }],
@@ -298,10 +297,10 @@ const ANIMATED = new Map([
 export const TURN_MS = 3000;
 export const turnAt = (now) => Math.floor(now / TURN_MS);
 
-/** A move's own effect, or for one without that does damage or has a film, an effect of its type. */
+/** A move's own effect, or for one without, an effect of its type. */
 function effectOf(index) {
-  const key = MOVES[index], own = ANIMATED.get(key), [type, power] = MOVE_STATS[index] ?? [];
-  if (own || !(power || FILM_MOVES.includes(key)) || !MOVES_BY_TYPE[type]) return own;
+  const key = MOVES[index], own = ANIMATED.get(key), [type] = MOVE_STATS[index] ?? [];
+  if (own || !MOVES_BY_TYPE[type]) return own;
   return { key, type, ...MOVES_BY_TYPE[type][index % MOVES_BY_TYPE[type].length], name: MOVE_NAMES[key] };
 }
 

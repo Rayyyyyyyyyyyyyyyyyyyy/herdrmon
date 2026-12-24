@@ -2,9 +2,9 @@
 // replays `rounds`. Pure, and it leaves the Pokémon it is given untouched.
 // shortcut: no stat changes, status, abilities, weather or held items, and multi-hit moves hit once; add
 // them here when a leader's strategy has to matter.
-import { statsOf } from "./growth.js";
+import { moveLabel, statsOf } from "./growth.js";
 import { MOVE_STATS, TYPE_CHART } from "./editions/battle-data.js";
-import { monTypes } from "./editions/pokedex.js";
+import { monLabel, monTypes } from "./editions/pokedex.js";
 
 export const TURN_CAP = 200;
 const PHYSICAL = new Set(["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel"]);
@@ -62,14 +62,41 @@ export function fight(mine, foes, rand16) {
   return { won: a.left.length > 0 && !b.left.length, rounds };
 }
 
-/** Who faces whom at rounds[i], once that attack has landed: { mine, foe }, each { mon, hp, maxHp }. */
-export function sceneAt({ rounds, mine, foes }, i) {
-  const now = rounds[i], side = (by, list) => {
-    const slot = now.by === by ? now.slot : now.targetSlot, maxHp = statsOf(list[slot])[0];
-    const hit = rounds.slice(0, i + 1).filter((other) => other.by !== by && other.targetSlot === slot).at(-1);
-    return { mon: list[slot], hp: hit?.hp ?? maxHp, maxHp };
+/**
+ * A battle as the game shows it: beats in order, { kind, by, at, len, text, round, mine, foe }, times in ms. `mine` and `foe`
+ * are who is out, { mon, hp, maxHp, was }, `was` the HP before this beat; null when nobody is. `title` is the
+ * opponent's, and `moveMs(round)` how long a move is shown.
+ */
+export function beatsOf({ won, rounds, mine, foes }, title, moveMs) {
+  const beats = [], out = { mine: null, foe: null }, lists = { mine, foe: foes };
+  let at = 0;
+  const beat = (kind, len, text, more = {}) => {
+    beats.push({ kind, at, len, text, mine: out.mine && { ...out.mine }, foe: out.foe && { ...out.foe }, ...more });
+    at += len;
+    for (const who of [out.mine, out.foe]) if (who) who.was = who.hp;
   };
-  return { mine: side("mine", mine), foe: side("foe", foes) };
+  const send = (by, slot) => {
+    const mon = lists[by][slot], [maxHp] = statsOf(mon);
+    out[by] = { mon, hp: maxHp, was: maxHp, maxHp };
+    beat("send", 1100, by === "mine" ? `去吧！${monLabel(mon.species)}！` : `${title} 派出了 ${monLabel(mon.species)}！`, { by });
+  };
+  beat("intro", 1700, `${title} 要求對戰！`);
+  const on = {};
+  for (const round of rounds) {
+    const { by, slot, targetSlot, move, missed, effect, fainted, hp } = round, other = by === "mine" ? "foe" : "mine";
+    const facing = { [by]: slot, [other]: targetSlot }, nameOf = (side) => `${side === "foe" ? "對手的 " : ""}${monLabel(out[side].mon.species)}`;
+    for (const side of ["foe", "mine"]) if (on[side] !== facing[side]) { on[side] = facing[side]; send(side, facing[side]); }
+    const used = `${nameOf(by)} 使出了 ${move == null ? "掙扎" : moveLabel(move)}！`;
+    beat("move", missed ? 700 : moveMs(round), used, { by, round });
+    if (missed) { beat("miss", 900, "沒有打中！", { by }); continue; }
+    out[other].hp = hp;
+    beat("hit", effect === 1 ? 700 : 1100, effect > 1 ? "效果絕佳！" : effect < 1 ? "效果不太好……" : used, { by, round });
+    if (!fainted) continue;
+    beat("faint", 1000, `${nameOf(other)} 倒下了！`, { by: other });
+    out[other] = null;
+  }
+  beat("end", 2000, won ? `打贏了 ${title}！` : "已經沒有能戰鬥的寶可夢了……");
+  return beats;
 }
 
 /** A battle the World plays for a fixed time, small enough to share. `mon` is set when it isn't the agent's own. */

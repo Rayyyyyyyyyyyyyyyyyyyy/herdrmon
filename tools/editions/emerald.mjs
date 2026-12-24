@@ -1,4 +1,7 @@
 // Where Emerald's art comes from in the pokeemerald decompilation.
+import { readFileSync } from "node:fs";
+import { posix } from "node:path";
+import { gunzipSync } from "node:zlib";
 import ed, { speciesOf } from "../../mods/herdrmon/editions/emerald.js";
 import { isWaterMon } from "../../mods/herdrmon/editions/pokedex.js";
 import { isTerrainTile } from "../../mods/herdrmon/scene-choreography.js";
@@ -113,21 +116,14 @@ export function assertRequiredMapWalks(manifest, edition = ed) {
   return true;
 }
 
-// Pictures of the move animations (mods/herdrmon/move-films.js): frame size, `step` px between frames when they
-// overlap, `flip` for the same frames again mirrored, `ink` to paint a mask.
-const MOVE_FX = {
-  impact: { file: "impact.png", w: 32, h: 32 }, scratch: { file: "scratch.png", w: 32, h: 32 },
-  sharp_teeth: { file: "sharp_teeth.png", w: 64, h: 64, flip: "hv" }, hands_and_feet: { file: "hands_and_feet.png", w: 32, h: 32 },
-  rocks: { file: "rocks.png", w: 32, h: 32 }, flying_dirt: { file: "flying_dirt.png", w: 32, h: 16 },
-  purple_ring: { file: "gold_ring.png", pal: "purple_ring.pal", w: 16, h: 32 }, leer: { file: "leer.png", w: 32, h: 32 },
-  small_bubbles: { file: "small_bubbles.png", w: 16, h: 16 }, water_impact: { file: "water_impact.png", w: 32, h: 32 },
-  spark: { file: "spark_0.png", pal: "spark.pal", w: 8, h: 16, step: 8 }, spark_h: { file: "spark_h.png", pal: "spark.pal", w: 32, h: 16 },
-  leaf: { file: "leaf.png", w: 16, h: 16 }, focus_energy: { file: "focus_energy.png", w: 16, h: 32 },
-  pink_cloud: { file: "pink_cloud.png", w: 32, h: 32 }, tag_hand: { file: "tag_hand.png", w: 32, h: 32, flip: "h" },
-  blue_star: { file: "blue_star.png", w: 32, h: 32 }, noise_line: { file: "noise_line.png", w: 32, h: 32, flip: "v" },
-  spotlight: { file: "spotlight.png", w: 64, h: 64, ink: [255, 248, 200] },
-};
-const MOVE_BACKDROPS = { sandstorm: "sandstorm_brew", in_air: "in_air" };
+// Every move's animation as tools/move-films recorded it, and the pictures it needs.
+export const readFilms = () => JSON.parse(gunzipSync(readFileSync(new URL("./emerald-films.json.gz", import.meta.url))));
+const films = readFilms(), ANIMS = "graphics/battle_anims";
+const LEAGUE_ART = { ...Object.fromEntries(["roxanne", "brawly", "wattson", "flannery", "norman", "winona", "tate_and_liza", "juan"].map((key) => [key, `leader_${key}`])),
+  ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake"].map((key) => [key, `elite_four_${key}`])), wallace: "champion_wallace" };
+// Battle backgrounds: the folder and, where it isn't the folder's own, the palette. Gym leaders share one hall.
+const SCENES = { tall_grass: ["tall_grass"], water: ["water"], leader: ["building", "leader"],
+  ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake", "wallace"].map((key) => [key, ["stadium", key]])) };
 
 export default {
   ...ed,
@@ -147,9 +143,10 @@ export default {
       "/graphics/bag/bag_male.png", "/graphics/bag/bag.pal", "/graphics/items/icons/", "/graphics/items/icon_palettes/",
       "/graphics/pokemon_storage/wallpapers/", "!/graphics/pokemon_storage/wallpapers/icons/",
       "/graphics/pokemon_storage/hand_cursor.png",
-      ...["tall_grass", "water"].map((key) => `/graphics/battle_environment/${key}/`),
-      ...[...new Set(Object.values(MOVE_FX).flatMap(({ file, pal }) => [file, pal ?? file]))].map((file) => `/graphics/battle_anims/sprites/${file}`),
-      ...Object.values(MOVE_BACKDROPS).flatMap((name) => [`/graphics/battle_anims/backgrounds/${name}.png`, `/graphics/battle_anims/backgrounds/${name}.bin`]),
+      ...new Set(Object.values(SCENES).map(([dir]) => `/graphics/battle_environment/${dir}/`)),
+      ...new Set([...Object.values(films.pics).flat(2), ...films.backs.flat()].filter(Boolean).map((file) => posix.normalize(`/${ANIMS}/${file}`))),
+      ...Object.values(LEAGUE_ART).map((name) => `/graphics/trainers/front_pics/${name}.png`),
+      ...["healthbox_singles_opponent", "healthbox_singles_player", "hpbar"].map((name) => `/graphics/battle_interface/${name}.png`),
     ],
   },
   surfVariants: {
@@ -165,8 +162,8 @@ export default {
   // Bag screen (Files / Changes "Bag" styles): the Bag sprite sheet and item icons recoloured with
   // their own palettes. [icon, palette] per baked key.
   bag: { sheet: "graphics/bag/bag_male.png", pal: "graphics/bag/bag.pal", frame: 64 },
-  // The battle screen's backgrounds (battle-view.js).
-  battle: { dir: "graphics/battle_environment", scenes: ["tall_grass", "water"], animDir: "graphics/battle_anims", fx: MOVE_FX, backdrops: MOVE_BACKDROPS },
+  // The battle scenes (battle-scene.js): backgrounds, move animations, and who waits in the League.
+  battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
   // [frame, bg] tile counts are graphics_file_rules.mk's -num_tiles (null keeps the whole sheet).
   pc: {

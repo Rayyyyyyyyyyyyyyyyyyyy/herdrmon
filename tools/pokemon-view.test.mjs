@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import * as Attacks from "../mods/herdrmon/attacks.js";
+import * as Films from "../mods/herdrmon/move-films.js";
 import * as Battle from "../mods/herdrmon/battle.js";
 import * as League from "../mods/herdrmon/league.js";
 import * as Balls from "../mods/herdrmon/balls.js";
@@ -13,7 +15,7 @@ import * as Dex from "../mods/herdrmon/editions/pokedex.js";
 import * as Names from "../mods/herdrmon/editions/names.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 
-const code = readFileSync(new URL("../mods/herdrmon/pokemon.js", import.meta.url), "utf8")
+const code = ["battle-scene.js", "pokemon.js"].map((file) => readFileSync(new URL(`../mods/herdrmon/${file}`, import.meta.url), "utf8")).join("\n")
   .replace(/^import [\s\S]*?;\n/gm, "").replace("export default class", "globalThis.Pokemon = class").replace(/^export /gm, "");
 const NOON = new Date(2026, 11, 24, 12).getTime();
 const lcg = (seed = 1) => () => (seed = (Math.imul(seed, 0x41C64E6D) + 0x6073) >>> 0) >>> 16;
@@ -36,7 +38,7 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -137,18 +139,20 @@ const strong = (level) => {
   return { ...own, mons: { 1: lead } };
 };
 
-test("a Gym battle is saved on the press, plays back one attack at a time, and can be skipped", () => {
+test("a Gym battle is saved on the press, plays back the way the game shows it, and can be skipped", () => {
   const f = fixture({ own: strong(60), animate: true });
   f.click("hm-mon-tab-gym");
   assert.match(f.text(), /徽章 0 \/ 8.*Roxanne RUSTBORO CITY · 第 1 枚徽章.*要先打贏 Roxanne.*Wallace EVER GRANDE CITY · 冠軍/);
   assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
   f.click("hm-mon-challenge-roxanne");
   assert.ok(f.state.own.gym.badges.roxanne, "saved already");
-  assert.match(f.text(), /挑戰 Roxanne.*巨沼怪.*VS.*小拳石 Lv 12.*使用/);
-  assert.ok(f.find("hm-mon-hp-mine") && !f.find("hm-mon-gym-roxanne"));
-  let frames = 0;
-  play(f, 500, () => { if (f.find("hm-mon-hp-foe")) frames++; });
-  assert.ok(frames >= 2);
+  assert.match(f.text(), /館主 Roxanne 要求對戰！/);
+  assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-hp-mine") && !f.find("hm-mon-gym-roxanne"));
+  const seen = new Set();
+  play(f, 100, () => { if (f.find("hm-mon-fight")) seen.add(f.text()); if (f.find("hm-mon-hp-foe") && f.find("hm-mon-hp-mine")) seen.add("both"); });
+  const said = [...seen].join("\n");
+  assert.ok(seen.has("both"));
+  for (const line of ["派出了 小拳石！", "去吧！巨沼怪！", "巨沼怪 使出了 ", "對手的 小拳石 倒下了！", "打贏了 館主 Roxanne！"]) assert.ok(said.includes(line), line);
   assert.match(f.text(), /打贏了 Roxanne！得到.*徽章 1 \/ 8.*已取得徽章/);
   const saved = f.state.own;
   f.click("hm-mon-challenge-brawly");

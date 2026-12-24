@@ -14,7 +14,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { checking, props, shared } from "herdr";
-import { edition, frame, frameT, registerOverlay, unregisterOverlay } from "./kit.js";
+import { battleBox, edition, frame, frameT, registerOverlay, unregisterOverlay } from "./kit.js";
 import Bar from "./bar.js";
 import Party, { PartyHead } from "./party.js";
 import World from "./world.js";
@@ -34,13 +34,6 @@ import Sanctuary from "./sanctuary.js";
 import Emulator, { EmuBar } from "./emu.js";
 import Bag from "./bag.js";
 import BattleView from "./battle-view.js";
-
-/** The battle screen's message box: a red frame, thick at the sides, around the terminal's green. */
-const battleBox = (t, fill) => [
-  div().absolute().left(0).right(0).top(0).bottom(0).bg("#4a4152"),
-  div().absolute().left(2).right(2).top(2).bottom(2).rounded(14).bg("#d54a39"),
-  div().absolute().left(t - 2).right(t - 2).top(6).bottom(6).rounded(11).bg(fill).border(2).border_color("#838b8b"),
-];
 
 class Frame {
   init(pr, X) { this.X = X; this.side = pr.side ?? "top"; this.battle = !!pr.battle; }

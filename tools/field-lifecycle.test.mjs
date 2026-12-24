@@ -16,6 +16,7 @@ import * as Roster from "../mods/herdrmon/roster.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as League from "../mods/herdrmon/league.js";
 import * as Story from "../mods/herdrmon/story.js";
+import { FILM_MS } from "../mods/herdrmon/move-films.js";
 
 const source = (name) => readFileSync(new URL(`../mods/herdrmon/${name}.js`, import.meta.url), "utf8");
 const role = (name, globals) => runInNewContext(source(name)
@@ -51,7 +52,7 @@ function flatten(node) {
 const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join("\n");
 const noop = () => {};
 function fieldFixture({ demo = false, check = false } = {}) {
-  const sharedState = new Map(), after = [];
+  const sharedState = new Map(), after = [], every = new Set();
   const state = { now: 100, anim: true, cast: [], focus: "a", edges: [], ready: true };
   const X = { dir: ".", trainers: ["lass", "camper"], towns: [{ key: "town" }], locations: [{ key: "arena", name: "Arena", interior: true },
     { key: "gym", name: "Gym", interior: true }], frameN: () => 1,
@@ -61,7 +62,8 @@ function fieldFixture({ demo = false, check = false } = {}) {
   balls: Object.fromEntries(Object.keys(Balls.BALL_WEIGHTS).map((ball) => [ball, `${ball}.png`])),
   ballFrame: { w: 16, h: 16, closed: 0, half: 1, open: 2 } } };
   const cx = { notify: noop, stop_propagation: noop, spawn: noop, focus_handle: () => ({ focus: () => { state.keyboard = "dialogue"; } }),
-    timer: { after: (ms, fn) => { after.push({ ms, fn }); return { cancel: noop }; }, every: noop } };
+    timer: { after: (ms, fn) => { after.push({ ms, fn }); return { cancel: noop }; },
+      every: (ms, fn) => { const task = { ms, fn, cancel: () => every.delete(task) }; every.add(task); return task; } } };
   let walkSet = new Set();
   const spots = (people) => ({ out: Object.fromEntries(people.map((p, i) => [p.address, {
     x: p.x ?? 2 + i * 3, y: p.y ?? 7, trainerSpot: { x: 2 + i * 3, y: 8 },
@@ -81,7 +83,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     upper: (v) => String(v ?? "").toUpperCase(), clip: (s) => s, uiFont: () => "", uiSz: (n) => n, pxSz: (n) => n,
     frameT: () => 16, textWindow: (_x, _n, content) => div().child(content),
     shared: (k) => sharedState.get(k), setShared: (k, v) => { assert.equal(demo || check, false); sharedState.set(k, v); },
-    checking: () => check, animOn: () => state.anim, animPref: () => state.anim, blockShown: () => true,
+    checking: () => check, animOn: () => state.anim && !state.hidden, animPref: () => state.anim, blockShown: () => !state.hidden, FILM_MS, readAhead: (_x, files) => files.map((file) => div().id("ahead").child(file)),
     window: () => ({ visible: true }), focused: () => ({ space: state.space ?? "s", terminal: state.focus }), settings: () => ({}),
     props: () => ({}), spaces: () => [{ id: state.space ?? "s", active: true }], terminals: () => [], panes: () => [],
     machines: () => [{ name: "remote", layout: state.ready ? "ready" : "loading" }], setAgentOrder: noop,
@@ -110,7 +112,12 @@ function fieldFixture({ demo = false, check = false } = {}) {
     return view;
   };
   let nodes = [];
-  return { state, sharedState, cx, make, X, walk(set) { walkSet = set; }, render(view, at = state.now) {
+  return { state, sharedState, cx, make, X, walk(set) { walkSet = set; }, /** Timers that repeat this often go off. */ tick(ms, at) {
+    state.now = at;
+    const due = [...every].filter((task) => task.ms === ms);
+    for (const task of due) task.fn(cx);
+    return due.length;
+  }, render(view, at = state.now) {
     state.now = at;
     nodes = flatten(view.render(cx));
   }, id: (id) => nodes.find((n) => n.props.id === id), paint: (color) => nodes.some((n) => n.props.bg === color),
@@ -795,6 +802,103 @@ test("nobody from the story stands in a demo, a check, off the roads or before a
   const old = storyRoad(newGame());
   delete old.X.art.walkers.prof_birch;
   assert.equal(seen(old), "路上的訓練家 · 點一下對戰");
+});
+
+/** The road just after event 8-2 was read to its end, at 10000. The film shows picture 0 twice, then 1, 2 and so on. */
+const afterSky = (change = () => {}) => {
+  const at = Story.STORY.findIndex(({ id }) => id === "8-2"), badges = Object.fromEntries(League.LEAGUE.slice(0, 7).map(({ key }) => [key, 1]));
+  const f = storyRoad({ ...newGame(), story: at, gym: { badges, rest: false } });
+  f.X.art.rayScene = { dir: "ray-scene", w: 240, h: 112, frames: [0, ...Array.from({ length: 199 }, (_, i) => i)] };
+  change(f);
+  const world = f.open(0);
+  f.visit(world, 0);
+  f.read(world, 9000);
+  f.state.now = 10000;
+  f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+  assert.equal(f.state.roster.story, at + 1, "saved before the first picture");
+  f.render(world, 10000);
+  return { ...f, world, playing: () => f.has("hm-film"), picture: () => textOf(f.id("hm-film")), back: () => {
+    assert.ok(!f.has("hm-film") && f.has("hm-map") && f.has("hm-player"), "back on the road");
+    assert.equal(f.tick(FILM_MS, f.state.now), 0, "nothing goes on in the background");
+    assert.equal(f.id("hm-rival").props.tooltip, "水梧桐與赤焰松 · 點一下說話", "the story goes on");
+  } };
+};
+
+test("reading 8-2 plays Rayquaza's cutscene over the World, once, and leads back to the road", () => {
+  const f = afterSky(), { x, y } = f.world.player;
+  assert.ok(f.playing() && !f.has("hm-map") && !f.has("hm-dialogue"));
+  assert.equal(f.picture(), "./ray-scene/0.png");
+  f.render(f.world, 10000 + 10 * FILM_MS);
+  assert.equal(f.picture(), "./ray-scene/9.png");
+  const { left, top, w, h } = f.id("hm-film").props;
+  assert.ok(Math.abs(w / h - 240 / 112) < 0.01 && h === 320 && top === 0 && left === (1200 - w) / 2, "as large as fits, in the middle");
+  assert.equal(f.id("hm-world").props.bg, "#000000");
+  f.world.size = { width: 280, height: 400 };
+  f.render(f.world);
+  assert.ok(f.id("hm-film").props.w === 280 && f.id("hm-film").props.top > 100, "bars above and below in a narrow World");
+  assert.equal(f.state.keyboard, undefined, "the terminal keeps the keyboard");
+  assert.equal(f.tick(FILM_MS, 10600), 1, "it goes on by itself");
+  f.render(f.world, 10000 + 199 * FILM_MS);
+  assert.ok(f.playing(), "to its last picture");
+  f.render(f.world, 10000 + 200 * FILM_MS);
+  f.back();
+  assert.deepEqual([f.world.player.x, f.world.player.y], [x, y]);
+  f.open(30000);
+  assert.ok(!f.playing(), "a reload doesn't play it again");
+});
+
+test("the cutscene reads its pictures a little ahead, not all at once", () => {
+  const f = afterSky(), ahead = flatten(f.world.render(f.cx)).filter((n) => n.props.id === "ahead").map(textOf);
+  assert.ok(ahead.includes("ray-scene/1.png"));
+  assert.ok(ahead.length >= 10 && ahead.length <= 40, `${ahead.length} pictures`);
+});
+
+test("the cutscene ends at a click, in another space, with the World hidden, and when an agent starts to wait", () => {
+  for (const id of ["hm-world", "hm-film-skip"]) {
+    const f = afterSky();
+    f.id(id).props.on_click(null, f.cx);
+    f.render(f.world, 10050);
+    f.back();
+  }
+  const moved = afterSky();
+  moved.state.space = "other";
+  moved.state.focus = "b";
+  moved.render(moved.world, 10050);
+  assert.ok(!moved.playing());
+  moved.state.space = "s";
+  moved.state.focus = "a";
+  moved.render(moved.world, 10100);
+  moved.back();
+
+  const hidden = afterSky();
+  hidden.state.hidden = true;
+  hidden.tick(FILM_MS, 10050);
+  hidden.state.hidden = false;
+  hidden.render(hidden.world, 10100);
+  hidden.back();
+
+  const blocked = { status: "blocked", rawStatus: "blocked" }, own = person("a", { status: "idle", focused: true });
+  const called = afterSky((f) => { f.state.cast = [own, person("b", { ...blocked, space: "other" })]; });
+  called.render(called.world, 10050);
+  assert.ok(called.playing(), "one that waited all along doesn't end it");
+  called.state.cast = [own, person("b", { status: "idle", space: "other" })];
+  called.render(called.world, 10100);
+  called.state.cast = [own, person("b", { ...blocked, space: "other" })];
+  called.render(called.world, 10150);
+  called.back();
+});
+
+test("there is no cutscene without animations or its pictures, nor after any other event", () => {
+  const still = afterSky((f) => { f.state.anim = false; }), old = afterSky((f) => { delete f.X.art.rayScene; });
+  for (const f of [still, old]) f.back();
+  const f = storyRoad(newGame());
+  f.X.art.rayScene = { dir: "ray-scene", w: 240, h: 112, frames: [0, 1, 2] };
+  const world = f.open(0);
+  f.visit(world, 0);
+  f.read(world, 9000);
+  f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+  f.render(world, 9500);
+  assert.ok(!f.has("hm-film") && f.has("hm-map"));
 });
 
 test("a battle with a trainer needs three tiles in a line, and takes four", () => {

@@ -31,6 +31,8 @@ import { monLabel } from "./editions/pokedex.js";
 import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, restingTeam, wildInGrass } from "./roster.js";
 import { battleRival, rivalOn } from "./league.js";
 import { finishStory, storyOn } from "./story.js";
+import { FILM_MS } from "./move-films.js";
+import { readAhead } from "./battle-scene.js";
 import { playedBattle } from "./battle.js";
 import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
@@ -56,6 +58,7 @@ const FLY_TOTAL_MS = FLY_SWOOP_MS + FLY_JUMP_MS + FLY_DEPART_MS;
 const SWIMMER_ARRIVAL_MS = 480;
 const DOOR_FADE_MS = 260;
 const DOOR_RUN_DELAY_MS = 120;
+const FILM_AHEAD = 20; // pictures of the cutscene read before they are on: a second's worth
 const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
@@ -181,6 +184,7 @@ export default class World {
     this.ray = null;
     this.visible = window()?.visible !== false;
     this.player = null;  // { spaceId, townKey, targetAddr, x, y, face, mode, path, stepMs, startedAt, tx, ty, endFace }
+    this.film = null;    // Rayquaza's cutscene while it plays: { at, spaceId, waiting, timer }
     this.doorFade = null; // { startedAt, until } for interior map changes
     this.animTimer = null;
     this.evoPeople = [];
@@ -1420,7 +1424,48 @@ export default class World {
   startStory(walkTo, story, now) {
     walkTo.rival = null;
     this.showDialogue({ text: story.text, story: story.id, allowInSplit: true, focusAddress: undefined,
-      choices: [{ id: "ok", label: "好", onSelect: () => saveRoster(finishStory(roster(), story.id)) }] }, null, { now });
+      choices: [{ id: "ok", label: "好", onSelect: (cx) => {
+        const own = roster(), next = finishStory(own, story.id);
+        saveRoster(next);
+        if (story.film && next !== own) this.startFilm(cx);
+      } }] }, null, { now });
+  }
+
+  /** Rayquaza's cutscene, over the whole World. The event is saved by now, so however it ends it never plays again. */
+  startFilm(cx) {
+    if (!this.X.art.rayScene || !animOn("world")) return;
+    this.film = { at: Date.now(), spaceId: this.dialogueContext.spaceId, waiting: null, timer: cx.timer.every(FILM_MS, (c) => {
+      c.notify();
+      if (!animOn("world")) this.endFilm(); // a hidden World isn't drawn, so renderFilm() can't
+    }) };
+  }
+
+  endFilm() {
+    this.film?.timer.cancel();
+    this.film = null;
+  }
+
+  /** What is on now; null once it is over, in another space, or as soon as an agent begins to wait for you. */
+  renderFilm(spaceId, people, now) {
+    const { film } = this;
+    if (!film) return null;
+    const { dir, w, h, frames } = this.X.art.rayScene, at = Math.floor((now - film.at) / FILM_MS), file = (n) => `${dir}/${n}.png`;
+    const waiting = people.filter((p) => (p.rawStatus ?? p.status) === "blocked").map((p) => p.address);
+    const called = film.waiting && waiting.some((address) => !film.waiting.includes(address));
+    film.waiting = waiting;
+    if (called || at >= frames.length || spaceId !== film.spaceId || !animOn("world")) {
+      this.endFilm();
+      return null;
+    }
+    const zoom = Number(settings()?.zoom ?? 1) || 1, vw = this.size.width / zoom, vh = this.size.height / zoom, s = Math.min(vw / w, vh / h);
+    const skip = (_e, cx) => { this.endFilm(); cx.notify(); };
+    return div().id("hm-world").relative().size_full().overflow_hidden().bg("#000000").cursor_pointer().on_click(skip)
+      .on_size_change((size, cx) => { this.size = size; cx.notify(); })
+      .children(readAhead(this.X, frames.slice(at + 1, at + 1 + FILM_AHEAD).map(file)))
+      .child(div().id("hm-film").absolute().left((vw - w * s) / 2).top((vh - h * s) / 2).w(w * s).h(h * s)
+        .child(image(`${this.X.dir}/${file(frames[at])}`).w(w * s).h(h * s)))
+      .child(div().id("hm-film-skip").absolute().right(10).bottom(10).px(8).py(4).bg("#000000b0").border(2).border_color(P.gold)
+        .hover((e) => e.bg(P.pick)).on_click(skip).child(txt("略過", { size: 13, color: P.paper, shadow: P.line })));
   }
 
   renderRival(rival, visit) {
@@ -1766,6 +1811,8 @@ export default class World {
     }
     if (this.demoSelectedAddr) regionList = localList = localList.map((p) => ({ ...p, focused: p.address === this.demoSelectedAddr }));
     if (!this.demo) setAgentOrder(localList.filter((p) => p.kind === "agent").map((p) => p.address));
+    const film = this.renderFilm(spaceId, regionList, now);
+    if (film) return film;
     const assignedTowns = this.demo ? {} : towns(X, allSpaces, gitStore.snapshot(), ps);
     const townInfo = this.demo ? demoTown(X) : (assignedTowns[spaceId] ?? X.towns[0]);
     const focusedAddress = fs?.terminal ?? localList.find((person) => person.focused)?.address ?? null;

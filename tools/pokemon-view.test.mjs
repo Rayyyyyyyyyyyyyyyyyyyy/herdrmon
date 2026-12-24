@@ -62,7 +62,7 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
   let root;
   const draw = () => { root = view.render(cx); return flatten(root); };
   const find = (id) => draw().find((n) => n.props.id === id);
-  return { state, view, X, find, text: () => { draw(); return textOf(root); }, tip: (id) => find(id).props.tooltip,
+  return { state, view, X, globals, find, text: () => { draw(); return textOf(root); }, tip: (id) => find(id).props.tooltip,
     ids: (prefix) => draw().map((n) => n.props.id).filter((id) => id?.startsWith(prefix)),
     key(key) { draw(); root.props.on_key_down({ key }, cx); }, hand: () => { const { left, top } = find("hm-mon-hand").props; return [left, top]; },
     can: (id) => !!find(id)?.props.on_click, click(id) { const node = find(id); assert.ok(node?.props.on_click, `${id} can be clicked`); node.props.on_click({}, cx); } };
@@ -368,10 +368,11 @@ test("an egg is a picture in all three tabs, or the word with older art", () => 
 test("a move's tooltip has its type, power, accuracy and text, also when one has to go", () => {
   assert.deepEqual(MOVES.filter((key) => !MOVE_TEXT[key]), []);
   const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);
-  const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "thunder_wave", "swift", "pound"].map(move), learn: [], ...extra } } } });
+  const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "disable", "swift", "swords_dance"].map(move), learn: [], ...extra } } } });
   const f = withMoves();
-  assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75\n將長長的尾巴/);
-  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 100[\s\S]*麻痺[\s\S]*不會用到這招/);
+  assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75 · PP 20\n將長長的尾巴/);
+  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 55 · PP 20[\s\S]*這裡還不支援這招$/);
+  assert.doesNotMatch(f.tip("hm-mon-move-0") + f.tip("hm-mon-move-3"), /不支援/);
   assert.match(f.tip("hm-mon-move-2"), /命中 必中/);
   const full = withMoves({ learn: [move("twister")] });
   assert.match(full.tip("hm-mon-learn"), /^龍捲風 · 龍/);
@@ -440,6 +441,11 @@ test("a Gym battle is played turn by turn, saved once decided, shown the way the
   f.click("hm-mon-skip");
   assert.match(f.text(), /要求對戰.*巨沼怪 要做什麼？/);
   assert.equal(f.state.own, saved, "nothing is decided yet");
+  const [first] = f.ids("hm-mon-fight-move-").filter((id) => f.can(id)), pp = () => /PP (\d+)\/(\d+)/.exec(textOf(f.find(first))).slice(1).map(Number);
+  const [left, full] = pp();
+  f.click(first);
+  f.click("hm-mon-skip");
+  assert.deepEqual([left, pp()], [full, [full - 1, full]]);
   battleOn(f);
   assert.match(f.text(), /打贏了 藤樹.*徽章 2 \/ 8/);
   assert.equal(Object.keys(f.state.own.gym.badges).length, 2);
@@ -480,6 +486,64 @@ test("you can switch Pokémon; leaving keeps the battle, and giving up is a loss
   f.click("hm-mon-fight-quit");
   assert.ok(f.state.own.gym.rest);
   assert.match(f.text(), /挑戰 杜娟 輸了/);
+});
+
+test("status moves show their story with and without animations, and the HP box shows the status", () => {
+  const own = strong(60), move = (key) => MOVES.indexOf(key), moves = ["toxic", "swords_dance", "disable"].map(move);
+  for (const animate of [true, false]) {
+    const f = fixture({ own: { ...own, mons: { 1: { ...own.mons[1], moves } } }, animate }), seen = new Set();
+    const go = (key) => { f.click(`hm-mon-fight-move-${move(key)}`); if (animate) play(f, 100, () => seen.add(f.text())); else seen.add(f.text()); };
+    f.state.random = 0;
+    f.click("hm-mon-tab-gym");
+    f.click("hm-mon-challenge-roxanne");
+    play(f, 100);
+    assert.ok(!f.can(`hm-mon-fight-move-${move("disable")}`));
+    assert.match(f.tip(`hm-mon-fight-move-${move("disable")}`), /這裡還不支援這招$/);
+    go("swords_dance");
+    go("toxic");
+    const said = [...seen].join("\n");
+    for (const line of ["巨沼怪 的攻擊大幅提高了！", "對手的 小拳石 中了劇毒！", "對手的 小拳石 受到了毒的傷害！"]) assert.ok(said.includes(line), `${line} ${animate}`);
+    assert.equal(textOf(f.find("hm-mon-hp-foe-status")), "劇毒");
+    assert.ok(!f.find("hm-mon-hp-mine-status"));
+  }
+});
+
+test("the 道具 menu in a battle takes the item from the newest save first, and only then uses it", () => {
+  const own = { ...strong(20), items: { super_potion: 2, full_heal: 1, rare_candy: 3 } }, f = fixture({ own });
+  f.state.random = 0;
+  f.click("hm-mon-tab-items");
+  assert.ok(!f.can("hm-mon-use-super_potion") && f.can("hm-mon-use-rare_candy"));
+  f.click("hm-mon-tab-gym");
+  f.click("hm-mon-challenge-roxanne");
+  f.click("hm-mon-fight-items");
+  assert.deepEqual(f.ids("hm-mon-fight-item-"), ["hm-mon-fight-item-super_potion", "hm-mon-fight-item-full_heal"]);
+  assert.ok(!f.can("hm-mon-fight-item-super_potion"), "nobody is hurt");
+  const me = f.view.fight.battle.mine.team[0];
+  me.hp = 5;
+  f.click("hm-mon-fight-item-super_potion");
+  assert.match(f.text(), /好傷藥要用在哪隻身上/);
+  f.click("hm-mon-fight-back");
+  f.click("hm-mon-fight-item-super_potion");
+  const { saveRoster } = f.globals;
+  f.globals.saveRoster = () => { throw new Error("no room"); };
+  assert.throws(() => f.click("hm-mon-fight-to-0"), /no room/);
+  assert.equal(me.hp, 5, "not saved, not used");
+  f.globals.saveRoster = saveRoster;
+  f.state.own = { ...f.state.own, log: [...f.state.own.log, { n: 99, text: "meanwhile", at: 0 }] };
+  f.click("hm-mon-fight-to-0");
+  assert.match(f.text(), /對 巨沼怪 使用了 好傷藥！體力回復了 \d+ 點！ 對手的 /);
+  assert.deepEqual([f.state.own.items.super_potion, f.state.own.log.at(-1).text], [1, "meanwhile"]);
+  assert.ok(f.can(f.ids("hm-mon-fight-move-")[0]), "back to the moves");
+  f.click("hm-mon-fight-items");
+  me.hp = 5;
+  f.click("hm-mon-fight-item-super_potion");
+  const { super_potion, ...rest } = f.state.own.items, turns = f.view.fight.battle.rounds.length;
+  f.find("hm-mon-fight-to-0");
+  const node = f.find("hm-mon-fight-to-0");
+  f.state.own = { ...f.state.own, items: rest };
+  node.props.on_click({}, { notify() {} });
+  assert.deepEqual([me.hp, f.view.fight.battle.rounds.length], [5, turns], "gone from the save meanwhile: refused");
+  assert.match(f.text(), /好傷藥已經用完了/);
 });
 
 test("throwing at everyone leaves a legendary alone; it can be tried again until its throws run out", () => {

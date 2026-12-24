@@ -14,10 +14,10 @@ import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
 import { MOVE_TEXT } from "./editions/move-text.js";
 import {
-  BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, eggBlock, forMon, fromDaycare, hasRoster, itemName,
-  itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
+  BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, eggBlock, forBattle, forMon, fromDaycare, hasRoster, itemName,
+  itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam, useUp,
 } from "./roster.js";
-import { beatSound, beatsOf, movesOf, mustSwitch, onField, opening, takeTurn, wonBattle } from "./battle.js";
+import { AILMENTS, beatSound, beatsOf, helps, movesOf, mustSwitch, onField, opening, supports, takeTurn, wonBattle } from "./battle.js";
 import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
@@ -54,12 +54,12 @@ const button = (id, text, onClick, { on = true, active = false, danger = false, 
   .child(label(text, { size: 11.5 }));
 
 const dateOf = (at) => { const d = new Date(at); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
-/** A move's tooltip: what the battles here use, then the game's own description. */
-function moveTip(move) {
-  const [type, power, accuracy] = MOVE_STATS[move] ?? [];
+/** A move's tooltip for `species`: what the battles here use, then the game's own description. */
+function moveTip(move, species) {
+  const [type, power, accuracy, pp] = MOVE_STATS[move] ?? [];
   if (!type) return null;
-  return [`${moveLabel(move)} · ${TYPE_LABELS[type]}`, `威力 ${power || "—"} · 命中 ${accuracy || "必中"}`, MOVE_TEXT[MOVES[move]],
-    power ? "" : "（這裡的對戰只算威力，不會用到這招）"].filter(Boolean).join("\n");
+  return [`${moveLabel(move)} · ${TYPE_LABELS[type]}`, `威力 ${power || "—"} · 命中 ${accuracy || "必中"} · PP ${pp}`, MOVE_TEXT[MOVES[move]],
+    supports(species, move) ? "" : "這裡還不支援這招"].filter(Boolean).join("\n");
 }
 const aboutMon = (own, mon) => mon.egg ? `蛋 · 還要 ${mon.egg} 個任務`
   : `${[`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, genderMark(mon), `Lv ${mon.level}`].filter(Boolean).join(" ")}${onDuty(own, mon.id) ? " · 上場中" : ""}`;
@@ -375,7 +375,7 @@ export default class Pokemon {
     const battle = startChallenge(this.own, leader.key);
     this.note = battle ? null : "現在不能這麼做。";
     if (!battle) return cx.notify();
-    this.fight = ongoing = { leader, battle, won: null, news: [], beats: null, recap: null, party: false, quitting: false };
+    this.fight = ongoing = { leader, battle, won: null, news: [], beats: null, recap: null, menu: null, item: null, quitting: false };
     this.score();
     this.show(opening(battle), null);
   }
@@ -384,6 +384,13 @@ export default class Pokemon {
   choose(action, cx) {
     const { battle, won } = this.fight, out = onField(battle);
     if (won != null || this.beat()) return;
+    if (action.item) {
+      if (!helps(battle, action.item, action.to)) return;
+      // Gone from the save before it works, so a restart doesn't bring it back.
+      const next = useUp(this.own = roster(), action.item);
+      this.save(next, cx, { refused: `${itemName(action.item)}已經用完了。` });
+      if (next === this.own) return;
+    }
     const rounds = takeTurn(battle, action, rand16);
     battle.rounds.push(...rounds);
     this.decide(wonBattle(battle), cx);
@@ -406,7 +413,7 @@ export default class Pokemon {
       const film = this.filmFor(round);
       return film ? Math.max(700, filmMs(film, round.by === "foe", MOVE_MS)) : 900;
     });
-    Object.assign(mine, { beats, at: Date.now(), heard: null, recap: null, party: false, quitting: false });
+    Object.assign(mine, { beats, at: Date.now(), heard: null, recap: null, menu: null, item: null, quitting: false });
     if (!animPref()) return this.skip(this.cx);
     const tick = (c) => {
       if (this.closed || this.fight !== mine || mine.beats !== beats) return;
@@ -481,23 +488,28 @@ export default class Pokemon {
       both.flatMap(({ species, moves }) => moves.map((move) => this.filmFor({ species, move }, ready))));
   }
 
-  /** Your turn: a move, another Pokémon, or giving up. */
+  /** Your turn: a move, another Pokémon, an item, or giving up. */
   command() {
-    const X = this.X, { leader, battle, party, quitting, recap } = this.fight, { mine, foe } = onField(battle), fallen = mustSwitch(battle);
+    const X = this.X, { leader, battle, menu, item, quitting, recap } = this.fight, { mine, foe } = onField(battle), fallen = mustSwitch(battle);
     const { team, out } = battle.mine, usable = movesOf(battle), row = () => div().flex().flex_wrap().items_center().gap(6);
     const set = (change) => (_e, cx) => { Object.assign(this.fight, change); cx.notify(); };
     const box = (side, who) => who ? [hpBox(X, `hm-mon-hp-${side}`, who, who.hp, side === "mine", SCENE)] : [];
-    const move = (id) => { const [type, power] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id) }).w(380); };
-    const choices = fallen || party
-      ? [row().children(team.map(({ mon, hp, stats }, at) => div().w(250).flex().items_center().gap(4).child(icon(X, mon.species, false, `hm-mon-fight-i-${at}`, 1, mon.shiny))
-        .child(button(`hm-mon-fight-to-${at}`, `${monLabel(mon.species)} Lv${mon.level} · ${hp}/${stats[0]}`, (_e, cx) => this.choose({ to: at }, cx), { on: hp > 0 && at !== out, tip: mon.moves.map(moveLabel).join("、") }))))]
+    const move = (id, i) => { const [type, power, , pp] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"} · PP ${team[out].pp[i]}/${pp}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id, team[out].mon.species) }).w(380); };
+    const bag = Object.keys(ITEMS).filter((key) => forBattle(key) && this.own.items[key] > 0);
+    const choices = !fallen && menu === "items" && !item
+      ? [bag.length ? row().children(bag.map((key) => button(`hm-mon-fight-item-${key}`, `${itemName(key)} ×${this.own.items[key]}`, set({ item: key }), { on: team.some((_, at) => helps(battle, key, at)), tip: ITEMS[key].text })))
+        : label("沒有對戰用的道具。完成任務時會撿到。")]
+      : fallen || menu
+      ? [row().children(team.map(({ mon, hp, stats, status }, at) => div().w(250).flex().items_center().gap(4).child(icon(X, mon.species, false, `hm-mon-fight-i-${at}`, 1, mon.shiny))
+        .child(button(`hm-mon-fight-to-${at}`, `${monLabel(mon.species)} Lv${mon.level} · ${hp}/${stats[0]}${status ? ` · ${AILMENTS[status.kind].label}` : ""}`, (_e, cx) => this.choose(item ? { item, to: at } : { to: at }, cx), { on: item ? helps(battle, item, at) : hp > 0 && at !== out, tip: mon.moves.map(moveLabel).join("、") }))))]
       : [row().children(team[out].mon.moves.map(move)).children(usable[0] == null ? [button("hm-mon-fight-struggle", "掙扎", (_e, cx) => this.choose({ move: null }, cx))] : [])];
     return this.arena(battleScene(X, { id: "hm-mon-fight", place: this.hall(leader), mine: mine?.mon ?? null, foe: foe.mon, s: SCENE, anim: animPref() })
       .children(box("foe", foe)).children(box("mine", mine)).children(readAhead(X, this.pictures(battle))),
     [...(recap ? [label(recap, { size: 11, color: "#d4e8fc" }).whitespace_normal()] : []),
       div().flex().items_center().gap(6)
-        .child(div().flex_1().min_w(0).child(txt(fallen ? "要派出哪隻寶可夢？" : party ? "要換哪隻上場？會用掉這一回合。" : `${monLabel(team[out].mon.species)} 要做什麼？`, { size: 16, color: P.paper, shadow: "#183038" })))
-        .children(fallen ? [] : [button("hm-mon-fight-party", party ? "返回" : "寶可夢", set({ party: !party, quitting: false }))])
+        .child(div().flex_1().min_w(0).child(txt(fallen ? "要派出哪隻寶可夢？" : item ? `${itemName(item)}要用在哪隻身上？會用掉這一回合。` : menu === "items" ? "要用哪個道具？" : menu ? "要換哪隻上場？會用掉這一回合。" : `${monLabel(team[out].mon.species)} 要做什麼？`, { size: 16, color: P.paper, shadow: "#183038" })))
+        .children(fallen ? [] : menu ? [button("hm-mon-fight-back", "返回", set({ menu: item ? menu : null, item: null, quitting: false }))]
+          : [button("hm-mon-fight-party", "寶可夢", set({ menu: "party", quitting: false })), button("hm-mon-fight-items", "道具", set({ menu: "items", quitting: false }))])
         .child(button("hm-mon-fight-quit", quitting ? "確定認輸？" : "認輸", (_e, cx) => {
           if (!quitting) return set({ quitting: true })(_e, cx);
           this.decide(false, cx);
@@ -538,7 +550,7 @@ export default class Pokemon {
   items(own, mon) {
     const mine = Object.keys(ITEMS).filter((key) => own.items[key] > 0);
     return div().flex().flex_col().gap(5)
-      .child(label(`完成任務時會撿到道具。點「給牠」就用在右邊的 ${mon ? nameOf(mon) : "寶可夢"} 身上。`, { size: 11, color: "#d4e8fc" }))
+      .child(label(`完成任務時會撿到道具。點「給牠」就用在右邊的 ${mon ? nameOf(mon) : "寶可夢"} 身上，「對戰用」的留到道館對戰時用。`, { size: 11, color: "#d4e8fc" }))
       .when(!mine.length, (e) => e.child(label("還沒有道具。")))
       .children(mine.map((key) => div().id(`hm-mon-it-${key}`).flex().items_center().gap(8).px(8).py(5).bg(P.seaHi).border(2).border_color(P.line).rounded(4)
         .child(div().flex_1().min_w(0).child(label(`${ITEMS[key].name} × ${own.items[key]}`)).child(label(`${ITEMS[key].kind} · ${ITEMS[key].text}`, { size: 10.5, color: "#d4e8fc" })))
@@ -642,11 +654,11 @@ export default class Pokemon {
       .child(line(`努力值合計 ${effort} / 510 · 親密度 ${mon.friendship} / 255 · 美麗 ${mon.beauty}`))
       .child(div().flex().items_center().gap(6).child(line(`攜帶：${mon.item ? itemName(mon.item) : "無"}`)).when(!!mon.item, (e) => e.child(act("take", "取下", takeItem))))
       .when(mon.learn.length > 0, (e) => e.child(div().p(6).bg(P.pickLo).rounded(4).flex().flex_col().gap(4)
-        .child(div().id("hm-mon-learn").tooltip(moveTip(mon.learn[0])).child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
+        .child(div().id("hm-mon-learn").tooltip(moveTip(mon.learn[0], mon.species)).child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
         .child(act("skip", "放棄學習", (r, id) => decideMove(r, id, null)))))
       .child(div().flex().flex_wrap().gap(4).children(mon.moves.map((move, slot) => mon.learn.length
-        ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot), { tip: moveTip(move) })
-        : div().id(`hm-mon-move-${slot}`).px(7).py(3).bg(P.slot).rounded(4).tooltip(moveTip(move)).child(label(moveLabel(move), { size: 11.5 })))))
+        ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot), { tip: moveTip(move, mon.species) })
+        : div().id(`hm-mon-move-${slot}`).px(7).py(3).bg(P.slot).rounded(4).tooltip(moveTip(move, mon.species)).child(label(moveLabel(move), { size: 11.5 })))))
       .children(this.hints(mon.species).map(line))
       .child(line(`蛋群 ${growthOf(mon.species).groups.map((key) => GROUP_NAMES[key]).join("、")}`))
       .child(line(`${MET[mon.met.how]} · ${dateOf(mon.met.at)} · 當時 Lv ${mon.met.level}`));

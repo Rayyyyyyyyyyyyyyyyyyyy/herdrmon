@@ -419,6 +419,13 @@ test("same-name updater sync removes stale package files but preserves injected 
     assert.equal(fs.existsSync(path.join(dst, "stale.js")), false);
     assert.equal(fs.readFileSync(path.join(dst, "gpui-kit.d.ts"), "utf8"), "injected");
     assert.equal(fs.readFileSync(path.join(dst, ".claude", "local"), "utf8"), "keep");
+
+    const past = new Date(1000);
+    for (const file of ["main.js", "nested/asset.txt"]) fs.utimesSync(path.join(dst, file), past, past);
+    fs.writeFileSync(path.join(src, "main.js"), "two");
+    syncDir(src, dst);
+    assert.equal(fs.readFileSync(path.join(dst, "main.js"), "utf8"), "two", "same size, new content");
+    assert.equal(fs.statSync(path.join(dst, "nested", "asset.txt")).mtimeMs, 1000, "unchanged files are not rewritten");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

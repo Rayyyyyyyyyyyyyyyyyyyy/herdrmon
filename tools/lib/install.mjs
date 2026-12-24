@@ -289,7 +289,9 @@ function ensureDestinationDir(boundary, target) {
 
 function copyPackageFile(boundary, source, target) {
   assertSafeWrite(boundary, target);
-  const stat = rejectSymlink(target);
+  const stat = rejectSymlink(target), from = lstatSync(source);
+  // Herdr reloads the whole mod on every write, and too many reloads can exhaust its script memory.
+  if (stat?.isFile() && stat.size === from.size && stat.mode === from.mode && readFileSync(source).equals(readFileSync(target))) return;
   if (stat) removeDestination(boundary, target);
   copyFileSync(source, target, constants.COPYFILE_EXCL);
 }

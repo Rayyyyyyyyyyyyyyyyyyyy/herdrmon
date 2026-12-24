@@ -182,7 +182,7 @@ function bakeMap(entry, layouts, bucket) {
     if (inside && WATER_BEHAVIORS.has(b)) water.push([tx, ty]);
     else if (inside && (collision !== 0 || !(ltype === 0 && hasL1))) ground.push([tx, ty]);
     if (ed.surfVariants && inside && collision === 0 && SURF_BEHAVIORS.has(b)) rawSurf.set(`${tx},${ty}`, [tx, ty]);
-    if (collision === 0 && WALK_BEHAVIORS.has(b) && !(ltype === 0 && hasL1 && b !== 120)) {
+    if (collision === 0 && (WALK_BEHAVIORS.has(b) || entry.walkOn?.includes(b)) && !(ltype === 0 && hasL1 && b !== 120)) {
       rawWalk.set(`${tx},${ty}`, [tx, ty, GRASS_BEHAVIORS.has(b) ? 1 : 0]);
     }
   }

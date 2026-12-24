@@ -110,6 +110,20 @@ test("art schema validation requires every declared scene map and the managed re
   assert.equal(artManifestCurrent(schema.replace('"ground":', ""), edition), false);
   assert.equal(artManifestCurrent(schema.replace("pinned-revision", ""), edition), false);
   assert.equal(artManifestCurrent(schema.replace("pinned-revision", ""), edition, { requireRevision: false }), true);
+  assert.equal(artManifestCurrent(schema, edition, { hasAsset: (file) => file !== "locations/house.png" }), false, "a map's picture is gone");
+});
+
+test("each map of the story is baked, and its two people stand face to face where the game has the speaker", () => {
+  const stages = STORY.filter(({ place }) => place).map(({ id, look, place }) => [id, look, emerald.locations.find(({ key }) => key === place)]);
+  // The speaker's own place in the game's map.json, in tiles of the whole layout.
+  assert.deepEqual(stages.map(([id, look, { layout, crop: [x, y], scene: { anchors: { speaker } } }]) => [id, look, layout, speaker[0] + x, speaker[1] + y]), [
+    ["4", "maxie", "LAYOUT_MT_CHIMNEY", 13, 6],
+    ["7-1", "archie", "LAYOUT_MT_PYRE_SUMMIT", 23, 6],
+    ["8-1", "archie", "LAYOUT_SEAFLOOR_CAVERN_ROOM9", 9, 42],
+  ]);
+  for (const [id, , { scene: { anchors: { speaker, player } } }] of stages) {
+    assert.equal(Math.abs(speaker[0] - player[0]) + Math.abs(speaker[1] - player[1]), 1, id);
+  }
 });
 
 test("every item you can own has a picture", () => {

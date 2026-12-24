@@ -123,7 +123,7 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
       }
     }
   }
-  if ((edition.locations ?? []).some(({ key }) => !text.includes(`"file":"locations/${key}.png"`))) return false;
+  if ((edition.locations ?? []).some(({ key }) => !text.includes(`"file":"locations/${key}.png"`) || !hasAsset(`locations/${key}.png`))) return false;
   if ((edition.locations ?? []).some(({ scene }) => scene?.kind && !text.includes(`"kind":"${scene.kind}"`))) return false;
   if ((edition.locations ?? []).some(({ scene }) => scene?.choreography
     && !text.includes(`"kind":"${scene.kind}","choreography":true`))) return false;

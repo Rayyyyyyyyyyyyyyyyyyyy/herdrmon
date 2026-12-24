@@ -7,19 +7,14 @@
     19
   ],
   "theme": "Herdrmon-Emerald",
-  "colors": {
-    "background": "#10241e00",
-    "canvas": "#18684000"
-  },
   "font": "Andale Mono",
   "ui_font": "JetBrains Mono",
   "terminal_padding": [
     8,
     8
   ],
-  "window_blur": true,
   "terminal_opacity": 0,
-  "background": "#30303000",
+  "background": "#303030",
   "preview": "layouts/herdrmon.svg",
   "children": [
     {
@@ -91,8 +86,7 @@
             }
           },
           "min": 40,
-          "max": 40,
-          "background": "#303030"
+          "max": 40
         },
         {
           "id": "middle",
@@ -121,8 +115,7 @@
                       "edition": "emerald",
                       "side": "top"
                     }
-                  },
-                  "background": "#303030"
+                  }
                 },
                 {
                   "id": "arena-row",
@@ -142,13 +135,18 @@
                           "edition": "emerald",
                           "side": "left"
                         }
-                      },
-                      "background": "#303030"
+                      }
                     },
                     {
                       "id": "main",
                       "type": "block",
-                      "background": "#10241eb8",
+                      "background": {
+                        "gradient": [
+                          "#1b4478",
+                          "#102c54"
+                        ],
+                        "angle": 180
+                      },
                       "content": {
                         "tab": "active",
                         "pane": {
@@ -164,7 +162,7 @@
                             "position": "top",
                             "reveal": "always"
                           },
-                          "background": "#10241e00",
+                          "background": "#10305800",
                           "border": {
                             "width": 2,
                             "color": "#303030"
@@ -192,8 +190,7 @@
                           "edition": "emerald",
                           "side": "right"
                         }
-                      },
-                      "background": "#303030"
+                      }
                     }
                   ]
                 },
@@ -210,8 +207,7 @@
                       "edition": "emerald",
                       "side": "bottom"
                     }
-                  },
-                  "background": "#303030"
+                  }
                 }
               ]
             },
@@ -271,8 +267,7 @@
                     }
                   ]
                 }
-              ],
-              "background": "#10241e"
+              ]
             }
           ],
           "min": 200
@@ -290,14 +285,20 @@
               "role": "world",
               "edition": "emerald"
             }
-          },
-          "background": "#303030"
+          }
         }
       ],
       "divider": {
         "width": 4,
-        "color": "#303030",
+        "color": "#30303000",
         "hover": "#f87050"
+      },
+      "background": {
+        "gradient": [
+          "#2a6098",
+          "#183c68"
+        ],
+        "angle": 180
       }
     }
   ],

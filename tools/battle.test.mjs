@@ -20,7 +20,9 @@ const stats = (move) => MOVE_STATS[MOVES.indexOf(move)];
 test("battle data matches Emerald, and saved move indexes still name the same moves", () => {
   assert.equal(MOVE_STATS.length, MOVES.length);
   assert.equal(createHash("sha1").update(MOVES.slice(0, 334).join()).digest("hex"), "8304d1559aded3f50bf5f29418d53cfb689b0bac", "saves hold these indexes: only append");
-  assert.deepEqual(stats("flamethrower"), ["fire", 95, 100]);
+  assert.deepEqual(stats("flamethrower"), ["fire", 95, 100, 15, "burn_hit"]);
+  assert.deepEqual(stats("will_o_wisp"), ["fire", 0, 75, 15, "will_o_wisp"]);
+  assert.ok(MOVE_STATS.every(([, , , pp, effect]) => pp > 0 && /^[a-z0-9_]+$/.test(effect)));
   assert.deepEqual(["growl", "fissure", "dragon_rage", "dream_eater", "solar_beam", "hyper_beam", "explosion", "fly"].map((move) => stats(move)[1]),
     [0, 0, 0, 0, 60, 75, 125, 35], "no usable damage, then moves worth half");
   const types = new Set(POKEDEX.flatMap(monTypes));
@@ -67,6 +69,15 @@ test("a fight goes in order to the last one standing, always ends, and changes n
   assert.deepEqual(B.fight([], foes, lcg(1)), { won: false, rounds: [] });
   const stall = B.fight([mon("shuckle", 100, ["growl"])], [mon("shuckle", 100, ["growl"], { evs: [255, 0, 255, 0, 0, 0] })], () => 1);
   assert.ok(stall.rounds.length <= 2 * B.TURN_CAP && !stall.won);
+});
+
+test("battles nobody steers stay as they were: attacks alone, and the same seed gives the same rounds", () => {
+  const rand16 = lcg(1), seen = createHash("sha1"), pool = [...new Set(Object.values(ROAD_WILD).flat())];
+  for (let i = 0; i < 60; i++) for (const { party } of L.LEAGUE) {
+    const mine = party.map(({ level }) => L.grownMon(pool[rand16() % pool.length], Math.min(100, level + i % 9), rand16));
+    seen.update(JSON.stringify(B.fight(mine, party, rand16)));
+  }
+  assert.equal(seen.digest("hex"), "b7341e8fb20c419b818c9cbb5256494761ce74ae", "recorded before status moves and PP");
 });
 
 const START = Date.UTC(2026, 11, 24), env = (seed = 1) => ({ at: START, hour: 15, rand16: lcg(seed) });

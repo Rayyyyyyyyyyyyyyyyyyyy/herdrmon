@@ -39,7 +39,7 @@ Finishing a turn changes the emote and possibly the level, not field presence.
 is different from turn `status: "done"`. Recalled entries remain available in TEAM and inspectors.
 Hook children have their own background/finish signals, including a `finishedAt` on error.
 
-## Your Own Pokémon (`roster.js`, `growth.js`, `league.js`, `battle.js`, `pokemon.js`)
+## Your Own Pokémon (`roster.js`, `growth.js`, `league.js`, `story.js`, `battle.js`, `pokemon.js`)
 
 Until a starter is chosen, everything below under *Levels & Evolutions* applies as before. Afterwards
 Pokémon belong to the player and sessions only borrow them.
@@ -115,6 +115,11 @@ Pokémon belong to the player and sessions only borrow them.
 - `node tools/battle-balance.mjs` prints how often a fair party beats each leader. At Roxanne's levels it wins about 68%, five
   levels lower 6%, fifteen higher 100%. It uses `fight()`, so it knows nothing of status moves or items.
 - Trainers on the road still battle by themselves, with `fight()`; see [Overworld & Weather](overworld-and-weather.md).
+- **The story (`story.js`):** `STORY` is Emerald's main plot in 15 events: `{ id, chapter, after, look, name, text }`. The lines are
+  those of `docs/story-lines.md`; a test compares them. The save counts the events read (`story`), so new ones may only go at the
+  end. `nextStory()` gives the next one once you have a starter and have beaten `after` (a `LEAGUE` key), and `finishStory()`
+  moves on only from that one. Nothing depends on it: Gyms open as before, and an old save starts at the prologue.
+  The 道館 tab says whom to look for or whom to beat first. The speakers stand on the [road](overworld-and-weather.md).
 - `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `ROAD_WILD`).
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which

@@ -58,6 +58,11 @@ These core rules govern the overworld and are kept consistent across enhancement
   no Pokémon are drawn; on arrival `battleRival()` sends the party members not in the middle of a task and saves the result, and the grass battle's
   picture plays. A win pays 1.5× EXP and an item, a loss costs nothing, and either way they leave (`rivals`). If nobody is free they
   only say so. Off in demos, checks and scene maps.
+- **The story on the road (`storyOn()` in `story.js`, `startStory()`):** While the player has a story event to read, its speaker
+  stands there instead of a trainer, on whatever wild road the space is on. `rivalAt()`, `visitRival()` and `renderRival()` serve
+  both; the player walks right up to a speaker, and on arrival the dialogue box opens. Reading to the last page and pressing 好
+  counts; closing it (a press on the ground, another space or map) doesn't, and they stay to tell it again. A speaker without a
+  baked walker doesn't appear, and trainers stand there as before. See [Model & Cast](model-and-cast.md) for the events.
 - **Townsfolk arrivals (`syncTownsfolkFlies()`, `renderTownspersonFly()`):** Dry shells still use the `1650 ms` Gen 3 Fly sequence; wet shells fade with `water_surfacing` for `480 ms`. Both gate greetings until arrival, or complete immediately with reduced motion. Space switches baseline pre-existing residents.
 
 ## Pokémon, Wild, Crashed KO & Sub-agent Rendering

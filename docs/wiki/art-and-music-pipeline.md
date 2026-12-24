@@ -57,6 +57,7 @@ Supports three soundtrack formats:
 - `tools/gallery-audit.mjs` verifies required gallery paths (including the layout SVG), layout/theme JSON, preview metadata, exact `RECIPE.md` heading order and first-install conflict target list, all 19 canonical roles, CRLF-safe canonical MIT licensing, bundled font licenses, and the absence of tracked generated art/music/cache/emulator output. `tools/install.test.mjs` protects same-name update, neighboring-target preservation, destination symlink refusal/containment, destination resolution, argument policy, and private soundtrack discovery.
 - The installer rebakes Emerald art when the manifest lacks `itemVer: 1` or any `items/*.png` / `bag/bag.png`, or `pcVer: 1` or any `pc/*.png`, or `battleVer: 3` or any `battle/*.png`, `battle/trainers/*.png` or `battle/films/*.json`.
 - The installer also rebakes Emerald art when `artManifestCurrent()` cannot find `ballVer: 2`, `ballFrame`, `iconWhite`, `ball_open`, or any declared ball sheet, or if a ball sheet or flash PNG is missing on disk.
+- It also rebakes when the walker of anyone in the story (`story` in `tools/editions/emerald.mjs`, from `STORY`) is missing.
 - Emerald art must have `walkVer: 3` and six-column facing metadata and PNGs for **both** Groudon
   and Kyogre; older bakes are stale. Tests check the sheet and mirrored PNG crops.
 - For editions with `surfVariants`, `artManifestCurrent()` requires `surfVer: 1`, shore arrays and

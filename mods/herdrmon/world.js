@@ -32,8 +32,8 @@ import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMo
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, strollAt, strollFoeSpot } from "./field.js";
-import { fieldMapOf, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
+import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, roadExits, strollAt, strollFoeSpot } from "./field.js";
+import { ROADS_KEY, fieldMapOf, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
 import { walkerCols, walkerFrames } from "./walker-frames.js";
@@ -57,6 +57,7 @@ let greetingStorageFailed = false;
 
 const GRASS_ODDS = 9;      // Emerald: a rate of 20 in tall grass is 1 step in 9
 const GRASS_BATTLE_MS = 3600;
+const OPPOSITE = { left: "right", right: "left", up: "down", down: "up" };
 const foeLabel = (foe) => `野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} Lv ${foe.level}`;
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx?.stop_propagation?.();
@@ -188,7 +189,8 @@ export default class World {
     this.prevShell = {}; // address -> { status, focused }
     this.shellOutcome = {}; // address -> { kind: "success" | "failure", at, fromSentAt, autoClearAt }
     this.hasWorkingShell = false;
-    this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight? }
+    this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight?, exit? }
+    this.entering = null; // just walked onto another road: { spaceId, mapKey, x, y }
     this.strollUntil = Infinity;
     this.strollFights = new Map(); // address -> { foe, at, spot, until }
     this.hasDotsEmote = false;
@@ -1237,6 +1239,7 @@ export default class World {
     endFace: forcedEndFace = null,
     terrain = "land",
     hidden = false,
+    entered = false,
   } = {}) {
     if (hidden) return null;
     const mapState = { spaceId, townKey, interior: !!interior };
@@ -1273,7 +1276,7 @@ export default class World {
 
     if (targetChanged) {
       if (!sameMap) {
-        const transition = sceneTransitionMode(
+        const transition = entered ? "door" : sceneTransitionMode(
           { spaceId: this.player.spaceId, mapKey: this.player.townKey, interior: this.player.interior },
           { spaceId, mapKey: townKey, interior },
         );
@@ -1284,7 +1287,7 @@ export default class World {
         } else {
           this.doorFade = { startedAt: now, until: now + DOOR_FADE_MS };
           const ex = Number(entrance?.x), ey = Number(entrance?.y);
-          const path = interior && Number.isFinite(ex) && Number.isFinite(ey)
+          const path = (interior || entered) && Number.isFinite(ex) && Number.isFinite(ey)
             ? (bfsPath(walkSet, ex, ey, tx, ty, entityTiles) ?? bfsPath(walkSet, ex, ey, tx, ty))
             : null;
           if (path && path.length > 1) {
@@ -1335,7 +1338,7 @@ export default class World {
   }
 
   /** A press on open ground sends the player there. Sprites stop their own presses first. */
-  walkPlayer({ local_position: at, bounds }, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters }, cx) {
+  walkPlayer({ local_position: at, bounds }, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters, exits = [] }, cx) {
     if (!at || !(bounds?.width > 0) || !this.player || this.player.mode === "fly") return;
     // The map's drawn width gives the tile size at any interface zoom.
     const tile = bounds.width / town.w;
@@ -1350,8 +1353,41 @@ export default class World {
     this.talkIntent = null;
     this.closeDialogue(null, { now: Date.now() });
     this.selectedSub = null;
-    this.walkTo = { spaceId, mapKey, address: target.address, ...to, met, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) };
+    this.walkTo = { spaceId, mapKey, address: target.address, ...to, met,
+      exit: met ? null : exits.find((tile) => tile.x === to.x && tile.y === to.y)?.side ?? null, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) };
     cx?.notify?.();
+  }
+
+  /** The player stands on the map's edge: the whole space moves to another road, picked at random. */
+  crossRoad({ spaceId, mapKey, exit }, spaceList, now, cx) {
+    this.walkTo = null;
+    const X = this.X, next = randomRoad(X, mapKey, rand16());
+    if (!next) return;
+    const live = new Set(spaceList.map(({ id }) => id));
+    const roads = Object.fromEntries(Object.entries(shared(ROADS_KEY) ?? {}).filter(([id]) => live.has(id)));
+    setShared(ROADS_KEY, { ...roads, [spaceId]: next });
+    // Come in from the opposite side where that road has one.
+    const all = roadExits(X.art.locations[next]), facing = all.filter(({ side }) => side === OPPOSITE[exit]);
+    const from = facing.length ? facing : all, gate = from[Math.floor(from.length / 2)];
+    this.entering = { spaceId, mapKey: next, x: gate?.x, y: gate?.y };
+    this.say(`來到 ${X.locations.find(({ key }) => key === next).name} 了！`, now);
+    cx.timer.after(16, (c) => c.notify());
+  }
+
+  /** One arrow for each gap in the map's edge. */
+  renderExits(exits, anim) {
+    const gaps = [];
+    for (const tile of [...exits].sort((a, b) => a.side.localeCompare(b.side) || a.x - b.x || a.y - b.y)) {
+      const gap = gaps.at(-1), last = gap?.at(-1);
+      if (last?.side === tile.side && Math.abs(last.x - tile.x) + Math.abs(last.y - tile.y) === 1) gap.push(tile);
+      else gaps.push([tile]);
+    }
+    return gaps.map((gap, i) => {
+      const { x, y, side } = gap[Math.floor(gap.length / 2)];
+      const arrow = div().id(`hm-exit-${i}`).absolute().left(x * T).top(y * T).w(T).h(T).flex().items_center().justify_center()
+        .child(txt({ left: "◀", right: "▶", up: "▲", down: "▼" }[side], { size: 16, color: P.gold, shadow: P.line }));
+      return anim ? arrow.loop("opacity", { from: 0.35, to: 1, period: 1200 }) : arrow;
+    });
   }
 
   /** The first grass step on the way where a wild Pokémon jumps out, or null. */
@@ -1654,7 +1690,7 @@ export default class World {
     let locationInfo = sceneId === "town" ? null : X.locations?.find((location) => location.key === locationKey);
     let sceneMap = locationInfo ? X.art.locations?.[locationInfo.key] : null;
     // The demo keeps its town: its cast is staged on Petalburg's tiles.
-    const field = this.demo ? { key: townInfo.key, map: X.art.towns[townInfo.key] } : fieldMapOf(X, townInfo);
+    const field = this.demo ? { key: townInfo.key, map: X.art.towns[townInfo.key] } : fieldMapOf(X, townInfo, shared(ROADS_KEY)?.[spaceId]);
     let town = sceneMap ?? field.map;
     let mapKey = sceneMap ? locationInfo.key : field.key;
     let interior = !!(sceneMap && locationInfo?.interior);
@@ -1809,6 +1845,8 @@ export default class World {
     // Another agent, map or scene calls the player back.
     if (this.walkTo && (frame || this.walkTo.spaceId !== spaceId || this.walkTo.mapKey !== mapKey || this.walkTo.address !== target?.address)) this.walkTo = null;
     const walkTo = targetSpot ? this.walkTo : null;
+    const entering = !frame && this.entering?.spaceId === spaceId && this.entering.mapKey === mapKey ? this.entering : null;
+    this.entering = null;
     const playerState = this.syncPlayer(
       spaceId,
       mapKey,
@@ -1821,7 +1859,8 @@ export default class World {
       now,
       cx,
       {
-        entrance: scenePlan?.entrance ?? town.scene?.anchors?.entrance ?? null,
+        entered: !!entering,
+        entrance: entering ?? scenePlan?.entrance ?? town.scene?.anchors?.entrance ?? null,
         endFace: frame?.player?.face ?? walkTo?.face ?? null,
         terrain: frame?.player?.terrain,
         hidden: !!frame?.playerHidden,
@@ -1834,6 +1873,9 @@ export default class World {
     if (walkTo?.met && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
       this.startGrassBattle(walkTo, now, cx);
       playerState.face = walkTo.face;
+    }
+    if (walkTo?.exit && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
+      this.crossRoad(walkTo, allSpaces, now, cx);
     }
     const fight = walkTo?.fight && now < walkTo.fight.until ? walkTo.fight : null;
     this.strollUntil = Infinity;
@@ -1973,6 +2015,10 @@ export default class World {
     if (playerState && target && playerState.mode !== "fly" && !frame?.playerHidden) {
       drawList.push({ kind: "player", y: playerState.y, p: target, ps: greetFace ? { ...playerState, face: greetFace } : playerState, look });
     }
+    // Only a road leads to other roads, and only when there is another one.
+    const walkable = playerState && target && targetSpot && !frame && !this.demo;
+    const exits = walkable && !sceneMap && randomRoad(X, mapKey, 0) ? roadExits(town) : [];
+    if (exits.length) drawList.push({ kind: "exits", y: -1 }); // on the ground, under everyone
     drawList.push(...strollBattles);
     if (fight) drawList.push({ kind: "grass-battle", y: fight.spots.mon.y, fight });
     for (const fx of this.ballState.fx.values()) drawList.push({ kind: "ball-fx", y: fx.spot.y, fx });
@@ -1994,13 +2040,13 @@ export default class World {
     const alreadyAlerting = new Set(emotes.filter(({ mood }) => mood === "exclamation").map(({ p }) => p.address));
     const ixCues = this.syncInteractionCues(ixDrawn, membership, links, alreadyAlerting, now, cx);
 
-    const walkable = playerState && target && targetSpot && !frame && !this.demo;
     const mapEl = div().id("hm-map").absolute().left(-camX).top(-camY).w(mw).h(mh)
-      .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters }, c)))
+      .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters, exits }, c)))
       .child(image(`${X.dir}/${town.file}`).absolute().left(0).top(0).w(mw).h(mh))
       .children(this.renderInteractionLinks(links, ixDrawn))
       .children(drawList.map((item) => item.kind === "player"
         ? this.renderPlayer(item.p, item.ps, item.look, anim)
+        : item.kind === "exits" ? div().absolute().left(0).top(0).children(this.renderExits(exits, anim))
         : item.kind === "scene-actor"
           ? this.renderSceneActor(scenePartner(item.sceneActor)
             ? { ...item.sceneActor, person: showPartner(item.sceneActor.person) } : item.sceneActor, anim)

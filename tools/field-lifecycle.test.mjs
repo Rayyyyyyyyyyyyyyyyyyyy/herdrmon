@@ -498,3 +498,33 @@ test("a strolling Pokémon meets a wild one, fights where it stands, and walks h
   assert.ok(f.state.roster.mons[id].exp > own.mons[id].exp);
   assert.equal(f.state.roster.duty["a:b"].foughtAt, begun);
 });
+
+test("walking off the edge takes the whole space to another road, in from the other side, and it stays there", () => {
+  const f = fieldFixture(), world = f.make("world");
+  delete world.syncPlayer;
+  f.walk(Field.walkSetOf(map()));
+  f.X.towns = [{ key: "town", route: "r1" }, { key: "two", route: "r2" }];
+  f.X.locations.push({ key: "r1", name: "ROUTE 1" }, { key: "r2", name: "ROUTE 2" });
+  Object.assign(f.X.art.locations, { r1: map(), r2: map() });
+  f.sharedState.set(Scenes.ROADS_KEY, { closed: "r1" });
+  f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle" })];
+  f.render(world, 0);
+  assert.equal(world.player.townKey, "r1");
+  assert.ok(f.has("hm-exit-0"));
+  f.id("hm-map").props.on_mouse_down({ local_position: { x: 119, y: 75 }, bounds: { width: 120, height: 120 } }, f.cx);
+  assert.equal(world.walkTo.exit, "right");
+  f.render(world, 1);
+  assert.equal(f.sharedState.get(Scenes.ROADS_KEY).s, undefined, "not before the player gets there");
+  f.render(world, 9000);
+  assert.deepEqual({ ...f.sharedState.get(Scenes.ROADS_KEY) }, { s: "r2" }, "closed spaces are dropped");
+  assert.match(world.messageAt(9000).text, /ROUTE 2/);
+  f.render(world, 9020);
+  assert.deepEqual([world.player.townKey, world.player.mode, world.player.path[0][0]], ["r2", "run", 0], "in from the left");
+  assert.ok(f.has("hm-a-p") && f.has("hm-b-p"));
+  f.render(world, 20000);
+  assert.deepEqual([world.player.townKey, world.player.x, world.player.y], ["r2", 2, 8]);
+  const reloaded = f.make("world");
+  delete reloaded.syncPlayer;
+  f.render(reloaded, 20001);
+  assert.equal(reloaded.player.townKey, "r2");
+});

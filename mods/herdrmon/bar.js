@@ -9,7 +9,7 @@ import { ackBlockedAgent, cast, demoSpaces, demoTown, effectiveSpaces, roster, s
 import { COLORWAY_KEYS, colorway } from "./appearance.js";
 import { gitStore, netEnabled } from "./git.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLE_KEY, panelChildId, panelChoice, readPanelStyle, panelShortcutPresentation, planBarTabs, readPanelState, resolveTabDrop, resolveTabSlotDrop, togglePanelChoice } from "./panels.js";
-import { fieldMapOf, resolveWorldView, resolveWorldWeather } from "./scenes.js";
+import { ROADS_KEY, fieldMapOf, resolveWorldView, resolveWorldWeather } from "./scenes.js";
 import { HOENN_MAP, SPACE_SORTS } from "./spaces.js";
 import { toggleSanctuarySpace } from "./sanctuary.js";
 import { GLOBAL_VIEW_KEY, normalizeGlobalView } from "./pc-model.js";
@@ -393,7 +393,7 @@ export default class Bar {
       ? { name: HOENN_MAP.destinations.sootopolis.name, sub: null }
       : worldView?.id === "legends"
         ? { name: "SOOTOPOLIS · LEGENDS", sub: null }
-        : worldView?.id === "town" ? { name: fieldMapOf(X, town).name, sub: null } : town;
+        : worldView?.id === "town" ? { name: fieldMapOf(X, town, shared(ROADS_KEY)?.[shown?.id]).name, sub: null } : town;
     const waiting = list.filter((p) => p.kind === "agent" && p.status === "blocked");
     const d = new Date(), clock = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     const n = X.frameN(), anim = animOn();

@@ -11,6 +11,7 @@
 | `herdrmon.partners` | `{ [programKey]: { kind: "mon", species, evolve? } \| { kind: "custom", file, name } }` | Custom per-agent sprites set in `Sprites`. |
 | `herdrmon.evolving` | `{ version: 1, entries: { [address]: { from, to, fromLevel, partnerKey, lineKey, at, cancelledAt? } } }` \| `null` | Short-lived tokens. World publishes before updating levels, records cancellation, and prunes expiry. `cast()` accepts only identity- and level-matched entries and does not write state. |
 | `herdrmon.everstone` | `{ version: 1, entries: { [address]: { species, partnerKey, lineKey, evolve: false, at } } }` \| `null` | Persistent per-terminal cancellation; Sprites clears affected entries when changing, toggling, or resetting a partner. |
+| `herdrmon.roads` | `{ [spaceId]: roadKey }` | The road a space walked to, written by `World.crossRoad()`, which also drops closed spaces. Missing or unknown: the road beside its town. |
 | `herdrmon.towns` | `{ [spaceId]: townKey }` | Stable town assignments managed by `towns()` / `assignTowns()`. |
 | `herdrmon.shut` | `string[]` | Collapsed worktree group keys (`w:<id>` or `g:<repo>`). |
 | `herdrmon.pinned` | `string[]` | Pinned space/repo keys shown first regardless of sort mode. |

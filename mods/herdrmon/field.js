@@ -580,6 +580,15 @@ export function nearestWalkable(map, x, y, blocked = new Set()) {
   return best;
 }
 
+/** Walkable tiles on the edge of the map, where the player can leave for another road. */
+export const roadExits = (map) => {
+  const [ox, oy, w, h] = map.town;
+  return map.walk.flatMap(([x, y]) => {
+    const side = x === ox ? "left" : x === ox + w - 1 ? "right" : y === oy ? "up" : y === oy + h - 1 ? "down" : null;
+    return side ? [{ x, y, side }] : [];
+  });
+};
+
 /** Room for a battle beside the player: your Pokémon next to them, the foe one or two tiles beyond it. */
 export function battleSpots(walkSet, { x, y }, blocked = new Set()) {
   const free = (tx, ty) => walkSet.has(keyOf(tx, ty)) && !blocked.has(keyOf(tx, ty));

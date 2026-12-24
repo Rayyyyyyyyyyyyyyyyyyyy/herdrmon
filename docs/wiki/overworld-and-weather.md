@@ -32,6 +32,10 @@ These core rules govern the overworld and are kept consistent across enhancement
   and moves the camera there. `walkTo` lives in the view and only replaces the trainer spot given to `syncPlayer()`; no
   terminal gains focus. Clicking a Pokémon or townsperson, switching agents or changing map or scene calls the player
   back. Sprites stop their own presses, so they never count as ground. Off in demos and scripted scenes.
+- **Walking to another road (`crossRoad()`):** `roadExits()` (`field.js`) finds the walkable tiles on a road's edge, each
+  gap marked with an arrow. Walking onto one moves the whole space to another road picked at random (`randomRoad()`),
+  entering from the opposite side where possible. `herdrmon.roads` keeps the choice for each space; its town, Gym, music
+  and Fly entry stay the same.
 - **Wild Pokémon in the grass (`meetOnPath()`, `startGrassBattle()`):** Each grass step of such a walk has Emerald's 1 in 9
   chance of an encounter, which ends the walk there. The first party member not in the middle of a task fights
   (`wildInGrass()` in `roster.js`), even if it rests with a session. `battleInGrass()` saves the usual EXP and items on

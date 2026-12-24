@@ -134,10 +134,22 @@ export function sceneLocationFor(locations, kind, { town = null, seed = "", avai
   return options[(h >>> 0) % options.length];
 }
 
-/** The map a space's field shows: the wild road beside its town, or the town in art baked without roads. */
-export function fieldMapOf(X, town) {
-  const road = X.locations?.find((location) => location.key === town.route), map = road && X.art.locations?.[road.key];
+/** { [spaceId]: road key }: where the player walked with that space. Missing: the road beside its town. */
+export const ROADS_KEY = "herdrmon.roads";
+const roadsOf = (X) => X.towns.map((town) => town.route).filter((key) => key && X.art.locations?.[key]);
+
+/** The map a space's field shows: the road it walked to, else the wild road beside its town, or the town
+ *  in art baked without roads. */
+export function fieldMapOf(X, town, walkedTo = null) {
+  const key = roadsOf(X).includes(walkedTo) ? walkedTo : town.route;
+  const road = X.locations?.find((location) => location.key === key), map = road && X.art.locations?.[road.key];
   return map ? { key: road.key, name: road.name, map } : { key: town.key, name: town.name, map: X.art.towns[town.key] };
+}
+
+/** Any other road, by chance; null when there is none. */
+export function randomRoad(X, current, roll) {
+  const roads = roadsOf(X).filter((key) => key !== current);
+  return roads.length ? roads[roll % roads.length] : null;
 }
 
 export function resolveWorldView({ regionCast = [], focusedAddress = null, spaceId = null, flyDestination = null, talk = [], now, index } = {}) {

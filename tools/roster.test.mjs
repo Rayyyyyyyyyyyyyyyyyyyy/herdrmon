@@ -4,6 +4,8 @@ import * as G from "../mods/herdrmon/growth.js";
 import * as R from "../mods/herdrmon/roster.js";
 import { GROWTH } from "../mods/herdrmon/editions/growth-data.js";
 import { POKEDEX, EVOLUTIONS } from "../mods/herdrmon/editions/pokedex.js";
+import emerald from "../mods/herdrmon/editions/emerald.js";
+import * as S from "../mods/herdrmon/scenes.js";
 import { evolutionDisplay, evolutionLineKey, everstoneFor, speciesAt, EVO_LEAD_MS } from "../mods/herdrmon/evolution.js";
 
 const lcg = (seed = 1) => () => (seed = (Math.imul(seed, 0x41C64E6D) + 0x6073) >>> 0) >>> 16;
@@ -341,4 +343,41 @@ test("a resting Pokémon's battle on a stroll pays once per five minutes, and ne
   const kept = step(R.readRoster(JSON.parse(JSON.stringify(first.roster))), [actor("a:t1", "idle")], envAt(START + 1000));
   assert.equal(R.battleOnStroll(kept, "a:t1", pool, env(START + 2000)), null, "a reload doesn't reset the wait");
   assert.ok(R.battleOnStroll(kept, "a:t1", pool, env(START + R.STROLL_BATTLE_GAP_MS)));
+});
+
+const ROADS = emerald.towns.map(({ route }) => route);
+const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries(ROADS.map((key) => [key, { key }])) } };
+const DAY = S.dayOf(new Date(2026, 11, 24, 15).getTime());
+/** A day without a swarm on `road`. */
+const quietDay = (road) => { let day = DAY; while (S.outbreakOn(HOENN, day).road === road) day++; return day; };
+
+test("each road has its own Pokémon, and together with swarms, evolution, eggs and legends they make 386", () => {
+  const homes = Object.fromEntries(ROADS.map((road) => [road, new Set(S.landPool(HOENN, road, quietDay(road)))]));
+  const reach = new Set(Object.values(homes).flatMap((pool) => [...pool]));
+  assert.deepEqual(emerald.wild.filter((species) => !reach.has(species)), []);
+  assert.ok(ROADS.every((road) => ROADS.every((other) => road === other || [...homes[road]].some((species) => !homes[other].has(species)))));
+  const grow = (set) => { for (const species of set) {
+    for (const [, , to] of GROWTH[species].evo ?? []) set.add(to);
+    if (!GROWTH[species].groups.includes("no_eggs_discovered")) set.add(G.babyOf(species));
+  } return set; };
+  grow(reach);
+  assert.deepEqual(emerald.outbreaks.filter((species) => reach.has(species) || emerald.legends.includes(species)), [], "swarms bring what you can't get otherwise");
+  assert.deepEqual(POKEDEX.filter((species) => !grow(new Set([...reach, ...emerald.outbreaks, ...emerald.legends])).has(species)), []);
+  assert.ok(["azurill", "wynaut", "treecko"].every((species) => emerald.outbreaks.includes(species)));
+  const pool = S.landPool(HOENN, "route101", quietDay("route101")), times = (species) => pool.filter((other) => other === species).length;
+  assert.deepEqual([times("wurmple"), times("pikachu")], [3, 1], "a road's own come more often than its guests");
+  assert.equal(S.landPool(HOENN, "gym", DAY), emerald.wild, "off the roads everyone lives everywhere");
+  assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "treecko")], [["ROUTE 113"], []]);
+});
+
+test("a swarm fills half of one road for a local day, and every species has its turn before one returns", () => {
+  const { road, species } = S.outbreakOn(HOENN, DAY), pool = S.landPool(HOENN, road, DAY);
+  assert.equal(pool.filter((other) => other === species).length, pool.length / 2);
+  assert.ok(ROADS.filter((other) => other !== road).every((other) => !S.landPool(HOENN, other, DAY).includes(species)));
+  const at = (...time) => S.dayOf(new Date(2026, 11, 24, ...time).getTime());
+  assert.deepEqual([at(0, 0), at(23, 59), at(24, 0)], [DAY, DAY, DAY + 1]);
+  const round = emerald.outbreaks.map((_, i) => S.outbreakOn(HOENN, DAY + i));
+  assert.equal(new Set(round.map((day) => day.species)).size, emerald.outbreaks.length);
+  assert.equal(new Set(round.map((day) => day.road)).size, ROADS.length);
+  assert.equal(S.outbreakOn({ ...HOENN, art: { locations: {} } }, DAY), null, "art without roads");
 });

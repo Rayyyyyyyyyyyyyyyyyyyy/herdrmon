@@ -1,6 +1,8 @@
 // Pure activity/interaction resolver. It classifies metadata only, never terminal output.
 
 import { buildInteractionIndex, declaredLinks, declaredSides, talkComponent } from "./interactions.js";
+import { ROAD_WILD } from "./editions/battle-data.js";
+import { hash } from "./shiny.js";
 export { parseInteraction } from "./interactions.js";
 
 export const SCENE_IDS = Object.freeze(["town", "route", "gym", "center", "house", "lab", "mart", "arena", "legends"]);
@@ -151,6 +153,39 @@ export function randomRoad(X, current, roll) {
   const roads = roadsOf(X).filter((key) => key !== current);
   return roads.length ? roads[roll % roads.length] : null;
 }
+
+/** `raw` with `spaceId` moved to `road`, without the spaces that closed. */
+export function moveToRoad(raw, spaceList, spaceId, road) {
+  const live = new Set(spaceList.map(({ id }) => id));
+  return { ...Object.fromEntries(Object.entries(raw ?? {}).filter(([id]) => live.has(id))), [spaceId]: road };
+}
+
+// ---- who lives where ----------------------------------------------------------------------------
+
+/** The local calendar day as a number, the same from midnight to midnight. */
+export function dayOf(now) {
+  const d = new Date(now);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+}
+
+/** Today's swarm, worked out from the date: { road, species }, or null without roads. Every species has
+ *  its turn before one comes back. */
+export function outbreakOn(X, day) {
+  const roads = roadsOf(X), order = [...(X.outbreaks ?? [])].sort((a, b) => hash(a) - hash(b));
+  return roads.length && order.length ? { road: roads[hash(`outbreak:${day}`) % roads.length], species: order[day % order.length] } : null;
+}
+
+/** Who can jump out on dry land: a road's own Pokémon three times each and its guests once, half of it
+ *  today's swarm if there is one. Off the roads, everyone. */
+export function landPool(X, road, day) {
+  if (!Object.hasOwn(ROAD_WILD, road ?? "")) return X.wild;
+  const own = ROAD_WILD[road], pool = [...own, ...own, ...own, ...(X.roadGuests?.[road] ?? [])], swarm = outbreakOn(X, day);
+  return swarm?.road === road ? [...pool, ...pool.map(() => swarm.species)] : pool;
+}
+
+/** The names of the roads where a species lives. */
+export const homesOf = (X, species) => X.locations
+  .filter(({ key }) => ROAD_WILD[key]?.includes(species) || X.roadGuests[key]?.includes(species)).map(({ name }) => name);
 
 export function resolveWorldView({ regionCast = [], focusedAddress = null, spaceId = null, flyDestination = null, talk = [], now, index } = {}) {
   const resolved = resolveScene(regionCast, { focusedAddress, talk, now, index });

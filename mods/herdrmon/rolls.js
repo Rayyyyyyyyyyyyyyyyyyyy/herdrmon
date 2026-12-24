@@ -167,7 +167,8 @@ export function wildEncounter(pool, rolls, person, odds, demo = false, seen = nu
   }
   const entry = rolls.wild.by[person.rollKey];
   if (!entry || !Number.isInteger(entry.draw16) || entry.draw16 < 0 || entry.draw16 > 0xFFFF) return null;
-  const met = seen?.[person.rollKey], species = met && met.pid === entry.pid ? met.species : speciesAt(entry.draw16);
+  // Bar notes who lives on the space's road with the draw, so every view meets the same one.
+  const met = seen?.[person.rollKey], species = met && met.pid === entry.pid ? met.species : (land && entry.land) || speciesAt(entry.draw16);
   return land || species ? {
     species, shiny: shinyOfPid(entry.pid, entry.spaceKey, rolls.salt, odds), level: foeLevel(person.level ?? 5, entry.pid >>> 30),
   } : null;

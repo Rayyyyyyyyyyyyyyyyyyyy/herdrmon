@@ -33,7 +33,7 @@ import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
 import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, roadExits, strollAt, strollFoeSpot } from "./field.js";
-import { ROADS_KEY, fieldMapOf, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
+import { ROADS_KEY, dayOf, fieldMapOf, landPool, moveToRoad, outbreakOn, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
 import { walkerCols, walkerFrames } from "./walker-frames.js";
@@ -1346,7 +1346,7 @@ export default class World {
     if (!to) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
     const path = bfsPath(walkSet, x, y, to.x, to.y, entityTiles) ?? bfsPath(walkSet, x, y, to.x, to.y);
-    const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, entityTiles, target) : null;
+    const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, entityTiles, target, landPool(this.X, mapKey, dayOf(Date.now()))) : null;
     if (met) to = { x: path[met.step][0], y: path[met.step][1] };
     const [px, py] = (met ? path[met.step - 1] : path?.at(-2)) ?? [x, y];
     this.greet.pending = null;
@@ -1363,14 +1363,13 @@ export default class World {
     this.walkTo = null;
     const X = this.X, next = randomRoad(X, mapKey, rand16());
     if (!next) return;
-    const live = new Set(spaceList.map(({ id }) => id));
-    const roads = Object.fromEntries(Object.entries(shared(ROADS_KEY) ?? {}).filter(([id]) => live.has(id)));
-    setShared(ROADS_KEY, { ...roads, [spaceId]: next });
+    setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), spaceList, spaceId, next));
     // Come in from the opposite side where that road has one.
     const all = roadExits(X.art.locations[next]), facing = all.filter(({ side }) => side === OPPOSITE[exit]);
     const from = facing.length ? facing : all, gate = from[Math.floor(from.length / 2)];
     this.entering = { spaceId, mapKey: next, x: gate?.x, y: gate?.y };
-    this.say(`來到 ${X.locations.find(({ key }) => key === next).name} 了！`, now);
+    const swarm = outbreakOn(X, dayOf(now));
+    this.say(`來到 ${X.locations.find(({ key }) => key === next).name} 了！${swarm?.road === next ? `今天這裡有大量的 ${monLabel(swarm.species)} 出沒！` : ""}`, now);
     cx.timer.after(16, (c) => c.notify());
   }
 
@@ -1391,13 +1390,13 @@ export default class World {
   }
 
   /** The first grass step on the way where a wild Pokémon jumps out, or null. */
-  meetOnPath(path, town, walkSet, entityTiles, target) {
+  meetOnPath(path, town, walkSet, entityTiles, target, pool) {
     const grass = new Set(town.walk.filter(([, , g]) => g === 1).map(([x, y]) => `${x},${y}`));
     for (let step = 1; step < path.length; step++) {
       const [x, y] = path[step];
       if (!grass.has(`${x},${y}`) || rand16() % GRASS_ODDS) continue;
       const spots = battleSpots(walkSet, { x, y }, entityTiles);
-      const met = spots && wildInGrass(roster(), this.X.wild, { rand16, odds: shinyOdds(), ball: target.modelBall });
+      const met = spots && wildInGrass(roster(), pool, { rand16, odds: shinyOdds(), ball: target.modelBall });
       if (met) return { ...met, spots, step };
     }
     return null;
@@ -1424,9 +1423,9 @@ export default class World {
   }
 
   /** A strolling Pokémon may meet a wild one where it pauses. Saved at once; the view then plays it. */
-  startStrollBattle(p, home, stroll, ground, now, cx) {
+  startStrollBattle(p, home, stroll, ground, mapKey, now, cx) {
     const spot = strollFoeSpot(home, stroll, ground), own = roster();
-    const met = spot && battleOnStroll(own, p.rollKey, this.X.wild,
+    const met = spot && battleOnStroll(own, p.rollKey, landPool(this.X, mapKey, dayOf(now)),
       { at: now, hour: new Date(now).getHours(), rand16, odds: shinyOdds(), ball: p.modelBall });
     if (!met) return null;
     saveRoster(met.roster, met.evolved, now);
@@ -1896,7 +1895,7 @@ export default class World {
         if (!going && p.evoDisplay) continue;
         const stroll = strollAt(p.address, home, now, ground);
         if (going) this.strollFights.set(p.address, going);
-        else if (stroll.out && stroll.arrived && p.monId && fight?.mon.id !== p.monId) going = this.startStrollBattle(p, home, stroll, ground, now, cx);
+        else if (stroll.out && stroll.arrived && p.monId && fight?.mon.id !== p.monId) going = this.startStrollBattle(p, home, stroll, ground, mapKey, now, cx);
         if (going) {
           Object.assign(stroll, going.at, { out: true, moving: true, dx: going.spot.x - going.at.x });
           strollBattles.push({ kind: "stroll-battle", y: going.at.y, p, fight: going });

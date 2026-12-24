@@ -419,6 +419,33 @@ export default {
     // Rare guests from Kanto and Johto, so every way to evolve can happen.
     "eevee", "growlithe", "poliwag", "slowpoke", "gastly", "onix", "scyther", "porygon", "tyrogue", "togepi", "sunkern",
     "chansey", "larvitar", "dratini", "ditto"],
+  // The rest of `wild` where it fits, beside each road's own Pokémon (ROAD_WILD in battle-data.js).
+  roadGuests: {
+    route101: ["sunkern", "jigglypuff", "pikachu", "togepi", "doduo", "slakoth"],
+    route102: ["surskit", "poliwag", "psyduck", "goldeen", "corphish", "shroomish", "eevee"],
+    route103: ["tentacool", "staryu", "wailmer", "luvdisc", "chinchou", "corsola"],
+    route104: ["magikarp", "horsea", "clamperl", "relicanth", "spheal", "snorunt"],
+    route110: ["magnemite", "voltorb", "koffing", "grimer", "porygon", "carvanha"],
+    route112: ["machop", "vulpix", "growlithe", "ponyta", "torkoal", "spoink", "meditite"],
+    route113: ["sandshrew", "trapinch", "cacnea", "baltoy", "swablu", "lunatone", "solrock", "beldum"],
+    route116: ["geodude", "nosepass", "zubat", "aron", "makuhita", "sableye", "mawile", "onix"],
+    route117: ["roselia", "ditto", "chansey", "castform", "tyrogue", "zangoose", "seviper"],
+    route118: ["barboach", "feebas", "slowpoke", "lileep", "anorith", "dratini"],
+    route120: ["tropius", "heracross", "pinsir", "scyther", "bagon", "larvitar", "phanpy"],
+    route121: ["duskull", "chimecho", "gastly", "wobbuffet", "natu", "girafarig", "rhyhorn"],
+  },
+  // One of these swarms on one road each day: everything the roads, evolution and eggs can't give you.
+  outbreaks: ["bulbasaur", "charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "mudkip",
+    "caterpie", "weedle", "pidgey", "rattata", "spearow", "ekans", "nidoran_f", "nidoran_m", "paras", "venonat",
+    "diglett", "meowth", "mankey", "bellsprout", "farfetchd", "seel", "shellder", "drowzee", "krabby", "exeggcute",
+    "cubone", "lickitung", "tangela", "kangaskhan", "mr_mime", "tauros", "lapras", "omanyte", "kabuto", "aerodactyl",
+    "snorlax", "sentret", "hoothoot", "ledyba", "spinarak", "cleffa", "mareep", "sudowoodo", "hoppip", "aipom", "yanma",
+    "wooper", "murkrow", "misdreavus", "unown", "pineco", "dunsparce", "gligar", "snubbull", "qwilfish", "shuckle",
+    "sneasel", "teddiursa", "swinub", "remoraid", "delibird", "mantine", "houndour", "stantler", "smeargle", "smoochum",
+    "elekid", "magby", "miltank", "azurill", "wynaut"],
+  // They only wait for a trainer with all eight Badges.
+  legends: ["articuno", "zapdos", "moltres", "mewtwo", "mew", "raikou", "entei", "suicune", "lugia", "ho_oh", "celebi",
+    "regirock", "regice", "registeel", "latias", "latios", "kyogre", "groudon", "rayquaza", "jirachi", "deoxys"],
 
   // The weather of the whole region follows every agent at once.
   //  drought (Groudon): several agents working at the same time;

@@ -1,0 +1,76 @@
+// Draws 「我的寶可夢」 (pokemon.js) with the real rules into plain nodes, and clicks its buttons.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+import * as Balls from "../mods/herdrmon/balls.js";
+import * as Growth from "../mods/herdrmon/growth.js";
+import * as Roster from "../mods/herdrmon/roster.js";
+import * as Scenes from "../mods/herdrmon/scenes.js";
+import * as Dex from "../mods/herdrmon/editions/pokedex.js";
+import emerald from "../mods/herdrmon/editions/emerald.js";
+
+const code = readFileSync(new URL("../mods/herdrmon/pokemon.js", import.meta.url), "utf8")
+  .replace(/^import [\s\S]*?;\n/gm, "").replace("export default class", "globalThis.Pokemon = class").replace(/^export /gm, "");
+const NOON = new Date(2026, 11, 24, 12).getTime();
+const lcg = (seed = 1) => () => (seed = (Math.imul(seed, 0x41C64E6D) + 0x6073) >>> 0) >>> 16;
+
+function div() {
+  const data = { kids: [], props: {} };
+  const node = new Proxy(data, { get(target, key) {
+    if (key in target) return target[key];
+    if (key === "when") return (ok, fn) => ok ? fn(node) : node;
+    if (key === "child" || key === "children") return (...args) => { data.kids.push(...args.flat(Infinity)); return node; };
+    return (...args) => { data.props[key] = args.at(-1); return node; };
+  } });
+  return node;
+}
+const flatten = (node) => !node?.kids ? [] : [node, ...node.kids.flatMap(flatten)];
+const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join(" ");
+
+function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false } = {}) {
+  const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), town: emerald.towns[0] };
+  const spaces = [{ id: "s", active: true }];
+  const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
+  const globals = {
+    ...Balls, ...Growth, ...Scenes, ...Roster, ...Dex, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
+    towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
+    renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
+    roster: () => state.own, saveRoster: (next) => { state.own = next; }, shinyOdds: () => 0,
+    Date: class extends Date { constructor(...args) { super(...(args.length ? args : [state.now])); } static now() { return state.now; } },
+    Math: Object.assign(Object.create(Math), { random: () => state.random ?? 0.5 }),
+  };
+  runInNewContext(code, globals);
+  const view = new globals.Pokemon();
+  const cx = { notify() {}, stop_propagation() {}, focus_handle: () => ({ focus() {} }), timer: { after: (ms, fn) => state.timers.push(fn) } };
+  view.init({ demo }, X, cx);
+  let root;
+  const draw = () => { root = view.render(cx); return flatten(root); };
+  const find = (id) => draw().find((n) => n.props.id === id);
+  return { state, view, X, find, text: () => { draw(); return textOf(root); }, tip: (id) => find(id).props.tooltip,
+    ids: (prefix) => draw().map((n) => n.props.id).filter((id) => id?.startsWith(prefix)),
+    can: (id) => !!find(id)?.props.on_click, click(id) { const node = find(id); assert.ok(node?.props.on_click, `${id} can be clicked`); node.props.on_click({}, cx); } };
+}
+
+test("the 野生 tab names today's swarm and takes the space to its road", () => {
+  const f = fixture(), today = Scenes.outbreakOn(f.X, Scenes.dayOf(NOON));
+  f.state.town = f.X.towns.find(({ route }) => route !== today.road);
+  f.click("hm-mon-tab-wild");
+  assert.match(f.text(), new RegExp(`今天 ${today.road.toUpperCase().replace("ROUTE", "ROUTE ")}.* 有大量的 ${Dex.monLabel(today.species)} 出沒`));
+  f.state.store.set(Scenes.ROADS_KEY, { closed: "route101" });
+  f.click("hm-mon-swarm");
+  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: today.road });
+  assert.ok(!f.can("hm-mon-swarm"), "already there");
+});
+
+test("the Pokédex says where a species lives once you have seen it", () => {
+  const f = fixture();
+  f.state.own = { ...f.state.own, dex: { seen: { ...f.state.own.dex.seen, oddish: 1, bulbasaur: 1, charmander: 1 }, caught: { ...f.state.own.dex.caught, charmander: 1 } } };
+  f.click("hm-mon-tab-dex");
+  assert.match(f.tip("hm-mon-d-bulbasaur"), /還沒抓到\n只在大量出沒時出現$/);
+  assert.match(f.tip("hm-mon-d-charmander"), /只在大量出沒時出現\n→ Charmeleon/);
+  assert.equal(f.tip("hm-mon-d-squirtle"), undefined);
+  f.click("hm-mon-next");
+  assert.match(f.tip("hm-mon-d-oddish"), /出沒道路：ROUTE 117.*ROUTE 110.*ROUTE 120.*ROUTE 121/);
+});

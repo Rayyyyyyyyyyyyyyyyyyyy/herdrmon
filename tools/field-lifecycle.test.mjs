@@ -472,6 +472,26 @@ test("walking through grass meets a wild Pokémon: the player stops, a free Pok�
   assert.match(world.messageAt(15600).text, /要不要抓/);
 });
 
+test("the grass and strolls bring the Pokémon of the road you are on", () => {
+  const f = fieldFixture(), world = f.make("world"), field = map(), own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
+  delete world.syncPlayer;
+  field.walk = field.walk.map(([x, y]) => [x, y, 1]);
+  f.X.wild = ["mewtwo"];
+  f.X.towns = [{ key: "town", route: "route112" }];
+  f.X.locations.push({ key: "route112", name: "ROUTE 112" });
+  f.X.art.locations.route112 = field;
+  f.walk(Field.walkSetOf(field));
+  f.state.roster = { ...own, duty: { "a:b": { mon: own.team[0], working: false } } };
+  f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle", rollKey: "a:b", monId: own.team[0], x: 8, y: 6 })];
+  f.state.random = 0;
+  f.render(world, 0);
+  f.id("hm-map").props.on_mouse_down({ local_position: { x: 95, y: 85 }, bounds: { width: 120, height: 120 } }, f.cx);
+  assert.ok(["numel", "marill"].includes(world.walkTo.met.foe.species));
+  world.walkTo = null;
+  for (let at = 0; at < 60000 && !world.strollFights.size; at += Field.STROLL_STEP_MS) f.render(world, at);
+  assert.ok(["numel", "marill"].includes(world.strollFights.get("b").foe.species));
+});
+
 test("a strolling Pokémon meets a wild one, fights where it stands, and walks home", () => {
   const f = fieldFixture(), world = f.make("world"), field = map(), step = Field.STROLL_STEP_MS;
   f.X.wild = ["zigzagoon"];
@@ -506,25 +526,28 @@ test("walking off the edge takes the whole space to another road, in from the ot
   f.X.towns = [{ key: "town", route: "r1" }, { key: "two", route: "r2" }];
   f.X.locations.push({ key: "r1", name: "ROUTE 1" }, { key: "r2", name: "ROUTE 2" });
   Object.assign(f.X.art.locations, { r1: map(), r2: map() });
+  f.X.outbreaks = ["treecko"];
+  let day = new Date(2026, 11, 24, 12).getTime(); // one when they swarm on the other road
+  while (Scenes.outbreakOn(f.X, Scenes.dayOf(day)).road !== "r2") day += 86400000;
   f.sharedState.set(Scenes.ROADS_KEY, { closed: "r1" });
   f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle" })];
-  f.render(world, 0);
+  f.render(world, day + 0);
   assert.equal(world.player.townKey, "r1");
   assert.ok(f.has("hm-exit-0"));
   f.id("hm-map").props.on_mouse_down({ local_position: { x: 119, y: 75 }, bounds: { width: 120, height: 120 } }, f.cx);
   assert.equal(world.walkTo.exit, "right");
-  f.render(world, 1);
+  f.render(world, day + 1);
   assert.equal(f.sharedState.get(Scenes.ROADS_KEY).s, undefined, "not before the player gets there");
-  f.render(world, 9000);
+  f.render(world, day + 9000);
   assert.deepEqual({ ...f.sharedState.get(Scenes.ROADS_KEY) }, { s: "r2" }, "closed spaces are dropped");
-  assert.match(world.messageAt(9000).text, /ROUTE 2/);
-  f.render(world, 9020);
+  assert.match(world.messageAt(day + 9000).text, /ROUTE 2 了！今天這裡有大量的 treecko 出沒/);
+  f.render(world, day + 9020);
   assert.deepEqual([world.player.townKey, world.player.mode, world.player.path[0][0]], ["r2", "run", 0], "in from the left");
   assert.ok(f.has("hm-a-p") && f.has("hm-b-p"));
-  f.render(world, 20000);
+  f.render(world, day + 20000);
   assert.deepEqual([world.player.townKey, world.player.x, world.player.y], ["r2", 2, 8]);
   const reloaded = f.make("world");
   delete reloaded.syncPlayer;
-  f.render(reloaded, 20001);
+  f.render(reloaded, day + 20001);
   assert.equal(reloaded.player.townKey, "r2");
 });

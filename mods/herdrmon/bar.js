@@ -9,7 +9,7 @@ import { ackBlockedAgent, cast, demoSpaces, demoTown, effectiveSpaces, roster, s
 import { COLORWAY_KEYS, colorway } from "./appearance.js";
 import { gitStore, netEnabled } from "./git.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLE_KEY, panelChildId, panelChoice, readPanelStyle, panelShortcutPresentation, planBarTabs, readPanelState, resolveTabDrop, resolveTabSlotDrop, togglePanelChoice } from "./panels.js";
-import { ROADS_KEY, fieldMapOf, resolveWorldView, resolveWorldWeather } from "./scenes.js";
+import { ROADS_KEY, dayOf, fieldMapOf, landPool, resolveWorldView, resolveWorldWeather } from "./scenes.js";
 import { HOENN_MAP, SPACE_SORTS } from "./spaces.js";
 import { toggleSanctuarySpace } from "./sanctuary.js";
 import { GLOBAL_VIEW_KEY, normalizeGlobalView } from "./pc-model.js";
@@ -114,8 +114,8 @@ export default class Bar {
       entries[key] = { ...draws().method1(), ball: ballFromDraw16(draws().next16()), space, at: now };
     }
     const wild = reconcileWild(cur.wild, working, minute, (spaceKey) => {
-      const result = draws().method1();
-      return { ...result, draw16: draws().next16(), spaceKey };
+      const result = draws().method1(), draw16 = draws().next16(), pool = this.landPoolAt(spaceKey, all, now);
+      return { ...result, draw16, spaceKey, land: pool[draw16 % pool.length] };
     });
     const liveKeys = new Set(live.keys());
     for (const t of terms) if (t.state === "live" && t.address) liveKeys.add(agentRollKey(t.address));
@@ -124,22 +124,30 @@ export default class Bar {
     const next = pruneRolls(mergeRolls(cur, { salt, migrated: true, entries, wild }), liveKeys, unavailable);
     if (next !== cur) setShared(ROLLS_KEY, next);
     this.legacyState = null;
-    this.settleRoster(people, cur, unavailable, now);
+    this.settleRoster(people, cur, unavailable, now, all);
     this.skyTick(people, now, all);
   }
 
+  /** Who lives on the road a space is on now. */
+  landPoolAt(spaceKey, all, now) {
+    const X = this.X, space = all.find((s) => spaceKeyOf(s) === spaceKey);
+    const town = towns(X, all, gitStore.snapshot(), panes())[space?.id] ?? X.towns[0];
+    return landPool(X, fieldMapOf(X, town, shared(ROADS_KEY)?.[space?.id]).key, dayOf(now));
+  }
+
   /** Lend your Pokémon to whoever is running, and pay out the tasks that just finished. */
-  settleRoster(people, rolls, unavailable, now) {
+  settleRoster(people, rolls, unavailable, now, all) {
     const cur = roster();
     if (!hasRoster(cur)) return;
     const odds = shinyOdds(), rand16 = () => this.rng.next16(now), actors = [];
     // `rolls` is the state from before this tick: a new minute drops the foe of a task that just ended.
     const actor = (who, role, parent = who) => ({
       key: who.rollKey, role, status: who.rawStatus ?? who.status, fainted: !!who.ko,
-      foe: () => ({
-        ...(wildEncounter(this.X.wild, rolls, who, odds, false, shared(WILD_SEEN_KEY)) ?? { species: this.X.wild[rand16() % this.X.wild.length], shiny: false }),
-        ball: parent.modelBall ?? "poke",
-      }),
+      foe: () => {
+        let met = wildEncounter(this.X.wild, rolls, who, odds, false, shared(WILD_SEEN_KEY));
+        if (!met) { const pool = this.landPoolAt(who.spaceKey, all, now); met = { species: pool[rand16() % pool.length], shiny: false }; }
+        return { ...met, ball: parent.modelBall ?? "poke" };
+      },
     });
     for (const p of people) if (p.rollKey && (p.kind === "agent" || p.ko)) actors.push(actor(p, "main"));
     for (const p of people) for (const sub of p.subs ?? []) if (sub.rollKey) actors.push(actor(sub, "sub", p));

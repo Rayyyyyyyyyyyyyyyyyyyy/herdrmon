@@ -859,7 +859,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
     roster: () => Roster.readRoster(sharedState.get(Roster.ROSTER_KEY)), cancelMonEvolution: Roster.cancelMonEvolution,
     saveRoster: (next) => sharedState.set(Roster.ROSTER_KEY, next),
     RNG_REPORT_KEY, ROLLS_KEY, weather: () => ({ kind: "clear" }), resolveWorldWeather, colorway: () => ({ key: "green" }),
-    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, randomRoad: SceneRoads.randomRoad, ROADS_KEY: SceneRoads.ROADS_KEY, roadExits: () => [],
+    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, randomRoad: SceneRoads.randomRoad, ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, roadExits: () => [],
     nearestWalkable: Field.nearestWalkable, battleSpots: Field.battleSpots, strollAt: Field.strollAt, strollFoeSpot: Field.strollFoeSpot,
     planScene: interactionsLive ? Choreography.planScene : ({ focusedPerson }) => ({ entityTiles: [], motionActive: false, focusedPerson }),
     sceneFrame: interactionsLive ? Choreography.sceneFrame : (plan, tick) => ({ actors: sceneActors?.(plan, tick) ?? [], effects: [] }),
@@ -2314,7 +2314,9 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   let now = 0, checking = false, windowShown = false, cryptoCalls = 0, timerCalls = 0;
   const known = [{ id: "s1", active: true }];
   const person = { kind: "agent", address: "t1", status: "working", spaceKey: null };
-  const people = [person];
+  const people = [person], road = (key) => ({ key, name: key });
+  const X = { wild: ["ralts"], towns: [{ key: "a", route: "route102" }, { key: "b", route: "route112" }], locations: [road("route102"), road("route112")],
+    art: { towns: {}, locations: { route102: {}, route112: {} } } };
   const Bar = roleWithStubs("bar", {
     Date: class extends Date { static now() { return now; } },
     checking: () => checking,
@@ -2324,17 +2326,18 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
     notify: (value) => toasts.push(value),
     shared: (key) => store.get(key), setShared: (key, value) => { store.set(key, JSON.parse(JSON.stringify(value))); writes.push(key); },
     cast: () => people, weather: () => ({ working: 0, blocked: 0, kind: "clear" }),
-    gitStore: { subscribe() {} }, subagentsStore: { subscribe() {}, talk: () => [] }, syncAgentPolicy() {}, emu: {},
+    gitStore: { subscribe() {}, snapshot() {} }, subagentsStore: { subscribe() {}, talk: () => [] }, syncAgentPolicy() {}, emu: {},
     createRng: () => createRng({ now: () => now }),
     crypto: { getRandomValues: (buffer) => { cryptoCalls++; return buffer.fill(0); } },
     ROLLS_KEY, RNG_REPORT_KEY, formatRngReport, trainerId, spaceKeyOf, agentRollKey, collectRollCandidates, legacyEntries,
     mergeRolls, pruneRolls, readRolls, reconcileWild, ballFromDraw16: Balls.ballFromDraw16, wildEncounter,
+    ...SceneRoads, towns: () => ({ s1: X.towns[1] }), panes: () => [],
     shinyOdds: () => 128, settle: Roster.settle, hasRoster: Roster.hasRoster, roster: () => Roster.readRoster(store.get(Roster.ROSTER_KEY)),
     saveRoster: (next, evolved) => { store.set(Roster.ROSTER_KEY, next); saves.push(evolved); },
   });
   const cx = { timer: { after: () => timerCalls++, every: () => timerCalls++ }, spawn() {} };
   const bar = new Bar();
-  bar.init({}, {}, cx);
+  bar.init({}, X, cx);
   assert.ok(timerCalls > 0);
   bar.reconcileRolls();
   assert.deepEqual(writes, [ROLLS_KEY]);
@@ -2347,7 +2350,8 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   const rolled = store.get(ROLLS_KEY);
   assert.equal(rolled.salt, 0);
   assert.deepEqual(rolled.entries, { "a:t1": { pid: 0xE97E0000, frame: 0, ball: "poke", space: "s1", at: 0 } });
-  assert.deepEqual(rolled.wild.by["a:t1"], { pid: 0x8E4231B0, frame: 3, draw16: 0xE2CC, spaceKey: "s1" });
+  assert.deepEqual(rolled.wild.by["a:t1"], { pid: 0x8E4231B0, frame: 3, draw16: 0xE2CC, spaceKey: "s1", land: ["numel", "marill"][0xE2CC % 6 % 2] },
+    "the same draws, on the space's own road");
   bar.reconcileRolls();
   assert.equal(writes.length, 2, "steady-state reconciliation does not flush");
   people.push(
@@ -2363,7 +2367,7 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   });
   assert.deepEqual(second.wild.by, {
     ...rolled.wild.by,
-    "a:t2": { pid: 0x993DEBD6, frame: 12, draw16: 0x7ABC, spaceKey: "s1" },
+    "a:t2": { pid: 0x993DEBD6, frame: 12, draw16: 0x7ABC, spaceKey: "s1", land: ["numel", "marill"][0x7ABC % 6 % 2] },
   });
   for (const actor of people) actor.status = "idle";
   now = 60000;
@@ -2387,8 +2391,12 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   people.length = 1;
   Object.assign(person, { rollKey: "a:t1", rawStatus: "working", status: "working", modelBall: "master", subs: [{ rollKey: "h:t1:x", status: "done", spaceKey: "s1" }] });
   store.set(Roster.ROSTER_KEY, Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 1, rand16: () => 9 }));
-  bar.X = { wild: ["ralts"] };
+  store.set(SceneRoads.ROADS_KEY, { s1: "route102" });
   bar.reconcileRolls();
+  const walked = store.get(ROLLS_KEY).wild.by["a:t1"], r102 = ["poochyena", "wurmple", "lotad", "zigzagoon", "ralts", "seedot"];
+  assert.equal(walked.land, r102[walked.draw16 % 18 % 6], "the road the player walked to");
+  const seen = wildFoeOver(store)(X, { terrain: "land" }, person, { rolls: readRolls(store.get(ROLLS_KEY)), odds: 0, map: {} });
+  assert.equal(seen.species, walked.land, "every view meets that one");
   assert.equal(saves.length, 1);
   now += 1000;
   Object.assign(person, { rawStatus: "done", status: "idle" });
@@ -2398,7 +2406,7 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   const own = store.get(Roster.ROSTER_KEY);
   assert.deepEqual([own.duty["a:t1"].mon, own.duty["h:t1:x"].mon], ["1", null]);
   assert.ok(own.mons[1].exp > 135);
-  assert.deepEqual(own.wild.map((foe) => [foe.species, foe.ball]), [["ralts", "master"]], "it waits, with the model's ball");
+  assert.deepEqual(own.wild.map((foe) => [foe.species, foe.ball]), [[walked.land, "master"]], "it waits, with the model's ball");
   person.subs = [];
 
   // A foe met on water is the one that waits, even when the minute turns for the others as the task ends.

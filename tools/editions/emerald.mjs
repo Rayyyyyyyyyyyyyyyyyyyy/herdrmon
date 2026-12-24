@@ -182,9 +182,9 @@ export default {
   // Bag screen (Files / Changes "Bag" styles): the Bag sprite sheet and item icons recoloured with
   // their own palettes. [icon, palette] per baked key.
   bag: { sheet: "graphics/bag/bag_male.png", pal: "graphics/bag/bag.pal", frame: 64 },
+  egg: "graphics/pokemon/egg/icon.png",
   // The battle scenes (battle-scene.js): backgrounds, move animations, and who waits in the League.
   // The Badge case behind the terminals: Hoenn's eight Badges, which the game itself has only in grey, 16 px wide.
-  egg: "graphics/pokemon/egg/icon.png",
   badges: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/badges", files: [17, 18, 19, 20, 21, 22, 23, 24] },
   battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.

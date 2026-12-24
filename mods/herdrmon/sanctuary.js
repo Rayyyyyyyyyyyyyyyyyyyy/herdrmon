@@ -21,7 +21,7 @@ import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, placePastures 
 import { fieldSpriteBox } from "./interactions.js";
 import { cast, demoSpaces, shinyOdds, weather, wildFoe } from "./model.js";
 import {
-  SANCTUARY_FILTERS, SANCTUARY_GROUPS, filterSanctuary, groupSanctuary,
+  SANCTUARY_FILTERS, SANCTUARY_GROUPS, cameraOn, filterSanctuary, groupSanctuary,
   normalizeSanctuaryFilter, normalizeSanctuaryGroup, spatialNeighbor,
 } from "./sanctuary-model.js";
 import { extractLastAgentMessage } from "./speech.js";
@@ -674,8 +674,9 @@ export default class Sanctuary {
     const vh = Math.max(180, (this.size.height - HEADER) / zoom);
     const mw = map.w * T, mh = map.h * T;
     const focusSpot = selectedSpot ?? { x: map.town[0] + map.town[2] / 2, y: map.town[1] + map.town[3] / 2 };
-    const camX = mw <= vw ? Math.round((mw - vw) / 2) : Math.round(Math.max(0, Math.min(mw - vw, focusSpot.x * T - vw / 2)));
-    const camY = mh <= vh ? Math.round((mh - vh) / 2) : Math.round(Math.max(0, Math.min(mh - vh, focusSpot.y * T - vh / 2)));
+    // The talk box covers the bottom rows: the view may go that far past the place, so nobody stands behind it.
+    const camX = cameraOn(focusSpot.x * T, vw, [map.town[0] * T, map.town[2] * T], mw);
+    const camY = cameraOn(focusSpot.y * T, vh, [map.town[1] * T, (map.town[3] + (selected ? 3 : 0)) * T], mh);
     const look = this.trainerLook();
     const trainerEl = trainer && selectedSpot ? (() => {
       const key = trainer.moving ? look.run : look.walk;

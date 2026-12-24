@@ -3,6 +3,15 @@
 export const SANCTUARY_FILTERS = Object.freeze(["all", "blocked", "working"]);
 export const SANCTUARY_GROUPS = Object.freeze(["none", "space", "town"]);
 
+/**
+ * Where the view starts along one axis, all in px: centred on `focus` but inside `area` ([start, length]), the place
+ * itself. The rest of the map is filler trees, seen only when the view is larger than the place.
+ */
+export function cameraOn(focus, view, [start, length], whole) {
+  const at = length <= view ? start + (length - view) / 2 : Math.max(start, Math.min(start + length - view, focus - view / 2));
+  return Math.round(whole <= view ? (whole - view) / 2 : Math.max(0, Math.min(whole - view, at)));
+}
+
 export const normalizeSanctuaryFilter = (value) => SANCTUARY_FILTERS.includes(value) ? value : "all";
 export const normalizeSanctuaryGroup = (value) => SANCTUARY_GROUPS.includes(value) ? value : "none";
 

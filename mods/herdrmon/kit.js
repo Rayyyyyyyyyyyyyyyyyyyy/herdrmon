@@ -264,11 +264,11 @@ export const COND = {
 };
 
 /** Text with the games' drop shadow, one game pixel down and right. */
-export function txt(s, { size = 16, color = P.ink, shadow = P.shade, font, scale = true } = {}) {
+export function txt(s, { size = 16, color = P.ink, shadow = P.shade, drop = D, font, scale = true } = {}) {
   const t = String(s ?? "");
   const sz = IS_CHECK || !scale ? size : pxSz(size);
   return div().relative().flex_none().font_family(font ?? (IS_CHECK ? DEFAULT_PIXEL_FONT : pixelFont())).text_size(sz).text_color(color).whitespace_nowrap()
-    .when(!!shadow, (e) => e.child(div().absolute().left(D).top(D).text_color(shadow).child(t)))
+    .when(!!shadow, (e) => e.child(div().absolute().left(drop).top(drop).text_color(shadow).child(t)))
     .child(div().relative().child(t));
 }
 

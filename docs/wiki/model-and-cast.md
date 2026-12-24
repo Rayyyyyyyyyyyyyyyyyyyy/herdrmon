@@ -39,7 +39,7 @@ Finishing a turn changes the emote and possibly the level, not field presence.
 is different from turn `status: "done"`. Recalled entries remain available in TEAM and inspectors.
 Hook children have their own background/finish signals, including a `finishedAt` on error.
 
-## Your Own Pokémon (`roster.js`, `growth.js`, `league.js`, `battle.js`, `pokemon.js`, `party-menu.js`)
+## Your Own Pokémon (`roster.js`, `growth.js`, `league.js`, `battle.js`, `pokemon.js`, `party-menu.js`, `summary-screen.js`)
 
 Until a starter is chosen, everything below under *Levels & Evolutions* applies as before. Afterwards
 Pokémon belong to the player and sessions only borrow them.
@@ -75,6 +75,10 @@ Pokémon belong to the player and sessions only borrow them.
   in the 圖鑑 tab. `prizes` holds the ones collected, so older saves can still claim theirs.
 - **隊伍, 電腦 and 培育屋** look like the game's screens. A selection is only `sel` (a mon's id) and `page` (the Box); the hand is drawn on
   `sel`. `shown()` decides who the summary is about: `sel` while the tab has it on show, else the tab's first, so another Box shows its own first one.
+- **The summary** beside 隊伍, 電腦, 道具 and 培育屋 is Emerald's own (`summaryScreen()` in `summary-screen.js`), as wide as its column: 寶可夢資訊, 寶可夢能力 and 對戰招式 (`SHEETS`),
+  turned by the dots or `◀` / `▶` and kept in `sheet` for the next Pokémon. There is no original trainer or ribbon here, so egg groups and friendship take their places. An egg has one page.
+  `moveRows()` (`pokemon.js`) gives the moves their clicks: pointing at one describes it, a click lists what can replace it below, or forgets it for the move in `learn`, which opens this page by itself.
+- **The hexagon** below it (`ivChart()`) has a stat at every corner with its IV's grade (`ivGrade()` in `growth.js`, the later games' judge), its IV and its effort; the yellow shape reaches a corner at 31.
 - **隊伍** is the party menu of the left column at its own size (`partyMenu()` in `party-menu.js`, `COLUMN` and `TAB`), with everything written out. An empty slot opens 電腦.
 - **電腦** fills Boxes of 30 with what `boxList()` leaves after sorting and filtering, and draws one with `drawBox()` (`pc.js`), which the
   [agents' PC](overworld-and-weather.md#pc-boxes-pcjs-pc-modeljs) shares. `◀` / `▶` go round, the Box name lists them all, arrow keys move the hand (`pcMove()`) and never rest on an empty cell.

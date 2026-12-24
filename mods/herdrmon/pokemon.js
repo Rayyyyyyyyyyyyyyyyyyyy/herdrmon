@@ -15,7 +15,7 @@ import { MOVES } from "./editions/growth-data.js";
 import { MOVE_TEXT } from "./editions/move-text.js";
 import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, eggBlock, forBattle, forMon, fromDaycare, hasRoster, itemName,
-  itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam, useUp,
+  itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, setMove, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam, useUp,
 } from "./roster.js";
 import { barredBy, beatSound, beatsOf, heldBy, helps, lockedIn, movesOf, mustSwitch, onField, opening, passesOn, takeTurn, wonBattle } from "./battle.js";
 import * as music from "./music.js";
@@ -28,7 +28,7 @@ import { drawBox } from "./pc.js";
 import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
 import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import {
-  MAX_LEVEL, NATURES, STAT_LABELS, TYPE_LABELS, abilityOf, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
+  MAX_LEVEL, NATURES, STAT_LABELS, TYPE_LABELS, abilityOf, evolutionHints, expAt, expRatio, genderOf, growthOf, learnable, moveLabel,
   natureEffect, natureOf, pairing, statsOf,
 } from "./growth.js";
 
@@ -79,7 +79,7 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X; this.cx = cx;
     this.live = !pr.demo && !checking();
-    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.matching = false; this.item = null; this.releasing = null; this.picks = null; this.note = null;
+    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.matching = false; this.item = null; this.releasing = null; this.picks = null; this.note = null; this.slot = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
@@ -681,6 +681,9 @@ export default class Pokemon {
     const row = (cells, color) => div().flex().children(cells.map((text, i) => div().w(i ? 58 : 66).flex_none().child(label(text, { size: 11, color: color ?? P.paper }))));
     const line = (text) => label(text, { size: 11, color: "#d4e8fc" }).whitespace_normal();
     const sick = mon.pokerus ? mon.pokerus.until > Date.now() ? " · 寶可病毒" : " · 寶可病毒已痊癒" : "";
+    const pool = learnable(mon), options = [["level", "升級學會的", pool.level], ["tm", "招式機", pool.tm]].filter(([, , moves]) => moves.length);
+    const picking = !mon.learn.length && this.slot?.id === mon.id ? this.slot.at : null;
+    const slotButton = (at, text, tip) => button(`hm-mon-move-${at}`, text, (_e, cx) => { this.slot = picking === at ? null : { id: mon.id, at }; cx.notify(); }, { active: picking === at, tip });
     const effort = mon.evs.reduce((a, b) => a + b, 0);
     return box
       .child(div().flex().items_center().gap(8).child(front(this.X, mon.species, 72, mon.shiny))
@@ -700,7 +703,11 @@ export default class Pokemon {
         .child(act("skip", "放棄學習", (r, id) => decideMove(r, id, null)))))
       .child(div().flex().flex_wrap().gap(4).children(mon.moves.map((move, slot) => mon.learn.length
         ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot), { tip: moveTip(move) })
-        : div().id(`hm-mon-move-${slot}`).px(7).py(3).bg(P.slot).rounded(4).tooltip(moveTip(move)).child(label(moveLabel(move), { size: 11.5 })))))
+        : slotButton(slot, moveLabel(move), moveTip(move))))
+        .when(mon.moves.length < 4 && !mon.learn.length && options.length > 0, (e) => e.child(slotButton(mon.moves.length, "＋", "多學一招"))))
+      .when(picking != null, (e) => e.child(line(picking < mon.moves.length ? `把 ${moveLabel(mon.moves[picking])} 換成：` : "多學一招：")).children(options.map(([key, name, moves]) => div().id(`hm-mon-pool-${key}`).flex_none().flex().flex_col().gap(4)
+        .child(label(name, { size: 11, color: P.gold }))
+        .child(div().flex().flex_wrap().gap(4).children(moves.map((move) => button(`hm-mon-learn-${move}`, moveLabel(move), (_e, cx) => { this.slot = null; this.save(setMove(this.own, mon.id, picking, move), cx); }, { tip: moveTip(move) })))))))
       .children([this.hints(mon.species).join("　")].filter(Boolean).map(line))
       .child(line(`蛋群 ${growthOf(mon.species).groups.map((key) => GROUP_NAMES[key]).join("、")}`))
       .child(line(`${MET[mon.met.how]} · ${dateOf(mon.met.at)} · 當時 Lv ${mon.met.level}`));

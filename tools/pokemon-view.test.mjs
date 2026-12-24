@@ -384,6 +384,26 @@ test("a move's tooltip has its type, power, accuracy and text, also when one has
   assert.match(full.tip("hm-mon-a-mv-0"), /^摔打/);
 });
 
+test("a click on a move lists what can take its place, and a click there changes it", () => {
+  const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key), known = ["pound", "leer"].map(move);
+  const f = fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], level: 20, moves: known, learn: [] } } } }), moves = () => [...f.state.own.mons[id].moves];
+  assert.ok(!f.find("hm-mon-pool-tm"));
+  f.click("hm-mon-move-0");
+  assert.match(f.text(), /把 拍擊 換成：.*升級學會的.*招式機/);
+  assert.match(f.tip(`hm-mon-learn-${move("solar_beam")}`), /^日光束 · 草/);
+  f.click("hm-mon-move-0");
+  assert.ok(!f.find("hm-mon-pool-tm"), "a second click closes it");
+  f.click("hm-mon-move-0");
+  f.click(`hm-mon-learn-${move("solar_beam")}`);
+  assert.deepEqual(moves(), ["solar_beam", "leer"].map(move));
+  assert.ok(!f.find("hm-mon-pool-tm"));
+  f.click("hm-mon-move-2");
+  f.click(`hm-mon-learn-${move("pound")}`);
+  assert.deepEqual(moves(), ["solar_beam", "leer", "pound"].map(move), "＋ fills a free slot");
+  f.state.own = { ...f.state.own, mons: { [id]: { ...f.state.own.mons[id], learn: [move("slam")] } } };
+  assert.ok(!f.find("hm-mon-move-0"), "the one it wants to learn comes first");
+});
+
 test("Master Balls show beside each foe while you have one, and milestones are collected in the Pokédex", () => {
   const own = fixture().state.own, caught = Object.fromEntries(Dex.POKEDEX.slice(0, 50).map((species) => [species, 1]));
   const foe = { id: "9", species: "mewtwo", level: 5, shiny: false, ball: "poke", at: 0 };

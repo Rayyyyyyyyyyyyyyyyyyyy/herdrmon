@@ -1,7 +1,7 @@
 // A trainer battle by Gen 3's rules, a turn at a time (takeTurn) or all at once (fight): the caller shows `rounds` and
 // saves the result. Pure but for the battle itself; it leaves the Pokémon it is given untouched. What moves do is in
 // battle-rules.js.
-// shortcut: no priority, abilities, weather or held items; moves that take two turns take one, at half the power, and
+// shortcut: no abilities, weather or held items; moves that take two turns take one, at half the power, and
 // nobody faints of its own Explosion. Add them when a leader's strategy has to matter.
 import { moveLabel, statsOf } from "./growth.js";
 import { MOVE_STATS, TYPE_CHART } from "./editions/battle-data.js";
@@ -12,7 +12,7 @@ import { ACCURACY, AILMENTS, ATTACK, DEFENSE, EFFECTS, EVASION, SPEED, SP_ATTACK
 export { AILMENTS, EFFECTS };
 export const TURN_CAP = 200;
 const PHYSICAL = new Set(["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel"]);
-const STRUGGLE = [null, 50, 0, 0, "recoil", 0]; // instead of a move, null
+const STRUGGLE = [null, 50, 0, 0, "recoil", 0, 0]; // instead of a move, null
 const f = Math.floor;
 const OTHER = { mine: "foe", foe: "mine" };
 const HIT_RATE = [33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300]; // in %, by accuracy less evasion
@@ -26,9 +26,9 @@ export function supports(species, move) {
 
 /** A move about to be used, as the functions in EFFECTS take it. In a `plain` battle it is damage and nothing else. */
 function sight(battle, by, move, rand16 = () => 0x8000) {
-  const foe = OTHER[by], [type, power, accuracy, , effect, chance] = MOVE_STATS[move] ?? STRUGGLE;
+  const foe = OTHER[by], [type, power, accuracy, , effect, chance, priority] = MOVE_STATS[move] ?? STRUGGLE;
   return { battle, by, foe, mine: battle[by], theirs: battle[foe], user: up(battle[by]), target: up(battle[foe]), move, type, power, accuracy, chance, rand16,
-    does: battle.plain ? {} : EFFECTS[effect] };
+    ...(battle.plain ? { does: {}, priority: 0 } : { does: EFFECTS[effect], priority }) };
 }
 
 const inStages = (n) => Math.max(-TOP, Math.min(TOP, n));
@@ -334,10 +334,12 @@ export function takeTurn(battle, { move = null, to = null, item = null }, rand16
     if (up(mine).hp) send("mine", to);
     if (!chased) act("foe", picks.foe);
   } else {
-    const lead = speedOf(up(mine)) - speedOf(up(foe));
-    if ((lead || (rand16() & 1) - 0.5) < 0) order = ["foe", "mine"];
+    const quicker = speedOf(up(mine)) - speedOf(up(foe)) || (rand16() & 1) - 0.5, [ours, theirs] = ["mine", "foe"].map((by) => sight(battle, by, picks[by]).priority);
+    if ((ours - theirs || quicker) < 0) order = ["foe", "mine"];
     for (const by of order) if (up(mine).hp && up(foe).hp) act(by, picks[by]);
   }
+  const lead = speedOf(up(mine)) - speedOf(up(foe)); // speed alone from here on
+  if (lead) order = lead > 0 ? ["mine", "foe"] : ["foe", "mine"];
   // Both may faint here; whoever loses the last one first has lost.
   for (const step of [windDown, arrive]) for (const on of order) if (wonBattle(battle) == null && up(battle[on]).hp) step(on);
   if (up(foe).hp === 0 && nextOf(foe) >= 0) send("foe", nextOf(foe));

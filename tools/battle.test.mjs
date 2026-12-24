@@ -20,9 +20,9 @@ const stats = (move) => MOVE_STATS[MOVES.indexOf(move)];
 test("battle data matches Emerald, and saved move indexes still name the same moves", () => {
   assert.equal(MOVE_STATS.length, MOVES.length);
   assert.equal(createHash("sha1").update(MOVES.slice(0, 334).join()).digest("hex"), "8304d1559aded3f50bf5f29418d53cfb689b0bac", "saves hold these indexes: only append");
-  assert.deepEqual(stats("flamethrower"), ["fire", 95, 100, 15, "burn_hit", 10]);
-  assert.deepEqual(stats("will_o_wisp"), ["fire", 0, 75, 15, "will_o_wisp", 0]);
-  assert.ok(MOVE_STATS.every(([, , , pp, effect, chance]) => pp > 0 && /^[a-z0-9_]+$/.test(effect) && chance >= 0 && chance <= 100));
+  assert.deepEqual(stats("flamethrower"), ["fire", 95, 100, 15, "burn_hit", 10, 0]);
+  assert.deepEqual(stats("will_o_wisp"), ["fire", 0, 75, 15, "will_o_wisp", 0, 0]);
+  assert.ok(MOVE_STATS.every(([, , , pp, effect, chance, priority]) => pp > 0 && /^[a-z0-9_]+$/.test(effect) && chance >= 0 && chance <= 100 && Math.abs(priority) <= 6));
   assert.deepEqual(["growl", "fissure", "dragon_rage", "dream_eater", "solar_beam", "hyper_beam", "explosion", "fly"].map((move) => stats(move)[1]),
     [0, 0, 0, 0, 60, 75, 125, 35], "no usable damage, then moves worth half");
   const types = new Set(POKEDEX.flatMap(monTypes));
@@ -647,6 +647,21 @@ test("a bind hurts and keeps one in, and a rampage goes on by itself until it en
   assert.ok(hitOf(roll.turn("rollout")).damage > 1.8 * hits[0], "more after Defense Curl");
   const cut = duel(["fury_cutter"], { foe: "blissey", foeMoves: ["splash"] }), cuts = Array.from({ length: 7 }, () => { cut.it.hp = cut.it.stats[0]; return hitOf(cut.turn("fury_cutter")).damage; });
   assert.ok(cuts[4] > 10 * cuts[0] && cuts[6] === cuts[5] && cuts[5] === cuts[4]);
+});
+
+test("some moves go before or after all others, whatever the speed; a switch and an item come before them", () => {
+  const first = (mine, foe, move, theirs) => duel([move], { mine, foe, foeMoves: [theirs] }).turn(move).find(({ move }) => move !== undefined).by;
+  const slow = "shuckle", fast = "ninjask";
+  assert.equal(first(slow, fast, "tackle", "tackle"), "foe");
+  for (const move of ["quick_attack", "mach_punch", "extreme_speed", "fake_out"]) {
+    assert.equal(first(slow, fast, move, "tackle"), "mine", move);
+    assert.deepEqual([first(slow, fast, move, "quick_attack"), first(fast, slow, move, "quick_attack")], ["foe", "mine"], "speed decides between two of them");
+  }
+  for (const move of ["vital_throw", "revenge", "focus_punch"]) assert.equal(first(fast, slow, move, "tackle"), "foe", move);
+  const open = () => B.openBattle([mon(slow, 50, ["tackle"]), mon(slow, 50, ["tackle"])], [mon(fast, 50, ["extreme_speed"])]), swap = open(), heal = open();
+  assert.deepEqual(B.takeTurn(swap, { to: 1 }, ALWAYS).map(({ sent, targetSlot }) => sent ? "in" : targetSlot), ["in", 1]);
+  heal.mine.team[0].hp = 9;
+  assert.equal(B.takeTurn(heal, { item: "super_potion", to: 0 }, ALWAYS)[0].what, "item");
 });
 
 test("attacks that depend on how things are", () => {

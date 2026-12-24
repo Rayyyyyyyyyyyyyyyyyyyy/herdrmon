@@ -10,6 +10,7 @@ import * as League from "../mods/herdrmon/league.js";
 import * as Balls from "../mods/herdrmon/balls.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as Roster from "../mods/herdrmon/roster.js";
+import * as PcModel from "../mods/herdrmon/pc-model.js";
 import * as Scenes from "../mods/herdrmon/scenes.js";
 import * as Dex from "../mods/herdrmon/editions/pokedex.js";
 import * as Names from "../mods/herdrmon/editions/names.js";
@@ -19,7 +20,7 @@ import { MOVE_TEXT } from "../mods/herdrmon/editions/move-text.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 
 // Each file keeps its own names, as a module does, and hands its exports to the next one.
-const code = ["battle-scene.js", "party-menu.js", "pokemon.js"].map((file) => {
+const code = ["battle-scene.js", "party-menu.js", "pc.js", "pokemon.js"].map((file) => {
   const source = readFileSync(new URL(`../mods/herdrmon/${file}`, import.meta.url), "utf8").replace(/^import [\s\S]*?;\n/gm, "").replace("export default class", "export const Pokemon = class");
   const names = [...source.matchAll(/^export (?:const|function) (\w+)/gm)].map(([, name]) => name);
   return `(() => {\n${source.replace(/^export /gm, "")}\nObject.assign(globalThis, { ${names.join(", ")} });\n})();`;
@@ -40,12 +41,12 @@ function div() {
 const flatten = (node) => !node?.kids ? [] : [node, ...node.kids.flatMap(flatten)];
 const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join(" ");
 
-function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false } = {}) {
+function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, tab } = {}) {
   const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), sounds: [], town: emerald.towns[0] };
   const spaces = [{ id: "s", active: true }];
-  const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
+  const X = { ...emerald, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species), clip: (v) => v, front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -57,12 +58,13 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
   runInNewContext(code, globals);
   const view = new globals.Pokemon();
   const cx = { notify() {}, stop_propagation() {}, focus_handle: () => ({ focus() {} }), timer: { after: (ms, fn) => state.timers.push(fn) } };
-  view.init({ demo }, X, cx);
+  view.init({ demo, tab }, X, cx);
   let root;
   const draw = () => { root = view.render(cx); return flatten(root); };
   const find = (id) => draw().find((n) => n.props.id === id);
   return { state, view, X, find, text: () => { draw(); return textOf(root); }, tip: (id) => find(id).props.tooltip,
     ids: (prefix) => draw().map((n) => n.props.id).filter((id) => id?.startsWith(prefix)),
+    key(key) { draw(); root.props.on_key_down({ key }, cx); }, hand: () => { const { left, top } = find("hm-mon-hand").props; return [left, top]; },
     can: (id) => !!find(id)?.props.on_click, click(id) { const node = find(id); assert.ok(node?.props.on_click, `${id} can be clicked`); node.props.on_click({}, cx); } };
 }
 
@@ -103,6 +105,7 @@ test("the PC and the Day Care share one sort and filter, and a change goes back 
   assert.equal(shown("hm-mon-b-").length, 30);
   f.click("hm-mon-next");
   assert.equal(shown("hm-mon-b-").length, 6);
+  f.click("hm-mon-sorts");
   f.click("hm-mon-sort-level");
   assert.match(f.text(), /1 \/ 2/);
   assert.equal(shown("hm-mon-b-")[0], "hm-mon-b-36", "the highest level");
@@ -114,8 +117,67 @@ test("the PC and the Day Care share one sort and filter, and a change goes back 
   f.click("hm-mon-shiny");
   assert.match(f.text(), /符合 0 隻.*沒有符合條件的寶可夢/);
   f.click("hm-mon-shiny");
+  f.click("hm-mon-types");
   f.click("hm-mon-type-all");
   assert.match(f.text(), /符合 35 隻/, "an egg can't board");
+});
+
+test("the PC is the game's Box: thirty icons on its wallpaper, with everything else in a tooltip", () => {
+  const own = withBox([...Array.from({ length: 66 }, (_, i) => ["zubat", i + 2]), ["ralts", 60, { shiny: true }], ["aron", 5, { egg: 4 }]]);
+  const f = fixture({ own: { ...own, duty: { "a:t1": { mon: "68", working: true } } } });
+  const wallpaper = () => PcModel.DEFAULT_WALLPAPERS.find((name) => f.find(`art/pc/${name}.png`));
+  f.click("hm-mon-tab-bag");
+  assert.match(f.text(), /盒子 1 \/ 3 · 符合 68 隻 · 共 69 \/ 420 隻 Subagent 會從這裡派出/);
+  const { w, h } = f.find("hm-mon-box").props;
+  assert.deepEqual([w, h], [480, 432]);
+  assert.match(f.tip("hm-mon-b-68"), /^拉魯拉絲 ★ [♂♀] Lv 60 · 上場中$/);
+  assert.match(f.tip("hm-mon-b-67"), /^超音蝠 [♂♀] Lv 67$/);
+  assert.equal(f.tip("hm-mon-b-69"), "蛋 · 還要 4 個任務");
+  assert.equal(textOf(f.find("hm-mon-b-67")), "zubat", "just the picture");
+  assert.match(textOf(f.find("hm-mon-summary")), /^蛋/, "the first of the Box until you pick one");
+  assert.equal(wallpaper(), "forest");
+  f.click("hm-mon-prev");
+  assert.match(f.text(), /盒子 3 \/ 3/, "round from the first to the last");
+  assert.equal(wallpaper(), "desert");
+  assert.match(textOf(f.find("hm-mon-summary")), /Lv 9/, "the first of that Box");
+  f.click("hm-mon-next");
+  assert.match(f.text(), /盒子 1 \/ 3/);
+  assert.ok(!f.find("hm-mon-to-box-2"));
+  f.click("hm-mon-box-name");
+  assert.equal(f.ids("hm-mon-to-box-").length, 3);
+  f.click("hm-mon-to-box-2");
+  assert.match(f.text(), /盒子 2 \/ 3/);
+  assert.ok(!f.find("hm-mon-to-box-2"), "choosing closes the list");
+  assert.ok(!fixture({ own: withBox([["ralts", 5]]), tab: "bag" }).find("hm-mon-next"), "a single Box has no arrows");
+  assert.match(fixture({ own: withBox([]), tab: "bag" }).text(), /電腦還是空的/);
+});
+
+test("the arrow keys move the hand between Pokémon and past an edge into the next Box", () => {
+  const f = fixture({ tab: "bag", own: withBox(Array.from({ length: 38 }, (_, i) => ["zubat", i + 2])) }); // 30 and 8, newest first
+  const at = () => Number(textOf(f.find("hm-mon-summary")).match(/Lv (\d+)/)[1]), slot = (level) => (39 - level) % 30;
+  assert.equal(at(), 39);
+  const start = f.hand();
+  f.key("right");
+  assert.equal(slot(at()), 1);
+  assert.ok(f.hand()[0] > start[0] && f.hand()[1] === start[1], "the hand goes along");
+  f.key("down");
+  assert.equal(slot(at()), 7);
+  f.key("up");
+  f.key("left");
+  f.key("left");
+  assert.match(f.text(), /盒子 2 \/ 2/);
+  assert.equal(slot(at()), 5, "the same row's last cell");
+  f.key("down");
+  assert.equal(slot(at()), 7, "never on an empty cell");
+  f.key("up");
+  assert.equal(slot(at()), 1);
+  f.click("hm-mon-b-4"); // slot 5 of the second Box
+  f.key("right");
+  assert.match(f.text(), /盒子 1 \/ 2/);
+  assert.equal(at(), 39);
+  f.click("hm-mon-tab-dex");
+  f.key("right");
+  assert.match(f.text(), /1 \/ 10/, "other tabs have no hand");
 });
 
 test("複選 in the PC keeps its picks across pages and filters, and releases them together after asking", () => {
@@ -135,7 +197,8 @@ test("複選 in the PC keeps its picks across pages and filters, and releases th
   f.click("hm-mon-b-2");
   f.click("hm-mon-types");
   f.click("hm-mon-type-psychic");
-  assert.match(f.text(), /已選 2 隻.*✓ 拉魯拉絲/);
+  assert.match(f.text(), /已選 2 隻/);
+  assert.match(textOf(f.find("hm-mon-b-34")), /✓/);
   f.click("hm-mon-free-picks");
   assert.equal(Object.keys(f.state.own.mons).length, 34, "asks first");
   assert.match(f.text(), /確定野放 2 隻.*要野放的：拉魯拉絲 Lv 60、超音蝠 Lv 2|確定野放 2 隻.*要野放的：超音蝠 Lv 2、拉魯拉絲 Lv 60/);
@@ -143,6 +206,7 @@ test("複選 in the PC keeps its picks across pages and filters, and releases th
   assert.ok(!f.state.own.mons[34] && !f.state.own.mons[2] && f.state.own.mons[33]);
   assert.equal(f.state.own.items.exp_share, 1, "what it held comes back");
   assert.match(f.text(), /野放了 2 隻寶可夢.*已選 0 隻/);
+  f.click("hm-mon-types");
   f.click("hm-mon-type-all");
   f.click("hm-mon-b-33");
   f.click("hm-mon-tab-team");

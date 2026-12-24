@@ -22,7 +22,9 @@ import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
-import { TAB, partyMenu } from "./party-menu.js";
+import { TAB, genderMark, partyMenu } from "./party-menu.js";
+import { drawBox } from "./pc.js";
+import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
 import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
@@ -37,7 +39,7 @@ const TYPE_LABELS = { normal: "一般", fire: "火", water: "水", grass: "草",
   flying: "飛行", psychic: "超能力", bug: "蟲", rock: "岩石", ghost: "幽靈", dragon: "龍", dark: "惡", steel: "鋼" };
 const SCENE = 3.5; // logical px per game pixel
 const GRASS = 1.6; // logical px per game pixel on a wild card
-const PAGE = { bag: 30, dex: 40 };
+const PAGE = { dex: 40 };
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx.stop_propagation();
 const label = (s, { size = 12, color = P.paper } = {}) => div().font_family(uiFont()).text_size(uiSz(size)).text_color(color).child(String(s));
@@ -55,6 +57,8 @@ function moveTip(move) {
   return [`${moveLabel(move)} · ${TYPE_LABELS[type]}`, `威力 ${power || "—"} · 命中 ${accuracy || "必中"}`, MOVE_TEXT[MOVES[move]],
     power ? "" : "（這裡的對戰只算威力，不會用到這招）"].filter(Boolean).join("\n");
 }
+const aboutMon = (own, mon) => mon.egg ? `蛋 · 還要 ${mon.egg} 個任務`
+  : `${[`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, genderMark(mon), `Lv ${mon.level}`].filter(Boolean).join(" ")}${onDuty(own, mon.id) ? " · 上場中" : ""}`;
 const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 /** The challenge being played, kept when the window closes so it can't be used to get out of a loss.
  *  shortcut: gone when the app restarts, which costs nothing; save it with the roster if that gets abused. */
@@ -70,7 +74,7 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X; this.cx = cx;
     this.live = !pr.demo && !checking();
-    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.typesOpen = false; this.item = null; this.releasing = null; this.picks = null; this.note = null;
+    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.item = null; this.releasing = null; this.picks = null; this.note = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
@@ -97,7 +101,7 @@ export default class Pokemon {
   /** Another tab. A battle still going on waits for you in 道館. */
   open(tab, cx) {
     const moved = tab !== this.tab;
-    this.tab = tab; this.page = 0; this.thrown = null; this.picks = null; this.note = null;
+    this.tab = tab; this.page = 0; this.menu = null; this.thrown = null; this.picks = null; this.note = null;
     if (this.fight) this.fight.beats = null;
     if (this.fight && (moved || this.fight.won != null)) this.score();
     if (this.fight?.won != null) this.fight = null;
@@ -117,17 +121,37 @@ export default class Pokemon {
     const own = this.own = this.live ? roster() : sample();
     if (this.sel && !own.mons[this.sel]) this.sel = null;
     if (!hasRoster(own)) return this.shell(this.starters());
-    const mon = this.shown(own);
-    const view = { team: () => this.team(own, mon), bag: () => this.bag(own, mon), wild: () => this.wild(own), gym: () => this.gym(own), dex: () => this.dex(own), items: () => this.items(own, mon), daycare: () => this.daycare(own, mon) }[this.tab]();
+    const list = this.listed(own), mon = this.shown(own, list?.here);
+    const view = { team: () => this.team(own, mon), bag: () => this.bag(own, mon, list), wild: () => this.wild(own), gym: () => this.gym(own), dex: () => this.dex(own), items: () => this.items(own, mon), daycare: () => this.daycare(own, mon, list) }[this.tab]();
     return this.shell(div().flex_1().min_h(0).flex()
       .child(div().id("hm-mon-list").flex_1().min_w(0).h_full().p(10).overflow_y_scroll().track_scroll(this.scroll).child(view))
       .when(!!mon && !["dex", "wild", "gym"].includes(this.tab), (e) => e.child(this.summary(own, mon))), own);
   }
 
-  /** Who stands on the right: the one you picked while this tab has it, else the tab's first. */
-  shown({ mons, team }) {
-    const here = { team }[this.tab];
-    return here ? mons[here.includes(this.sel) ? this.sel : here[0] ?? team[0]] : mons[this.sel] ?? mons[team[0]];
+  /** Who the 電腦 tab or the Day Care offers from the PC, sorted and filtered, and the Box of them on show; null without one. */
+  listed(own) {
+    const care = this.tab === "daycare";
+    if (this.tab !== "bag" && (!care || own.daycare.ids.length > 1)) return null;
+    const fits = (mon) => !care || !mon.egg, mons = boxList(own, this.box).filter(fits), pages = Math.max(1, Math.ceil(mons.length / BOX_SLOTS));
+    this.page = Math.min(this.page, pages - 1);
+    return { total: bagOf(own).filter(fits).length, mons, pages, here: mons.slice(this.page * BOX_SLOTS, (this.page + 1) * BOX_SLOTS) };
+  }
+
+  /** Who stands on the right: the one you picked while this tab has it on show, else the tab's first. `here` is the Box on show. */
+  shown({ mons, team, daycare }, here = []) {
+    const all = { team: team.map((id) => mons[id]), bag: here, daycare: [...daycare.ids.map((id) => mons[id]), ...here] }[this.tab];
+    return (all ? all.find(({ id }) => id === this.sel) ?? all[0] : mons[this.sel]) ?? mons[team[0]];
+  }
+
+  /** An arrow key moves the hand, past an edge into the next Box. It always rests on a Pokémon. */
+  move(key, cx) {
+    const own = this.own, list = this.listed(own);
+    if (!list?.here.length) return;
+    const at = list.here.indexOf(this.shown(own, list.here)), next = at < 0 ? { slot: 0, box: 0 } : pcMove(at, key, list.pages);
+    this.page = (this.page + next.box + list.pages) % list.pages;
+    const { here } = this.listed(own);
+    this.sel = here[Math.min(next.slot, here.length - 1)].id; this.releasing = null; this.note = null;
+    cx.notify();
   }
 
   /** A click on a Pokémon. */
@@ -139,7 +163,10 @@ export default class Pokemon {
 
   shell(body, own) {
     return div().id("hm-pokemon").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line).track_focus(this.focus)
-      .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); closeOverlay(props()?.overlay); } })
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") { cx.stop_propagation(); closeOverlay(props()?.overlay); }
+        else if (own && ["left", "right", "up", "down"].includes(e.key)) { cx.stop_propagation(); this.move(e.key, cx); }
+      })
       .child(div().flex_none().flex().items_center().justify_between().px(12).py(7).bg(P.versionLo).border_b(2).border_color(P.line)
         .child(txt("我的寶可夢", { size: 16, color: P.paper, shadow: P.line }))
         .child(div().flex().gap(5)
@@ -200,42 +227,74 @@ export default class Pokemon {
       .child(button("hm-mon-next", "▸", go(1), { on: this.page < pages - 1 }));
   }
 
-  /** The Pokémon in the PC, sorted and filtered, for the 電腦 tab and the Day Care. */
-  boxes(own, sel, prefix, { eggs = true, empty, picks = null }) {
-    const fits = (mon) => eggs || !mon.egg, total = bagOf(own).filter(fits).length;
-    if (!total) return div().child(label(empty).whitespace_normal());
-    const mons = boxList(own, this.box).filter(fits), pager = this.pager("bag", mons.length), from = this.page * PAGE.bag;
-    const { sort, type, shiny, evolves } = this.box, set = (change) => (_e, cx) => { Object.assign(this.box, change); this.page = 0; cx.notify(); };
-    const row = () => div().flex().flex_wrap().items_center().gap(5);
-    return div().flex().flex_col().gap(6)
-      .child(row().child(label("排序", { size: 11 })).children(SORTS.map(([key, name]) => button(`hm-mon-sort-${key}`, name, set({ sort: key }), { active: sort === key }))))
-      .child(row().child(label("篩選", { size: 11 }))
-        .child(button("hm-mon-types", `屬性：${type ? TYPE_LABELS[type] : "全部"} ${this.typesOpen ? "▴" : "▾"}`, (_e, cx) => { this.typesOpen = !this.typesOpen; cx.notify(); }, { active: !!type }))
-        .child(button("hm-mon-shiny", "只看異色", set({ shiny: !shiny }), { active: shiny }))
-        .child(button("hm-mon-evolves", "還沒進化完", set({ evolves: !evolves }), { active: evolves })))
-      .when(this.typesOpen, (e) => e.child(row().child(button("hm-mon-type-all", "全部", set({ type: null }), { active: !type }))
-        .children(Object.entries(TYPE_LABELS).map(([key, name]) => button(`hm-mon-type-${key}`, name, set({ type: key }), { active: type === key })))))
-      .child(div().flex().items_center().justify_between().child(label(`符合 ${mons.length} 隻`, { size: 11, color: "#d4e8fc" })).child(pager))
-      .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `${prefix}-${mon.id}`, picks ? picks.has(mon.id) : mon.id === sel?.id, picks)))
-        : label("沒有符合條件的寶可夢，換個篩選條件看看。").whitespace_normal());
+  face(mon, id, s) {
+    return mon.egg ? div().w(32 * s).h(32 * s).flex().items_center().justify_center().child(txt("蛋", { size: 10 * s, color: P.paper, shadow: P.line, scale: false }))
+      : icon(this.X, mon.species, false, id, s, mon.shiny);
   }
 
-  bag(own, sel) {
+  /** The buttons that sort and filter the PC, for the 電腦 tab and the Day Care. */
+  controls() {
+    const { sort, type, shiny, evolves } = this.box, set = (change) => (_e, cx) => { Object.assign(this.box, change); this.page = 0; cx.notify(); };
+    const drop = (key, text, active) => button(`hm-mon-${key}`, `${text} ${this.menu === key ? "▴" : "▾"}`, this.toggle(key), { active });
+    return [drop("sorts", `排序：${SORTS.find(([key]) => key === sort)[1]}`, false), drop("types", `屬性：${type ? TYPE_LABELS[type] : "全部"}`, !!type),
+      button("hm-mon-shiny", "只看異色", set({ shiny: !shiny }), { active: shiny }), button("hm-mon-evolves", "還沒進化完", set({ evolves: !evolves }), { active: evolves })];
+  }
+
+  toggle(menu) { return (_e, cx) => { this.menu = this.menu === menu ? null : menu; cx.notify(); }; }
+
+  /** The list of choices that is open: orders, types or Boxes. Choosing closes it. */
+  choices({ pages }) {
+    const { sort, type } = this.box, choose = (page, change) => (_e, cx) => { this.page = page; Object.assign(this.box, change); this.menu = null; cx.notify(); };
+    const buttons = {
+      sorts: () => SORTS.map(([key, name]) => button(`hm-mon-sort-${key}`, name, choose(0, { sort: key }), { active: sort === key })),
+      types: () => [["all", "全部"], ...Object.entries(TYPE_LABELS)].map(([key, name]) => button(`hm-mon-type-${key}`, name, choose(0, { type: key === "all" ? null : key }), { active: (type ?? "all") === key })),
+      boxes: () => Array.from({ length: pages }, (_, i) => button(`hm-mon-to-box-${i + 1}`, `盒子 ${i + 1}`, choose(i), { active: i === this.page })),
+    }[this.menu];
+    return buttons ? [div().flex().flex_wrap().gap(5).children(buttons())] : [];
+  }
+
+  count({ mons, pages }) { return `盒子 ${this.page + 1} / ${pages} · 符合 ${mons.length} 隻`; }
+
+  /** The Box on show at `s` px per game pixel, or `empty` when the PC holds nobody. `cell(mon)` is what differs between the tabs. */
+  pc(sel, { total, mons, pages, here }, { s, prefix, empty, cell }) {
+    if (!mons.length) return label(total ? "沒有符合條件的寶可夢，換個篩選條件看看。" : empty).whitespace_normal();
+    return drawBox(this.X, {
+      prefix: "hm-mon", s, name: `盒子 ${this.page + 1}`, wallpaper: DEFAULT_WALLPAPERS[this.page % DEFAULT_WALLPAPERS.length], at: here.indexOf(sel),
+      tip: "跳到另一個盒子", onName: this.toggle("boxes"),
+      onTurn: pages > 1 && ((by) => (_e, cx) => { this.page = (this.page + by + pages) % pages; cx.notify(); }),
+      cells: here.map((mon) => ({ id: `${prefix}-${mon.id}`, tip: aboutMon(this.own, mon), icon: this.face(mon, `${prefix}-${mon.id}-i`, s), onClick: (_e, cx) => this.select(mon, cx), ...cell?.(mon) })),
+    }).relative().flex_none();
+  }
+
+  bag(own, sel, list) {
     // One that left the PC or went out since it was picked is no longer picked.
     const picked = this.picks ? bagOf(own).filter(({ id }) => this.picks.has(id) && !onDuty(own, id)) : [], sure = this.releasing === "picks";
     if (this.picks) this.picks = new Set(picked.map(({ id }) => id));
-    return div().flex().flex_col().gap(8)
-      .child(label(`Subagent 會從這裡派出 · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" }))
-      .child(div().flex().flex_wrap().items_center().gap(5)
-        .child(button("hm-mon-multi", "複選", (_e, cx) => { this.picks = this.picks ? null : new Set(); this.releasing = null; this.note = null; cx.notify(); }, { active: !!this.picks, tip: "一次選多隻一起野放，換頁或換篩選條件都會記住" }))
-        .when(!!this.picks, (e) => e.child(label(`已選 ${picked.length} 隻`, { size: 11 }))
-          .child(button("hm-mon-free-picks", sure ? `確定野放 ${picked.length} 隻？無法復原` : "野放", (_e, cx) => {
-            if (!sure) { this.releasing = "picks"; return cx.notify(); }
-            const next = picked.reduce((r, { id }) => release(r, id), this.own);
-            this.save(next, cx, { done: `野放了 ${Object.keys(this.own.mons).length - Object.keys(next.mons).length} 隻寶可夢。` });
-          }, { on: picked.length > 0, danger: true }))))
+    const row = () => div().flex().flex_wrap().items_center().gap(5);
+    return div().flex().flex_col().gap(6)
+      .child(row().child(button("hm-mon-multi", "複選", (_e, cx) => { this.picks = this.picks ? null : new Set(); this.releasing = null; this.note = null; cx.notify(); }, { active: !!this.picks, tip: "一次選多隻一起野放，換盒子或換篩選條件都會記住" }))
+        .children(this.controls()))
+      .children(this.choices(list))
+      .when(!!this.picks, (e) => e.child(row().child(label(`已選 ${picked.length} 隻`, { size: 11 }))
+        .child(button("hm-mon-free-picks", sure ? `確定野放 ${picked.length} 隻？無法復原` : "野放", (_e, cx) => {
+          if (!sure) { this.releasing = "picks"; return cx.notify(); }
+          const next = picked.reduce((r, { id }) => release(r, id), this.own);
+          this.save(next, cx, { done: `野放了 ${Object.keys(this.own.mons).length - Object.keys(next.mons).length} 隻寶可夢。` });
+        }, { on: picked.length > 0, danger: true }))))
       .when(sure && picked.length > 0, (e) => e.child(label(`要野放的：${picked.map((mon) => `${nameOf(mon)}${mon.shiny ? " ★" : ""}${mon.egg ? "" : ` Lv ${mon.level}`}`).join("、")}`, { size: 11 }).whitespace_normal()))
-      .child(this.boxes(own, sel, "hm-mon-b", { picks: this.picks, empty: "電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。" }));
+      .child(div().flex().justify_between().child(label(`${this.count(list)} · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" }))
+        .child(label("Subagent 會從這裡派出", { size: 11, color: "#d4e8fc" })))
+      .child(div().flex().justify_center().child(this.pc(sel, list, {
+        s: 3, prefix: "hm-mon-b", empty: "電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。",
+        cell: (mon) => this.picks && {
+          mark: this.picks.has(mon.id) ? "✓" : null,
+          onClick: (_e, cx) => {
+            this.select(mon, cx);
+            if (onDuty(this.own, mon.id)) this.note = "上場中的寶可夢不能野放，沒有選取。";
+            else if (!this.picks.delete(mon.id)) this.picks.add(mon.id);
+          },
+        },
+      })));
   }
 
   throwAt(ids, cx, master = false) {
@@ -499,7 +558,7 @@ export default class Pokemon {
         }, { on: !!mon && !mon.egg })))));
   }
 
-  daycare(own, sel) {
+  daycare(own, sel, list) {
     const guests = own.daycare.ids.map((id) => own.mons[id]);
     const chance = guests.length === 2 ? compatibility(...guests) : null;
     return div().flex().flex_col().gap(10)
@@ -508,8 +567,10 @@ export default class Pokemon {
       .when(chance != null, (e) => e.child(label(chance ? `每個任務有 ${chance}% 機會發現蛋` : "這兩隻對彼此沒有興趣")))
       .when(!!own.daycare.egg, (e) => e.child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx, { refused: "隊伍要先空出一格才能帶走蛋。" }), { active: true })))
       // Only Pokémon in the PC can board, so the choice is right here.
-      .when(guests.length < 2, (e) => e.child(label(`電腦裡的寶可夢 · 還能寄放 ${2 - guests.length} 隻`))
-        .child(this.boxes(own, sel, "hm-mon-cp", { eggs: false, empty: "電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。" })));
+      .when(!!list, (e) => e.child(label(`電腦裡的寶可夢 · 還能寄放 ${2 - guests.length} 隻 · ${this.count(list)}`, { size: 11, color: "#d4e8fc" }))
+        .child(div().flex().gap(8)
+          .child(div().w(320).flex_none().child(this.pc(sel, list, { s: 2, prefix: "hm-mon-cp", empty: "電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。" })))
+          .child(div().flex_1().min_w(0).flex().flex_col().gap(6).child(div().flex().flex_wrap().gap(5).children(this.controls())).children(this.choices(list)))));
   }
 
   summary(own, mon) {

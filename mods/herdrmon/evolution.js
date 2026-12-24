@@ -159,9 +159,6 @@ export function evolutionWake(people, now, coarse = false) {
   return tokens.length ? { wakeToken: JSON.stringify(tokens.sort()), deadline, nextDelay: Math.max(1, Math.ceil(deadline - now)) } : null;
 }
 
-const name = (species) => monLabel(species).toUpperCase();
-const joinNames = (names) => names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
-
 // Each same-tick group shares a start. Stagger reveals in readable windows; larger groups put
 // multiple congratulations in each window instead of flashing one species for a few frames.
 export function evolutionNotice(people, now) {
@@ -171,12 +168,12 @@ export function evolutionNotice(people, now) {
   const running = visible.filter((p) => p.evoDisplay.cancelledAt == null);
   const active = running.filter((p) => now < p.evoDisplay.at + EVO_REVEAL_AT);
   const reveal = running.filter((p) => now >= p.evoDisplay.at + EVO_REVEAL_AT);
-  const lines = [...new Set(stopped.map((p) => `Huh? ${name(p.evoDisplay.from)} stopped evolving!`))];
+  const lines = [...new Set(stopped.map((p) => `咦？${monLabel(p.evoDisplay.from)}停止進化了！`))];
   let until = Math.min(...stopped.map((p) => evolutionExpiry(p.evoDisplay)));
   if (reveal.length) {
     const at = reveal[0].evoDisplay.at, group = reveal.filter((p) => p.evoDisplay.at === at);
     const announcements = [...new Set(group.map(({ evoDisplay: { from, to } }) =>
-      `Congratulations! Your ${name(from)} evolved into ${name(to)}!`))];
+      `恭喜！你的${monLabel(from)}進化成${monLabel(to)}了！`))];
     const slots = Math.min(announcements.length, 2), start = at + EVO_REVEAL_AT;
     const window = (EVO_TOTAL_MS - EVO_REVEAL_AT) / slots;
     const index = Math.min(slots - 1, Math.floor((now - start) / window));
@@ -185,7 +182,7 @@ export function evolutionNotice(people, now) {
   } else if (active.length && !stopped.length) {
     const { at } = active[0].evoDisplay;
     const group = active.filter((p) => p.evoDisplay.at === at);
-    lines.push(`What? ${joinNames(group.map((p) => name(p.evoDisplay.from)))} ${group.length === 1 ? "is" : "are"} evolving!`);
+    lines.push(`什麼？${group.map((p) => monLabel(p.evoDisplay.from)).join("、")}正在進化！`);
     until = at + EVO_REVEAL_AT;
   }
   return lines.length ? { text: lines.join("\n"), active, until } : null;

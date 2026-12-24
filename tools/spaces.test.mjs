@@ -601,8 +601,8 @@ test("actual cast keeps canonical combat identity, validated display names and t
   assert.equal(a.evolving, false);
   assert.equal(a.shiny, true);
   assert.equal(b.evoDisplay, undefined, "wrong from species is rejected");
-  assert.match(tabMeta(tab, 0, [a]).tooltip, /TREECKO ★ Lv 16/);
-  assert.match(tabMeta(tab, 0, people(at + Evo.EVO_REVEAL_AT)).tooltip, /GROVYLE/);
+  assert.match(tabMeta(tab, 0, [a]).tooltip, /木守宮 ★ Lv 16/);
+  assert.match(tabMeta(tab, 0, people(at + Evo.EVO_REVEAL_AT)).tooltip, /森林蜥蜴/);
   state.set(Evo.EVOLVING_KEY, Evo.evolutionState({ a: { ...entry, to: "sceptile" } }));
   assert.equal(people(at)[0].evoDisplay, undefined);
   state.set(Evo.EVOLVING_KEY, Evo.evolutionState({ a: entry, b: entry }));
@@ -967,7 +967,7 @@ test("World observes a parallel crossing before the level write and drives sprit
   assert.equal(entries.t1.at, 20 + Evo.EVO_LEAD_MS);
   assert.equal(entries.t1.at, entries.t2.at);
   assert.equal(f.sharedState.get("herdrmon.levels").t1, 16);
-  assert.equal(f.world.messageAt(20).text, "TORCHIC 升到 Lv. 16 了！");
+  assert.equal(f.world.messageAt(20).text, "火稚雞 升到 Lv. 16 了！");
   assert.equal(f.nodes.has("hm-evolution-stop"), false);
   assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["torchic", false]);
   // The next task during lead still hops and attacks as the old icon.
@@ -982,7 +982,7 @@ test("World observes a parallel crossing before the level write and drives sprit
   assert.equal(f.nodes.get("hm-t1-p").styles.left[0], left);
   assert.equal(f.nodes.has("hm-t1-wild"), false);
   assert.equal(f.nodes.has("hm-other-wild"), true);
-  assert.equal(f.world.evolutionBox(at).text, "What? TORCHIC and MUDKIP are evolving!");
+  assert.equal(f.world.evolutionBox(at).text, "什麼？火稚雞、水躍魚正在進化！");
   assert.equal(f.world.evolutionBox(at).focusOwned, false);
   assert.equal(f.nodes.has("hm-dialogue") && f.nodes.has("hm-evolution-stop"), true);
   assert.equal(f.focusCalls(), 0);
@@ -990,10 +990,10 @@ test("World observes a parallel crossing before the level write and drives sprit
   assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["flash:torchic:true"]);
   f.render(at + Evo.EVO_REVEAL_AT);
   assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["reveal:combusken:true"]);
-  assert.equal(f.world.evolutionBox(at + Evo.EVO_REVEAL_AT).text, "Congratulations! Your TORCHIC evolved into COMBUSKEN!");
+  assert.equal(f.world.evolutionBox(at + Evo.EVO_REVEAL_AT).text, "恭喜！你的火稚雞進化成力壯雞了！");
   assert.equal(f.nodes.has("hm-evolution-stop"), false);
   f.render(at + 5510);
-  assert.equal(f.world.evolutionBox(at + 5510).text, "Congratulations! Your MUDKIP evolved into MARSHTOMP!");
+  assert.equal(f.world.evolutionBox(at + 5510).text, "恭喜！你的水躍魚進化成沼躍魚了！");
   const expiry = at + Evo.EVO_TOTAL_MS, wake = f.after.at(-1), pending = f.cx.notifications ?? 0;
   assert.equal(wake.ms, expiry - (at + 5510));
   wake.fn(f.cx);
@@ -1040,10 +1040,10 @@ test("World protects focus-owned conversations and offers passive mouse stop or 
     assert.equal(cancelled.cancelledAt, at + 2);
     assert.equal(f.sharedState.get("herdrmon.levels").t1, 16);
     assert.deepEqual(Object.keys(f.sharedState.get(Evo.EVERSTONE_KEY).entries), ["t1"]);
-    assert.equal(f.world.evolutionBox(at + 2).text, "Huh? TORCHIC stopped evolving!");
+    assert.equal(f.world.evolutionBox(at + 2).text, "咦？火稚雞停止進化了！");
     assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["torchic", false]);
     f.render(at + 2 + Evo.EVO_CANCEL_MS);
-    assert.equal(f.world.evolutionBox(at + 2 + Evo.EVO_CANCEL_MS).text, "What? TORCHIC is evolving!", "sibling continues");
+    assert.equal(f.world.evolutionBox(at + 2 + Evo.EVO_CANCEL_MS).text, "什麼？火稚雞正在進化！", "sibling continues");
   }
 });
 
@@ -4307,7 +4307,7 @@ test("your own Pokémon uses the moves it knows in turn, and its type's when non
   const index = (...names) => names.map((name) => MOVES.indexOf(name));
   const known = index("growl", "vine_whip", "tackle", "shadow_ball");
   assert.ok(!known.includes(-1));
-  assert.deepEqual([0, 1, 2].map((turn) => pickAttack("charmander", null, "t1", known, turn).name), ["Vine Whip", "Shadow Ball", "Vine Whip"]);
+  assert.deepEqual([0, 1, 2].map((turn) => pickAttack("charmander", null, "t1", known, turn).name), ["藤鞭", "暗影球", "藤鞭"]);
   assert.equal(pickAttack("charmander", null, "t1", known, 1).type, "ghost");
   assert.deepEqual(pickAttack("charmander", null, "t1", index("growl"), 5), pickAttack("charmander", null, "t1"));
   assert.deepEqual(pickAttack("charmander", null, "t1", [-1], 0), pickAttack("charmander", null, "t1"));

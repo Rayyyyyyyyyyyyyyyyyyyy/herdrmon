@@ -3,6 +3,7 @@
 
 import { monTypes } from "./editions/pokedex.js";
 import { MOVES } from "./editions/growth-data.js";
+import { MOVE_NAMES } from "./editions/names.js";
 import { hash } from "./shiny.js";
 
 export const MOVES_BY_TYPE = {
@@ -271,8 +272,9 @@ export const MOVES_BY_TYPE = {
   ],
 };
 
+const keyOf = ({ name }) => name.toLowerCase().replace(/[ -]/g, "_");
 const ANIMATED = new Map(Object.entries(MOVES_BY_TYPE).flatMap(([type, list]) =>
-  list.map((move) => [move.name.toLowerCase().replace(/[ -]/g, "_"), { type, ...move }])));
+  list.map((move) => [keyOf(move), { type, ...move, name: MOVE_NAMES[keyOf(move)] }])));
 
 /** One of your own Pokémon uses the moves it knows (`moves` index MOVES), the next one each `turn`.
  *  Without an animated move, or for anyone else's, it is a move of its first type. */
@@ -284,5 +286,5 @@ export function pickAttack(species, customFile = false, seed = "", moves = [], t
   const type = types[0] || "normal";
   const list = MOVES_BY_TYPE[type] ?? MOVES_BY_TYPE.normal;
   const move = list[h % list.length];
-  return { type, ...move };
+  return ANIMATED.get(keyOf(move));
 }

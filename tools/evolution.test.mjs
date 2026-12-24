@@ -133,7 +133,7 @@ test("cancel is allowed only from intro through flash, and the terminal stone su
   assert.equal(stopped.evolution.cancelledAt, now);
   assert.equal(E.cancelEvolution(stopped.evolution, now + 1), null);
   assert.equal(stamp(stopped.evolution, torchic, E.EVO_FLASH_AT).evoDisplay.phase, "cancelled");
-  assert.equal(E.evolutionNotice([stamp(stopped.evolution, torchic, E.EVO_FLASH_AT)], now).text, "Huh? TORCHIC stopped evolving!");
+  assert.equal(E.evolutionNotice([stamp(stopped.evolution, torchic, E.EVO_FLASH_AT)], now).text, "咦？火稚雞停止進化了！");
   assert.equal(E.evolutionDeadline(stopped.evolution, now), now + 2200);
   assert.equal(stamp(stopped.evolution, torchic, E.EVO_FLASH_AT + 2200).evoDisplay, null);
   const store = E.everstoneEntries(E.evolutionState({ a: stopped.everstone, bad: { ...stopped.everstone, evolve: true } }));
@@ -154,12 +154,12 @@ test("same-tick evolutions start together and each reveal has its own window and
   const at = first.at;
   const people = (elapsed) => [stamp(second, mudkip, elapsed, 16, "b"), stamp(first, torchic, elapsed, 16, "a")];
   assert.equal(E.evolutionNotice(people(-1), at - 1), null);
-  assert.equal(E.evolutionNotice(people(0), at).text, "What? TORCHIC and MUDKIP are evolving!");
+  assert.equal(E.evolutionNotice(people(0), at).text, "什麼？火稚雞、水躍魚正在進化！");
   const reveal = E.evolutionNotice(people(4520), at + 4520);
-  assert.equal(reveal.text, "Congratulations! Your TORCHIC evolved into COMBUSKEN!");
+  assert.equal(reveal.text, "恭喜！你的火稚雞進化成力壯雞了！");
   assert.equal(reveal.until, at + 5510);
   assert.equal(E.evoNextDelay(people(5020), at + 5020), 490);
-  assert.equal(E.evolutionNotice(people(5510), at + 5510).text, "Congratulations! Your MUDKIP evolved into MARSHTOMP!");
+  assert.equal(E.evolutionNotice(people(5510), at + 5510).text, "恭喜！你的水躍魚進化成沼躍魚了！");
   assert.equal(E.evoNextDelay(people(6499), at + 6499), 1);
   assert.equal(E.evoNextDelay(people(6500), at + 6500), null);
   assert.equal(E.evolutionWake(people(10), at + 10, true).wakeToken, E.evolutionWake(people(20).reverse(), at + 20, true).wakeToken);

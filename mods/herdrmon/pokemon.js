@@ -8,6 +8,7 @@ import { P, animPref, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from
 import { THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
+import { ABILITY_NAMES, GROUP_NAMES } from "./editions/names.js";
 import { monLabel } from "./editions/pokedex.js";
 import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
@@ -364,7 +365,7 @@ export default class Pokemon {
         .child(div().flex().flex_col().gap(3)
           .child(txt(`${upper(monLabel(mon.species))}${mon.shiny ? " ★" : ""}`, { size: 16, color: P.paper, shadow: P.line }))
           .child(label(`Lv ${mon.level} ${{ m: "♂", f: "♀" }[genderOf(mon)] ?? ""}${sick}`))
-          .child(label(`個性${NATURES[natureOf(mon)]} · 特性 ${words(abilityOf(mon))}`, { size: 10.5, color: "#d4e8fc" }))))
+          .child(label(`個性${NATURES[natureOf(mon)]} · 特性 ${ABILITY_NAMES[abilityOf(mon)]}`, { size: 10.5, color: "#d4e8fc" }))))
       .child(div().h(7).w(306).bg(P.line).child(div().h_full().w(Math.round(306 * expRatio(mon))).bg("#40c8f8")))
       .child(line(mon.level < MAX_LEVEL ? `經驗值 ${mon.exp} · 距離升級還差 ${next}` : `經驗值 ${mon.exp} · 已滿級`))
       .child(actions)
@@ -379,9 +380,8 @@ export default class Pokemon {
         ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot))
         : div().px(7).py(3).bg(P.slot).rounded(4).child(label(moveLabel(move), { size: 11.5 })))))
       .children(this.hints(mon.species).map(line))
-      .child(line(`蛋群 ${growthOf(mon.species).groups.map(words).join("、")}`))
+      .child(line(`蛋群 ${growthOf(mon.species).groups.map((key) => GROUP_NAMES[key]).join("、")}`))
       .child(line(`${MET[mon.met.how]} · ${new Date(mon.met.at).toLocaleDateString()} · 當時 Lv ${mon.met.level}`));
   }
 }
 
-const words = (key) => String(key).split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");

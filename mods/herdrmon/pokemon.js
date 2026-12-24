@@ -10,7 +10,7 @@ import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
 import { monLabel } from "./editions/pokedex.js";
 import {
-  ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, bagOf, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, letGo, midTask, moveUp, nameOf,
+  ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, bagOf, boxList, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, letGo, midTask, moveUp, nameOf,
   onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
 import {
@@ -21,6 +21,9 @@ import {
 const TABS = [["team", "隊伍"], ["bag", "電腦"], ["wild", "野生"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
 const MET = { starter: "最初的夥伴", wild: "野外捕捉", egg: "從蛋孵化" };
 const BALLS = { poke: "精靈球", great: "超級球", ultra: "高級球", master: "大師球" };
+const SORTS = [["recent", "最近加入"], ["level", "等級"], ["dex", "圖鑑編號"], ["ivs", "個體值合計"]];
+const TYPE_LABELS = { normal: "一般", fire: "火", water: "水", grass: "草", electric: "電", ice: "冰", fighting: "格鬥", poison: "毒", ground: "地面",
+  flying: "飛行", psychic: "超能力", bug: "蟲", rock: "岩石", ghost: "幽靈", dragon: "龍", dark: "惡", steel: "鋼" };
 const PAGE = { bag: 30, dex: 40 };
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx.stop_propagation();
@@ -40,7 +43,7 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X;
     this.live = !pr.demo && !checking();
-    this.tab = pr.tab ?? "team"; this.thrown = null; this.sel = null; this.page = 0; this.item = null; this.releasing = null; this.note = null;
+    this.tab = pr.tab ?? "team"; this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.typesOpen = false; this.item = null; this.releasing = null; this.note = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
@@ -122,13 +125,30 @@ export default class Pokemon {
       .child(button("hm-mon-next", "▸", go(1), { on: this.page < pages - 1 }));
   }
 
+  /** The Pokémon in the PC, sorted and filtered, for the 電腦 tab and the Day Care. */
+  boxes(own, sel, prefix, { eggs = true, empty }) {
+    const fits = (mon) => eggs || !mon.egg, total = bagOf(own).filter(fits).length;
+    if (!total) return div().child(label(empty).whitespace_normal());
+    const mons = boxList(own, this.box).filter(fits), pager = this.pager("bag", mons.length), from = this.page * PAGE.bag;
+    const { sort, type, shiny, evolves } = this.box, set = (change) => (_e, cx) => { Object.assign(this.box, change); this.page = 0; cx.notify(); };
+    const row = () => div().flex().flex_wrap().items_center().gap(5);
+    return div().flex().flex_col().gap(6)
+      .child(row().child(label("排序", { size: 11 })).children(SORTS.map(([key, name]) => button(`hm-mon-sort-${key}`, name, set({ sort: key }), { active: sort === key }))))
+      .child(row().child(label("篩選", { size: 11 }))
+        .child(button("hm-mon-types", `屬性：${type ? TYPE_LABELS[type] : "全部"} ${this.typesOpen ? "▴" : "▾"}`, (_e, cx) => { this.typesOpen = !this.typesOpen; cx.notify(); }, { active: !!type }))
+        .child(button("hm-mon-shiny", "只看異色", set({ shiny: !shiny }), { active: shiny }))
+        .child(button("hm-mon-evolves", "還沒進化完", set({ evolves: !evolves }), { active: evolves })))
+      .when(this.typesOpen, (e) => e.child(row().child(button("hm-mon-type-all", "全部", set({ type: null }), { active: !type }))
+        .children(Object.entries(TYPE_LABELS).map(([key, name]) => button(`hm-mon-type-${key}`, name, set({ type: key }), { active: type === key })))))
+      .child(div().flex().items_center().justify_between().child(label(`符合 ${mons.length} 隻`, { size: 11, color: "#d4e8fc" })).child(pager))
+      .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `${prefix}-${mon.id}`, mon.id === sel?.id)))
+        : label("沒有符合條件的寶可夢，換個篩選條件看看。").whitespace_normal());
+  }
+
   bag(own, sel) {
-    const mons = bagOf(own), pager = this.pager("bag", mons.length), from = this.page * PAGE.bag;
     return div().flex().flex_col().gap(8)
-      .child(div().flex().items_center().justify_between()
-        .child(label(`Subagent 會從這裡派出 · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" })).child(pager))
-      .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `hm-mon-b-${mon.id}`, mon.id === sel?.id)))
-        : label("電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。").whitespace_normal());
+      .child(label(`Subagent 會從這裡派出 · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" }))
+      .child(this.boxes(own, sel, "hm-mon-b", { empty: "電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。" }));
   }
 
   throwAt(ids, cx) {
@@ -231,13 +251,9 @@ export default class Pokemon {
       .child(div().flex().gap(8).children(guests.map((mon) => this.card(own, mon, `hm-mon-c-${mon.id}`, mon.id === sel?.id))))
       .when(chance != null, (e) => e.child(label(chance ? `每個任務有 ${chance}% 機會發現蛋` : "這兩隻對彼此沒有興趣")))
       .when(!!own.daycare.egg, (e) => e.child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx, { refused: "隊伍要先空出一格才能帶走蛋。" }), { active: true })))
-      .when(guests.length < 2, (e) => {
-        // Only Pokémon in the PC can board, so the choice is right here.
-        const mons = bagOf(own).filter((mon) => !mon.egg), pager = this.pager("bag", mons.length), from = this.page * PAGE.bag;
-        return e.child(div().flex().items_center().justify_between().child(label(`電腦裡的寶可夢 · 還能寄放 ${2 - guests.length} 隻`)).child(pager))
-          .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `hm-mon-cp-${mon.id}`, mon.id === sel?.id)))
-            : label("電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。").whitespace_normal());
-      });
+      // Only Pokémon in the PC can board, so the choice is right here.
+      .when(guests.length < 2, (e) => e.child(label(`電腦裡的寶可夢 · 還能寄放 ${2 - guests.length} 隻`))
+        .child(this.boxes(own, sel, "hm-mon-cp", { eggs: false, empty: "電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。" })));
   }
 
   summary(own, mon) {

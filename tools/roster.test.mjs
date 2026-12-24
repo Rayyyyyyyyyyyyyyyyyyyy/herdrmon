@@ -381,3 +381,17 @@ test("a swarm fills half of one road for a local day, and every species has its 
   assert.equal(new Set(round.map((day) => day.road)).size, ROADS.length);
   assert.equal(S.outbreakOn({ ...HOENN, art: { locations: {} } }, DAY), null, "art without roads");
 });
+
+test("the PC sorts and filters, newest first by default, and an egg keeps its secret", () => {
+  const at = (n) => ({ met: { at: n, level: 5, how: "wild" } }), iv = (n) => Array(6).fill(n);
+  const own = { ...starter(), mons: { ...starter().mons,
+    2: mon("ralts", 30, { id: "2", ivs: iv(3), ...at(10) }), 3: mon("aron", 9, { id: "3", ivs: iv(31), shiny: true, ...at(40) }),
+    4: mon("gyarados", 50, { id: "4", ivs: iv(9), ...at(20) }), 5: mon("abra", 99, { id: "5", ivs: iv(30), shiny: true, egg: 3, ...at(30) }) } };
+  const ids = (view) => R.boxList(own, view).map((m) => m.id);
+  assert.deepEqual(ids(), ["3", "5", "4", "2"]);
+  assert.deepEqual(ids({ sort: "level" }), ["4", "2", "3", "5"]);
+  assert.deepEqual(ids({ sort: "dex" }), ["4", "2", "3", "5"]);
+  assert.deepEqual(ids({ sort: "ivs" }), ["3", "4", "2", "5"]);
+  assert.deepEqual([ids({ type: "water" }), ids({ type: "psychic" }), ids({ shiny: true }), ids({ evolves: true })], [["4"], ["2"], ["3"], ["3", "2"]]);
+  assert.deepEqual(ids({ type: "psychic", shiny: true }), []);
+});

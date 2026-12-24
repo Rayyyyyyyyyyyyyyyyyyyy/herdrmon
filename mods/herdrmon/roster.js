@@ -3,7 +3,7 @@
 // Pure functions over one JSON value, shared("herdrmon.trainer"); every edit returns a new value.
 // Bar runs settle(); dialogs run the player's own edits. Host calls live in the callers.
 import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, foeLevel, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, MAX_LEVEL, expAt } from "./growth.js";
-import { monLabel } from "./editions/pokedex.js";
+import { POKEDEX, monLabel, monTypes } from "./editions/pokedex.js";
 
 export const ROSTER_KEY = "herdrmon.trainer";
 export const TEAM_SIZE = 6;
@@ -50,6 +50,21 @@ export function readRoster(raw) {
 export const hasRoster = (roster) => Object.keys(roster.mons).length > 0;
 export const bagOf = (roster) => Object.values(roster.mons)
   .filter((mon) => !roster.team.includes(mon.id) && !roster.daycare.ids.includes(mon.id));
+const ivTotal = (mon) => mon.ivs.reduce((a, b) => a + b, 0);
+const BOX_ORDER = {
+  level: (a, b) => b.level - a.level,
+  dex: (a, b) => POKEDEX.indexOf(a.species) - POKEDEX.indexOf(b.species),
+  ivs: (a, b) => ivTotal(b) - ivTotal(a),
+};
+/** The bag as the PC lists it, newest first within every order. An egg gives nothing away: it goes last and
+ *  matches no filter. */
+export function boxList(roster, { sort = "recent", type = null, shiny = false, evolves = false } = {}) {
+  const order = BOX_ORDER[sort], newest = (a, b) => b.met.at - a.met.at || b.id - a.id;
+  return bagOf(roster)
+    .filter((mon) => mon.egg ? !type && !shiny && !evolves
+      : (!type || monTypes(mon.species).includes(type)) && (!shiny || mon.shiny) && (!evolves || !!growthOf(mon.species).evo))
+    .sort((a, b) => sort === "recent" ? newest(a, b) : !!a.egg - !!b.egg || (a.egg ? 0 : order(a, b)) || newest(a, b));
+}
 export const onDuty = (roster, id) => Object.values(roster.duty).some((duty) => duty.mon === id);
 /** The Pokémon out for an actor: a mon, null for a rental, undefined when nobody was assigned yet. */
 export const dutyMon = (roster, key) => {

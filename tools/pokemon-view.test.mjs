@@ -74,3 +74,33 @@ test("the Pokédex says where a species lives once you have seen it", () => {
   f.click("hm-mon-next");
   assert.match(f.tip("hm-mon-d-oddish"), /出沒道路：ROUTE 117.*ROUTE 110.*ROUTE 120.*ROUTE 121/);
 });
+
+/** The starter plus `list` ([species, level, extra]) in the PC, with ids from 2. */
+const withBox = (list) => {
+  const own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) });
+  const mons = Object.fromEntries(list.map(([species, level, extra], i) => [i + 2, { ...Growth.makeMon({ id: String(i + 2), species, level, how: "wild", at: i }, lcg(i + 1)), ...extra }]));
+  return { ...own, nextId: list.length + 2, mons: { ...own.mons, ...mons } };
+};
+
+test("the PC and the Day Care share one sort and filter, and a change goes back to page 1", () => {
+  const f = fixture({ own: withBox([...Array.from({ length: 34 }, (_, i) => ["zubat", i + 2]), ["ralts", 60], ["aron", 5, { egg: 4 }]]) });
+  const shown = (prefix) => f.ids(prefix).filter((id) => /-\d+$/.test(id));
+  f.click("hm-mon-tab-bag");
+  assert.match(f.text(), /符合 36 隻/);
+  assert.equal(shown("hm-mon-b-").length, 30);
+  f.click("hm-mon-next");
+  assert.equal(shown("hm-mon-b-").length, 6);
+  f.click("hm-mon-sort-level");
+  assert.match(f.text(), /1 \/ 2/);
+  assert.equal(shown("hm-mon-b-")[0], "hm-mon-b-36", "the highest level");
+  f.click("hm-mon-types");
+  f.click("hm-mon-type-psychic");
+  assert.match(f.text(), /屬性：超能力/);
+  f.click("hm-mon-tab-daycare");
+  assert.deepEqual(shown("hm-mon-cp-"), ["hm-mon-cp-36"]);
+  f.click("hm-mon-shiny");
+  assert.match(f.text(), /符合 0 隻.*沒有符合條件的寶可夢/);
+  f.click("hm-mon-shiny");
+  f.click("hm-mon-type-all");
+  assert.match(f.text(), /符合 35 隻/, "an egg can't board");
+});

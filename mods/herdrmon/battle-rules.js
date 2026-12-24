@@ -15,20 +15,23 @@ export const part = ({ stats }, n) => Math.max(1, f(stats[0] / n));
 const onSelf = (...stages) => ({ self: true, stages }), onFoe = (...stages) => ({ stages });
 const side = (brings, more) => ({ side: brings, ...more });
 const ill = (status, more) => side({ status }, more);
+const sure = () => 0; // an accuracy that never misses
+const half = ({ user }) => part(user, 2);
+const bySun = ({ user, weather }) => !weather ? part(user, 2) : weather.sunny ? f(user.stats[0] * 2 / 3) : part(user, 4);
 const several = ({ rand16 }) => rand16() % 4 > 1 ? 2 + rand16() % 4 : 2 + rand16() % 2; // 2 or 3 hits most of the time, up to 5
 
 /**
  * What each move does, by its effect in MOVE_STATS. The functions take the move's context, `{ battle, by, user, target,
- * mine, theirs, rand16, … }` (sight() in battle.js).
+ * mine, theirs, weather, rand16, … }` (sight() in battle.js).
  *
  * What it brings: `self`: to its user, not the target. `stages`: [stat, steps] each. `status`: a key of AILMENTS, or one
  * of several. `confuse`, `flinch`. `trap`: held and hurt for 2 to 5 turns. `sets`: a mark on its user. `clear`: ends all
- * stat changes. `copy`: takes over the target's. `cost`: half its HP. `heal`: half its HP. `rest`: all of it, asleep.
- * `not`: the type it isn't for. `idle`: nothing, as it says.
+ * stat changes. `copy`: takes over the target's. `cost`: half its HP. `heal`: so much HP. `rest`: and sleeps.
+ * `weather`: a key of WEATHER. `not`: the type it isn't for. `idle`: nothing, as it says.
  *
  * An attack has these in `side`, by its chance, or always with `sure`. `always`: even when it misses. `after`: once it
- * hit. `hits`: how often. `each`: every hit can miss. `power`, `fixed`, `base`, `double`: other damage than usual. `aims`:
- * never misses. `crit`: steps more likely to be a critical hit. `drain`: takes half the damage as HP. `recoil`: one nth of
+ * hit. `hits`: how often. `each`: every hit can miss. `type`, `accuracy`, `power`, `fixed`, `base`, `double`:
+ * other than usual. `crit`: steps more likely to be a critical hit. `drain`: takes half the damage as HP. `recoil`: one nth of
  * it. `crash`: hurt by a miss. `spares`: leaves 1 HP. `lock`: goes on for turns, `tires`: then confused, `loud`: nobody
  * sleeps. `builds`: counts its hits in a row. `thaws`, `asleep`: works frozen, asleep. `chases`: hits one that leaves.
  * `why`: why it fails now, a key of FAILS in battle.js.
@@ -46,15 +49,18 @@ export const EFFECTS = {
   splash: { self: true, idle: true }, haze: { self: true, clear: true }, psych_up: { self: true, copy: true },
   sleep: { status: "sleep" }, paralyze: { status: "paralysis" }, poison: { status: "poison" }, toxic: { status: "toxic" }, will_o_wisp: { status: "burn" },
   confuse: { confuse: true }, teeter_dance: { confuse: true }, swagger: { ...onFoe([ATTACK, 2]), confuse: true }, flatter: { ...onFoe([SP_ATTACK, 1]), confuse: true },
-  restore_hp: { self: true, heal: true }, softboiled: { self: true, heal: true }, morning_sun: { self: true, heal: true },
-  synthesis: { self: true, heal: true }, moonlight: { self: true, heal: true }, rest: { self: true, heal: true, rest: true },
+  restore_hp: { self: true, heal: half }, softboiled: { self: true, heal: half }, morning_sun: { self: true, heal: bySun },
+  synthesis: { self: true, heal: bySun }, moonlight: { self: true, heal: bySun }, rest: { self: true, heal: ({ user }) => user.stats[0], rest: true },
+  rain_dance: { self: true, weather: "rain" }, sunny_day: { self: true, weather: "sun" }, sandstorm: { self: true, weather: "sand" }, hail: { self: true, weather: "hail" },
 
   // Damage alone. Those in the second line would do more with held items, money or a target out of reach, which these battles don't have.
-  hit: {}, quick_attack: {}, razor_wind: {}, solar_beam: {}, recharge: {}, focus_punch: {}, explosion: {}, spit_up: {}, brick_break: {}, weather_ball: {},
+  hit: {}, quick_attack: {}, razor_wind: {}, recharge: {}, focus_punch: {}, explosion: {}, spit_up: {}, brick_break: {},
   thief: {}, knock_off: {}, pay_day: {}, earthquake: {}, gust: {}, sky_uppercut: {},
-  always_hit: { aims: true }, vital_throw: { aims: true }, high_critical: { crit: 1 }, false_swipe: { spares: true },
+  solar_beam: { power: ({ weather }, _, power) => weather ? weather.sunny ? 2 * power : power / 2 : power }, // needs no turn to charge in the sun
+  weather_ball: { type: ({ weather }) => weather?.type ?? "normal", double: ({ weather }) => weather },
+  always_hit: { accuracy: sure }, vital_throw: { accuracy: sure }, high_critical: { crit: 1 }, false_swipe: { spares: true },
   burn_hit: ill("burn"), thaw_hit: ill("burn", { thaws: true }), blaze_kick: ill("burn", { crit: 1 }), freeze_hit: ill("freeze"), paralyze_hit: ill("paralysis"),
-  thunder: ill("paralysis"), semi_invulnerable: ill("paralysis"), poison_hit: ill("poison"), poison_tail: ill("poison", { crit: 1 }), poison_fang: ill("toxic"),
+  thunder: ill("paralysis", { accuracy: ({ weather, accuracy }) => weather?.thunder ?? accuracy }), semi_invulnerable: ill("paralysis"), poison_hit: ill("poison"), poison_tail: ill("poison", { crit: 1 }), poison_fang: ill("toxic"),
   tri_attack: ill(["burn", "freeze", "paralysis"]), confuse_hit: side({ confuse: true }), flinch_hit: side({ flinch: true }), twister: side({ flinch: true }),
   sky_attack: side({ flinch: true }, { crit: 1 }), flinch_minimize_hit: side({ flinch: true }, { double: ({ target }) => target.now.small }),
   fake_out: side({ flinch: true }, { sure: true, why: ({ user }) => user.now.fresh > 0 ? null : "failed" }),
@@ -103,11 +109,21 @@ export const AILMENTS = {
   confusion: { starts: "混亂了！", lingers: "正在混亂中！", hurts: "在混亂中攻擊了自己！", ends: "從混亂中恢復了！" },
   flinch: { stops: "畏縮了，無法使出招式！" },
   trap: { starts: ({ cause }, name) => `${name} 被 ${moveLabel(cause)} 困住了！`, hurts: ({ cause }, name) => `${name} 受到了 ${moveLabel(cause)} 的傷害！`, ends: ({ cause }, name) => `${name} 從 ${moveLabel(cause)} 中解脫了！` },
+  sand: { hurts: "受到了沙暴的攻擊！" },
+  hail: { hurts: "受到了冰雹的攻擊！" },
   recoil: { hurts: "受到了反作用力造成的傷害！" },
   crash: { hurts: "勁頭過猛，撞到了地面！" },
   uproar: { starts: "開始吵鬧了！", lingers: "正在吵鬧！", ends: "變安靜了！" },
   rage: { starts: "的怒氣正在上升！" },
   future: { starts: ({ cause }, name) => `${name} 將 ${moveLabel(cause)} 送往了未來！`, hurts: ({ cause }, name) => `${name} 受到了 ${moveLabel(cause)} 的攻擊！` },
+};
+/** The weather, for five turns: `power` of the types it changes, `type` of Weather Ball, `thunder` its accuracy, `bars` a
+ *  status, and `hurts` all but the types it `spares`, by that key of AILMENTS. */
+export const WEATHER = {
+  rain: { starts: "開始下雨了！", lingers: "雨還在繼續下著。", ends: "雨停了。", power: { water: 1.5, fire: 0.5 }, type: "water", thunder: 0 },
+  sun: { starts: "陽光變強了！", lingers: "陽光十分強烈。", ends: "陽光恢復原樣了。", power: { fire: 1.5, water: 0.5 }, type: "fire", thunder: 50, sunny: true, bars: "freeze" },
+  sand: { starts: "颳起了沙暴！", lingers: "沙暴正猛烈地吹著！", ends: "沙暴平息了。", type: "rock", hurts: "sand", spares: ["rock", "ground", "steel"] },
+  hail: { starts: "開始下冰雹了！", lingers: "冰雹還在繼續下著！", ends: "冰雹停了。", type: "ice", hurts: "hail", spares: ["ice"] },
 };
 /** What only holds one while the other stays out. */
 export const TIES = ["trap"];

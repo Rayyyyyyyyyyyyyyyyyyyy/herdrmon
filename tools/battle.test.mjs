@@ -709,10 +709,44 @@ test("attacks that depend on how things are", () => {
   }
 });
 
-test("67 status moves are supported, and random battles with all of them end with everything in range", () => {
-  const status = MOVES.filter((move, i) => !MOVE_STATS[i][1] && move !== "splash" && B.supports("snorlax", i));
-  assert.deepEqual([...Object.values(STAGES).flatMap(Object.keys), "haze", "psych_up", ...Object.values(AILING).flat(), ...HEALING].sort(), [...status].sort());
-  assert.equal(status.length, 67);
+const WEATHERS = { rain: ["rain_dance", "開始下雨了", "雨停了"], sun: ["sunny_day", "陽光變強了", "陽光恢復原樣"], sand: ["sandstorm", "颳起了沙暴", "沙暴平息了"], hail: ["hail", "開始下冰雹", "冰雹停了"] };
+
+test("the weather lasts five turns, changes damage, accuracy and healing, and storms hurt all but their own types", () => {
+  for (const [kind, [move, starts, ends]] of Object.entries(WEATHERS)) {
+    const d = duel([move, "splash"], { foeMoves: ["splash"] }), says = [told(d.battle, () => d.turn(move))];
+    assert.match(told(d.battle, () => d.turn(move)), /但是失敗了/, move);
+    for (let i = 0; i < 3; i++) says.push(told(d.battle, () => d.turn("splash")));
+    assert.match(says[0], new RegExp(starts), move); assert.match(says.at(-1), new RegExp(ends), move);
+    assert.equal(d.battle.weather, null);
+    assert.equal(d.me.hp, d.me.stats[0] - (["sand", "hail"].includes(kind) ? 4 * Math.floor(d.me.stats[0] / 16) : 0), move);
+  }
+  const lost = (kind, foe) => { const d = duel([WEATHERS[kind][0]], { foe, foeMoves: ["splash"] }); d.turn(WEATHERS[kind][0]); return d.it.stats[0] - d.it.hp; };
+  for (const [kind, foes] of [["sand", ["golem", "sandslash", "steelix"]], ["hail", ["walrein", "regice"]]]) for (const foe of foes) assert.equal(lost(kind, foe), 0, foe);
+  assert.ok(lost("sand", "walrein") > 0 && lost("hail", "steelix") > 0);
+
+  const damage = (move, kind) => { const d = tank(duel([move], { foe: "blissey", foeMoves: ["splash"] })); d.battle.weather = kind && { kind, turns: 3 }; return hitOf(d.turn(move, () => 14)).damage; };
+  const near = (move, kind, times) => { const plain = damage(move), n = damage(move, kind); assert.ok(Math.abs(n - times * plain) <= 2, `${move} in ${kind}: ${plain} then ${n}`); };
+  near("surf", "rain", 1.5); near("surf", "sun", 0.5); near("ember", "sun", 1.5); near("ember", "rain", 0.5); near("thunderbolt", "rain", 1);
+  near("solar_beam", "sun", 2); near("solar_beam", "rain", 0.5); near("solar_beam", "hail", 0.5);
+  const ball = (kind, foe) => { const d = duel(["weather_ball"], { mine: "mew", foe, foeMoves: ["splash"] }); d.battle.weather = kind && { kind, turns: 3 }; return hitOf(d.turn("weather_ball")); };
+  assert.deepEqual([[null, "gengar"], ["rain", "charizard"], ["sun", "scizor"], ["sand", "charizard"], ["hail", "salamence"]].map((of) => ball(...of).effect), [0, 2, 4, 4, 4], "normal, then the weather's type");
+  assert.ok(Math.abs(ball("hail", "mew").damage - 2 * ball(null, "mew").damage) <= 1, "and twice the power");
+  const thunder = (kind, roll) => { const d = duel(["thunder"], { foeMoves: ["splash"] }); d.battle.weather = kind && { kind, turns: 3 }; return !hitOf(d.turn("thunder", () => roll)).missed; };
+  assert.deepEqual([thunder(null, 69), thunder(null, 70), thunder("rain", 99), thunder("sun", 49), thunder("sun", 50)], [true, false, true, true, false]);
+  for (const move of ["morning_sun", "synthesis", "moonlight"]) {
+    const healed = (kind) => { const d = duel([move], { foeMoves: ["splash"] }); d.me.hp = 1; d.battle.weather = kind && { kind, turns: 3 }; const { hp } = d.turn(move).find(({ what }) => what === "heals"); return (hp - 1) / d.me.stats[0]; };
+    assert.deepEqual([null, "sun", "rain"].map((kind) => healed(kind).toFixed(1)), ["0.5", "0.7", "0.2"], move);
+  }
+  const ice = duel(["ice_beam"], { foeMoves: ["splash"] });
+  ice.battle.weather = { kind: "sun", turns: 3 };
+  ice.turn("ice_beam", LUCKY);
+  assert.equal(ice.it.status, null, "nothing freezes in the sun");
+});
+
+test("random battles with all of them end with everything in range", () => {
+  const status = MOVES.filter((move, i) => !MOVE_STATS[i][1] && B.supports("snorlax", i));
+  assert.deepEqual([...Object.values(STAGES).flatMap(Object.keys), "haze", "psych_up", ...Object.values(AILING).flat(), ...HEALING, "splash", ...Object.values(WEATHERS).map(([move]) => move)].sort(), [...status].sort());
+  assert.equal(status.length, 72);
   const items = Object.keys(R.ITEMS).filter(R.forBattle), attacks = MOVES.filter((_, i) => MOVE_STATS[i][1]), used = new Set(), told = new Set();
   for (let seed = 1; seed <= 400; seed++) {
     const rand16 = lcg(seed), any = (list) => list[rand16() % list.length];
@@ -729,7 +763,7 @@ test("67 status moves are supported, and random battles with all of them end wit
       for (const { move } of rounds) if (move != null) used.add(MOVES[move]);
       for (const { what, ailment } of rounds) if (what) told.add([what, ailment].filter(Boolean).join(" "));
       for (const { text, mine, foe } of B.beatsOf({ rounds, won: B.wonBattle(battle), out: field }, "館主", () => 900)) {
-        assert.match(text, /[\u4e00-\u9fff].*[！…？]$/); assert.doesNotMatch(text, /undefined|null|NaN/);
+        assert.match(text, /[\u4e00-\u9fff].*[！。…？]$/); assert.doesNotMatch(text, /undefined|null|NaN/);
         for (const who of [mine, foe]) assert.ok(!who || (who.hp >= 0 && who.hp <= who.maxHp));
       }
       const shown = B.onField(battle);
@@ -744,8 +778,8 @@ test("67 status moves are supported, and random battles with all of them end wit
   }
   assert.deepEqual(status.filter((move) => !used.has(move)), [], "each was played");
   assert.deepEqual([...told].sort(), ["again", "avoids", "clear", "copy", "cost", "drains", "ends confusion", "ends freeze", "ends paralysis", "ends sleep", "ends trap", "ends uproar", "heals", "hurts burn", "hurts confusion", "hurts crash",
-    "hurts future", "hurts poison", "hurts recoil", "hurts toxic", "hurts trap", "item", "lingers confusion", "lingers uproar", "stage", "starts burn", "starts confusion", "starts freeze", "starts future", "starts paralysis",
-    "starts poison", "starts rage", "starts sleep", "starts toxic", "starts trap", "starts uproar", "stops flinch", "stops freeze", "stops paralysis", "stops sleep", "times"]);
+    "hurts future", "hurts hail", "hurts poison", "hurts recoil", "hurts sand", "hurts toxic", "hurts trap", "idle", "item", "lingers confusion", "lingers uproar", "stage", "starts burn", "starts confusion", "starts freeze", "starts future", "starts paralysis",
+    "starts poison", "starts rage", "starts sleep", "starts toxic", "starts trap", "starts uproar", "stops flinch", "stops freeze", "stops paralysis", "stops sleep", "times", "weather"]);
 });
 
 test("a challenge settles on the roster as it is by then", () => {

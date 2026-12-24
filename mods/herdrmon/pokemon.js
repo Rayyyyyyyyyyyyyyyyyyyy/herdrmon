@@ -199,7 +199,7 @@ export default class Pokemon {
   team(own, sel) {
     return div().flex().flex_col().gap(10)
       .child(label("開 session 時，由上到下第一隻待命的寶可夢會上場。", { size: 11, color: "#d4e8fc" }))
-      .child(partyMenu(this.X, own, TAB, { selected: sel.id, ids: (i, mon) => [`hm-mon-t-${mon?.id ?? `empty-${i}`}`, `hm-mon-ti-${i}`],
+      .child(partyMenu(this.X, own, TAB, { selected: sel?.id, ids: (i, mon) => [`hm-mon-t-${mon?.id ?? `empty-${i}`}`, `hm-mon-ti-${i}`],
         pick: (mon) => (_e, cx) => mon ? this.select(mon, cx) : this.open("bag", cx) }))
       .when(own.log.length > 0, (e) => e.child(div().id("hm-mon-news").p(8).flex().flex_col().gap(3).bg(P.seaLo).border(2).border_color(P.line).rounded(5)
         .child(label("最近發生的事", { size: 11.5, color: P.gold }))

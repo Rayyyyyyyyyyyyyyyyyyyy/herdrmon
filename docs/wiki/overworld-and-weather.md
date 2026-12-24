@@ -245,6 +245,8 @@ Computed by `weather(list)` across **all** agents in every space:
   ▲ needs-you badges), and Enter/A or a second click opens **REPLY / OPEN PANES / CANCEL**, which
   reuse `openReply()` / `focusPerson()`. `R` and `O` work directly; `F` and `G` cycle the
   shared filter and grouping; Esc closes a menu first, then the dialog.
+- `drawBox()` only draws a Box: its wallpaper, name, arrows, cells and hand. What a cell holds and what clicks do come
+  from the caller, so the player's own 電腦 and 培育屋 ([Model & Cast](model-and-cast.md)) use it too.
 - Only the agent under the hand is polled for speech (shown under its preview), so a full PC reads
   no more than one Sanctuary card. Ball effects reset while the PC is shown. A demo bar can pass
   `demoView: "pc"` to its overlay; demo/check never read the shared choice.

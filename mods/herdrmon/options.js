@@ -90,7 +90,7 @@ export default class Options {
     if (this.demo || checking()) return;
     const id = props()?.overlay;
     closeOverlay(id);
-    openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key }, kind: "dialog", width: 900, height: 620 });
+    openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key }, kind: "dialog", width: 900, height: 660 });
   }
 
   openSprites() {

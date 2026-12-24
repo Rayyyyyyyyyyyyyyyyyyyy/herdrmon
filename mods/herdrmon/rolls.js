@@ -1,6 +1,6 @@
 // Shared roll-state operations; storage and RNG advancement belong to Bar.
 import { ballOfEntry } from "./balls.js";
-import { foeLevel } from "./growth.js";
+import { foeLevel, wildForm } from "./growth.js";
 import { hash, isShiny, isShinyPid, pick, shinyOddsOf, shinyThreshold, trainerIds } from "./shiny.js";
 
 export const ROLLS_KEY = "herdrmon.rolls";
@@ -163,14 +163,16 @@ export function wildEncounter(pool, rolls, person, odds, demo = false, seen = nu
   if (demo) {
     const key = `${person.address}:0`;
     const species = land ? pick(pool, key) : speciesAt(hash(key));
-    return land || species ? { species, shiny: false, level: foeLevel(person.level ?? 5, hash(key)) } : null;
+    const level = foeLevel(person.level ?? 5, hash(key));
+    return land || species ? { species: wildForm(species, level, hash(key)), shiny: false, level } : null;
   }
   const entry = rolls.wild.by[person.rollKey];
   if (!entry || !Number.isInteger(entry.draw16) || entry.draw16 < 0 || entry.draw16 > 0xFFFF) return null;
   // Bar notes who lives on the space's road with the draw, so every view meets the same one.
   const met = seen?.[person.rollKey], species = met && met.pid === entry.pid ? met.species : (land && entry.land) || speciesAt(entry.draw16);
+  const level = foeLevel(person.level ?? 5, entry.pid >>> 30);
   return land || species ? {
-    species, shiny: shinyOfPid(entry.pid, entry.spaceKey, rolls.salt, odds), level: foeLevel(person.level ?? 5, entry.pid >>> 30),
+    species: wildForm(species, level, entry.pid & 0xFFFF), shiny: shinyOfPid(entry.pid, entry.spaceKey, rolls.salt, odds), level,
   } : null;
 }
 

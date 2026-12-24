@@ -86,9 +86,11 @@ const one = (pattern, text, what) => {
 };
 const leaders = LEADERS.map((name) => {
   const body = one(new RegExp(`sParty_${name}\\[\\] = \\{([\\s\\S]*?)\\n\\};`), partiesH, `party of ${name}`);
-  const party = [...body.matchAll(/\.iv = (\d+),\s*\.lvl = (\d+),\s*\.species = SPECIES_(\w+),[\s\S]*?\.moves = \{([^}]*)\}/g)].map((m) => ({
+  // Without their Berries, which these battles don't have.
+  const party = [...body.matchAll(/\.iv = (\d+),\s*\.lvl = (\d+),\s*\.species = SPECIES_(\w+),\s*(?:\.heldItem = ITEM_(\w+),\s*)?\.moves = \{([^}]*)\}/g)].map((m) => ({
     species: m[3].toLowerCase(), level: Number(m[2]), iv: Math.floor(Number(m[1]) * 31 / 255),
-    moves: m[4].split(",").map((x) => low(x, "MOVE_")).filter((x) => x !== "none").map(moveId), // new ones go last: saves hold indexes
+    ...(m[4] && !/^NONE$|_BERRY$/.test(m[4]) ? { item: m[4].toLowerCase() } : {}),
+    moves: m[5].split(",").map((x) => low(x, "MOVE_")).filter((x) => x !== "none").map(moveId), // new ones go last: saves hold indexes
   }));
   if (!party.length || party.some(({ species }) => !growth[species])) throw new Error(`unreadable party of ${name}`);
   return { key: name.replace(/1$/, "").replace(/(?<=[a-z])(?=[A-Z])/g, "_").toLowerCase(), party };
@@ -96,8 +98,8 @@ const leaders = LEADERS.map((name) => {
 
 // Two turns for one hit, a useless turn after it, or the user faints: worth half in a one-hit-a-turn battle.
 const HALF = new Set(["RAZOR_WIND", "SKULL_BASH", "SKY_ATTACK", "SOLAR_BEAM", "SEMI_INVULNERABLE", "FOCUS_PUNCH", "SPIT_UP", "RECHARGE", "EXPLOSION"]);
-// It touches, Protect stops it, Magic Coat sends it back, Snatch steals it, Mirror Move copies it.
-const FLAGS = { MAKES_CONTACT: "C", PROTECT_AFFECTED: "P", MAGIC_COAT_AFFECTED: "M", SNATCH_AFFECTED: "S", MIRROR_MOVE_AFFECTED: "R" };
+// It touches, Protect stops it, Magic Coat sends it back, Snatch steals it, Mirror Move copies it, King's Rock works with it.
+const FLAGS = { MAKES_CONTACT: "C", PROTECT_AFFECTED: "P", MAGIC_COAT_AFFECTED: "M", SNATCH_AFFECTED: "S", MIRROR_MOVE_AFFECTED: "R", KINGS_ROCK_AFFECTED: "K" };
 const SOUNDS = one(/sSoundMovesTable\[\] =\s*\{([^}]*)\}/, utilC, "sound moves").match(/MOVE_\w+/g);
 /** Whether Pressure costs it more. */
 const isAimed = (block, effect) => /target = MOVE_TARGET_(SELECTED|BOTH|FOES_AND_ALLY|OPPONENTS_FIELD)/.test(block) || ["IMPRISON", "PERISH_SONG"].includes(effect);

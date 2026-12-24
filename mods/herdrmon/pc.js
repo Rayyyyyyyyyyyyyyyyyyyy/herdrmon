@@ -123,44 +123,56 @@ function preview(view, person, s, speech) {
           .child(copyText(`hm-pc-speech-${person.key ?? person.name ?? "agent"}`, speech, { size: 5.5 * s, color: P.ink }))))));
 }
 
-function box(view, boxes, s, anim) {
-  const X = view.X, current = boxes[view.pcBox], wall = X.art.pc?.wallpapers?.[current.wallpaper];
-  const cells = current.slots.map((person, slot) => {
-    const col = slot % BOX_COLS, row = Math.floor(slot / BOX_COLS);
-    const x = GRID_X + col * CELL_W, y = GRID_Y + row * CELL_H;
-    return div().id(`hm-pc-slot-${slot}`).absolute().left(x * s).top(y * s).w(CELL_W * s).h(CELL_H * s).cursor_pointer()
-      .on_mouse_down("left", stop)
-      .on_click((_event, cx) => {
-        if (view.pcSlot === slot && person) { view.pcMenu = { kind: "menu", index: 0 }; cx.notify(); }
-        else pick(view, view.pcBox, slot, cx);
-      })
-      .when(!!person, (e) => e.tooltip(`${person.tabName || person.name} · ${person.status}`)
-        .child(div().absolute().left((CELL_W / 2 - 16) * s).top((CELL_H / 2 - 16) * s)
-          .child(icon(X, person.visualSpecies ?? person.species, anim && person.status === "working" && slot === view.pcSlot ? "fast" : false,
-            `hm-pc-icon-${slot}`, s, !!person.shiny))));
-  });
-  const hand = X.art.pc?.hand;
-  const col = view.pcSlot % BOX_COLS, row = Math.floor(view.pcSlot / BOX_COLS);
-  const handX = GRID_X + col * CELL_W + 2, handY = GRID_Y + row * CELL_H - 18;
+/** One Box as the game draws it, 160 × 144 at `s` px per game pixel: the wallpaper, the name on its banner, the arrows,
+ *  the cells and the hand over cell `at` (none below 0). `cells` lists them from the first on:
+ *  { id, onClick, tip, icon, dim, mark }, an empty one without `icon`. Without `onTurn(by)` there are no arrows. */
+export function drawBox(X, { prefix, s, name, wallpaper, at, cells, tip, onName, onTurn }) {
+  const wall = X.art.pc?.wallpapers?.[wallpaper], hand = X.art.pc?.hand;
+  const left = (slot) => GRID_X + slot % BOX_COLS * CELL_W, top = (slot) => GRID_Y + Math.floor(slot / BOX_COLS) * CELL_H;
   const arrow = (id, label, delta, x) => div().id(id).absolute().left(x * s).top(5 * s).w(12 * s).h(12 * s)
     .flex().items_center().justify_center().cursor_pointer().text_size(9 * s).text_color(P.paper)
     .bg("#303030a0").rounded(2 * s).hover((st) => st.bg(P.pick))
     .on_mouse_down("left", stop)
-    .on_click((_event, cx) => pick(view, (view.pcBox + delta + boxes.length) % boxes.length, view.pcSlot, cx))
+    .on_click(onTurn(delta))
     .child(label);
-  return div().id("hm-pc-box").absolute().left(BOX_X * s).top(BOX_Y * s).w(160 * s).h(144 * s)
+  return div().id(`${prefix}-box`).w(160 * s).h(144 * s)
     .child(wall ? image(`${X.dir}/${wall.file}`).absolute().left(0).top(0).w(160 * s).h(144 * s)
       : div().absolute().left(0).top(0).w(160 * s).h(144 * s).bg(P.sea).border(2).border_color(P.line))
-    .child(div().id("hm-pc-box-name").absolute().left(18 * s).top(3 * s).w(124 * s).h(18 * s).flex().items_center().justify_center()
+    .child(div().id(`${prefix}-box-name`).absolute().left(18 * s).top(3 * s).w(124 * s).h(18 * s).flex().items_center().justify_center()
       .cursor_pointer().on_mouse_down("left", stop)
-      .on_click((_event, cx) => { view.pcMenu = { kind: "jump", index: view.pcBox }; cx.notify(); })
-      .tooltip("J · 跳到另一個盒子")
-      .child(txt(current.name, { size: 8 * s, color: "#303030", shadow: "#f8f8f8", scale: false })))
-    .when(boxes.length > 1, (e) => e.child(arrow("hm-pc-prev", "◀", -1, 2)).child(arrow("hm-pc-next", "▶", 1, 146)))
-    .children(cells)
-    .when(!!hand, (e) => e.child(div().id("hm-pc-hand").absolute().left(handX * s).top(handY * s).w(32 * s).h(32 * s)
+      .on_click(onName)
+      .tooltip(tip)
+      .child(txt(name, { size: 8 * s, color: "#303030", shadow: "#f8f8f8", scale: false })))
+    .when(!!onTurn, (e) => e.child(arrow(`${prefix}-prev`, "◀", -1, 2)).child(arrow(`${prefix}-next`, "▶", 1, 146)))
+    .children(cells.map((cell, slot) => div().id(cell.id).absolute().left(left(slot) * s).top(top(slot) * s).w(CELL_W * s).h(CELL_H * s).cursor_pointer()
+      .on_mouse_down("left", stop)
+      .on_click(cell.onClick)
+      .when(!!cell.icon, (e) => e.tooltip(cell.tip)
+        .child(div().absolute().left((CELL_W / 2 - 16) * s).top((CELL_H / 2 - 16) * s).when(!!cell.dim, (d) => d.opacity(0.35)).child(cell.icon)))
+      .when(!!cell.mark, (e) => e.child(div().absolute().right(s).bottom(0).child(txt(cell.mark, { size: 9 * s, color: P.gold, shadow: P.line, scale: false }))))))
+    .when(!!hand && at >= 0, (e) => e.child(div().id(`${prefix}-hand`).absolute().left((left(at) + 2) * s).top((top(at) - 18) * s).w(32 * s).h(32 * s)
       .overflow_hidden()
       .child(image(`${X.dir}/${hand.file}`).absolute().left(0).top(0).w(32 * s).h(32 * s * hand.frames))));
+}
+
+function box(view, boxes, s, anim) {
+  const X = view.X, current = boxes[view.pcBox];
+  return drawBox(X, {
+    prefix: "hm-pc", s, name: current.name, wallpaper: current.wallpaper, at: view.pcSlot, tip: "J · 跳到另一個盒子",
+    onName: (_event, cx) => { view.pcMenu = { kind: "jump", index: view.pcBox }; cx.notify(); },
+    onTurn: boxes.length > 1 && ((delta) => (_event, cx) => pick(view, (view.pcBox + delta + boxes.length) % boxes.length, view.pcSlot, cx)),
+    cells: current.slots.map((person, slot) => ({
+      id: `hm-pc-slot-${slot}`,
+      onClick: (_event, cx) => {
+        if (view.pcSlot === slot && person) { view.pcMenu = { kind: "menu", index: 0 }; cx.notify(); }
+        else pick(view, view.pcBox, slot, cx);
+      },
+      ...(person && {
+        tip: `${person.tabName || person.name} · ${person.status}`,
+        icon: icon(X, person.visualSpecies ?? person.species, anim && person.status === "working" && slot === view.pcSlot ? "fast" : false, `hm-pc-icon-${slot}`, s, !!person.shiny),
+      }),
+    })),
+  }).absolute().left(BOX_X * s).top(BOX_Y * s);
 }
 
 function menuWindow(view, boxes, person, s) {

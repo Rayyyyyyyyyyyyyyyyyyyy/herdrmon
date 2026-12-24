@@ -152,6 +152,8 @@ export default {
       ...new Set([...Object.values(films.pics).flat(2), ...films.backs.flat()].filter(Boolean).map((file) => posix.normalize(`/${ANIMS}/${file}`))),
       ...Object.values(LEAGUE_ART).map((name) => `/graphics/trainers/front_pics/${name}.png`),
       ...["healthbox_singles_opponent", "healthbox_singles_player", "hpbar"].map((name) => `/graphics/battle_interface/${name}.png`),
+      ...["textbox.png", "textbox_0.pal", "textbox_1.pal", "textbox_map.bin"].map((name) => `/graphics/battle_interface/${name}`),
+      "/graphics/party_menu/", ...["menu.png", "menu.bin", "menu_male.pal"].map((name) => `/graphics/bag/${name}`),
     ],
   },
   // The song behind each soundtrack track, in the tracklist's order (tools/build-music.mjs).
@@ -188,9 +190,12 @@ export default {
   // Bag screen (Files / Changes "Bag" styles): the Bag sprite sheet and item icons recoloured with
   // their own palettes. [icon, palette] per baked key.
   bag: { sheet: "graphics/bag/bag_male.png", pal: "graphics/bag/bag.pal", frame: 64 },
+  egg: "graphics/pokemon/egg/icon.png",
   // The battle scenes (battle-scene.js): backgrounds, move animations, and who waits in the League.
   // The Badge case behind the terminals: Hoenn's eight Badges, which the game itself has only in grey, 16 px wide.
-  badges: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/badges", files: [17, 18, 19, 20, 21, 22, 23, 24] },
+  // And the Linking Cord, an item of later games: [picture, the square of it to keep].
+  sprites: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites",
+    badges: [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `badges/${n}`), items: { link_cable: ["items/linking-cord", 22, 22, 84], gold_bottle_cap: ["items/gold-bottle-cap", 5, 5, 20] } },
   battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
   rayScene: readRayScene,
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
@@ -207,8 +212,18 @@ export default {
   },
   items: Object.fromEntries([
     ["potion"], ["poke_ball"], ["escape_rope"], ["full_heal"], ["tm_case"],
+    ["super_potion", "potion"], ["hyper_potion", "potion"], ["revive"], ["elixir", "ether"],
     ...["normal", "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark", "steel", "rock", "ground", "poison", "fighting", "flying", "ghost"]
       .map((type) => [`tm_${type}`, "tm", `${type}_tm_hm`]),
+    // What you can own (ITEMS in roster.js).
+    ...["protein", "iron", "carbos", "calcium", "zinc"].map((key) => [key, "vitamin"]), ["pokeblock", "pokeblock_case", "pokeblock_case"],
+    ...["rare_candy", "hp_up", "fire_stone", "water_stone", "thunder_stone", "leaf_stone", "moon_stone", "sun_stone", "exp_share", "lucky_egg", "macho_brace",
+      "soothe_bell", "everstone", "kings_rock", "metal_coat", "dragon_scale", "up_grade", "deep_sea_tooth", "deep_sea_scale", "master_ball",
+      ...["pomeg", "kelpsy", "qualot", "tamato", "hondew", "grepa"].map((name) => `${name}_berry`), "berry_juice", "bright_powder", "quick_claw", "choice_band", "silver_powder", "soul_dew", "focus_band", "scope_lens", "leftovers", "light_ball", "soft_sand", "hard_stone", "miracle_seed",
+      "magnet", "mystic_water", "sharp_beak", "poison_barb", "never_melt_ice", "spell_tag", "twisted_spoon", "charcoal", "dragon_fang", "silk_scarf",
+      "sea_incense", "lax_incense", "lucky_punch", "metal_powder", "thick_club", "stick"].map((key) => [key]),
+    ["white_herb", "in_battle_herb"], ["mental_herb", "in_battle_herb"], ["shell_bell", "shell_bell", "shell"],
+    ...["black_glasses", "black_belt"].map((key) => [key, key, "black_type_enhancing_item"]),
   ].map(([key, icon = key, palette = key]) => [key, [`graphics/items/icons/${icon}.png`, `graphics/items/icon_palettes/${palette}.pal`]])),
   ballOpen: "graphics/balls/open.png",
   // The fourth particle: the stars of a catch (MakeCaptureStars in battle_anim_throw.c).

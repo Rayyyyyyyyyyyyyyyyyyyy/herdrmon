@@ -178,7 +178,8 @@ test("the player's edits refuse what would lose or misplace a Pokémon", () => {
   const busy = step(pair, [actor("a:t1", "idle")]);
   assert.equal(R.toBag(busy, "1"), busy, "nor moved while on duty");
   assert.deepEqual(R.toBag(pair, "1").team, ["2"]);
-  assert.equal(Object.keys(R.release(own, "2").mons).length, 1);
+  const freed = R.release({ ...own, items: { rare_candy: 1 }, mons: { ...own.mons, 2: { ...own.mons[2], item: "everstone" } } }, "2");
+  assert.deepEqual([Object.keys(freed.mons), freed.items], [["1"], { rare_candy: 2, everstone: 1 }], "it leaves what it held and a Rare Candy");
 });
 
 test("a bag Pokémon takes a party member's place and session, but never in the middle of a task", () => {
@@ -236,6 +237,24 @@ test("items: stones, candy, vitamins, held items, and nothing is spent without e
   assert.deepEqual([swapped.mons[3].item, swapped.items.metal_coat], ["everstone", 1]);
 });
 
+test("six Berries clear one stat's effort each, and are kept when there is none", () => {
+  const evs = [10, 20, 30, 40, 50, 60], at = { at: START, hour: 15 }, keys = ["pomeg", "kelpsy", "qualot", "tamato", "hondew", "grepa"].map((name) => `${name}_berry`);
+  for (const [stat, key] of keys.entries()) {
+    const base = starter(), own = { ...base, items: { [key]: 2 }, mons: { 1: { ...base.mons[1], evs, friendship: 70 } } };
+    const once = R.applyItem(own, "1", key, at).roster;
+    assert.deepEqual([once.mons[1].evs, once.mons[1].friendship, once.items[key]], [evs.map((n, i) => i === stat ? 0 : n), 80, 1], key);
+    assert.equal(R.applyItem(once, "1", key, at).roster, once, "nothing left to clear");
+  }
+  const rand16 = lcg(2), found = new Set(Array.from({ length: 5000 }, () => R.randomItem(rand16)));
+  assert.ok(keys.every((key) => found.has(key)), "tasks bring them");
+});
+
+test("a Gold Bottle Cap makes all six IVs 31, once", () => {
+  const at = { at: START, hour: 15 }, own = { ...starter(), items: { gold_bottle_cap: 2 } }, once = R.applyItem(own, "1", "gold_bottle_cap", at).roster;
+  assert.deepEqual([once.mons[1].ivs, once.items.gold_bottle_cap], [Array(6).fill(31), 1]);
+  assert.equal(R.applyItem(once, "1", "gold_bottle_cap", at).roster, once);
+});
+
 test("the party shares a battle, EXP Share gives its holder all of it, and Lucky Egg stretches it", () => {
   const gain = (items, team = ["1", "2"], role = "main") => {
     const own = { ...starter(), team, nextId: 3 };
@@ -261,6 +280,15 @@ test("the Day Care breeds the mother's family, passes three IVs, and the egg hat
   assert.equal(G.compatibility(father, { ...father }), 0);
   assert.equal(G.compatibility(mon("ditto", 5), mon("magnemite", 5)), 20);
   assert.equal(G.compatibility(mon("ditto", 5), mon("mewtwo", 5)), 0);
+  const she = { pid: 0 }, he = { pid: 255 };
+  for (const [a, b, chance, why] of [
+    [mon("ralts", 5, she), mon("ralts", 5, he), 50, null], [mon("ralts", 5, she), mon("ditto", 5), 20, null],
+    [mon("ralts", 5, she), mon("ralts", 5, she), 0, "gender"], [mon("ralts", 5, she), mon("zubat", 5, she), 0, "groups"],
+    [mon("magnemite", 5), mon("magnemite", 5), 0, "genderless"], [mon("ditto", 5), mon("ditto", 5), 0, "dittos"], [mon("pichu", 5, she), mon("ditto", 5), 0, "no_eggs"],
+  ]) {
+    assert.deepEqual(G.pairing(a, b), { chance, why });
+    assert.deepEqual(G.pairing(b, a), { chance, why });
+  }
   assert.deepEqual(["raichu", "marill", "wobbuffet"].map(G.babyOf), ["pichu", "marill", "wobbuffet"]);
   let own = starter();
   own = { ...own, mons: { ...own.mons, 2: father, 3: mother }, nextId: 4 };
@@ -319,6 +347,20 @@ test("catching follows the catch rate and a Master Ball never fails", () => {
   assert.equal(rate("larvitar", "master"), 1);
   const [hard, easy, easier] = [rate("larvitar", "poke"), rate("zigzagoon", "poke"), rate("larvitar", "ultra")];
   assert.ok(hard > 0.08 && hard < 0.2 && easy > 0.7 && easier > hard, `${hard} ${easy} ${easier}`);
+});
+
+test("a wild Pokémon is of the form its level gives it, also one that was already waiting", () => {
+  const at = (species, ...levels) => levels.map((level) => G.wildForm(species, level));
+  assert.deepEqual(at("zubat", 5, 21, 22, 62), ["zubat", "zubat", "golbat", "golbat"], "Crobat needs friendship");
+  assert.deepEqual(at("golbat", 5, 22), ["zubat", "golbat"]);
+  assert.deepEqual(at("aggron", 10, 32, 42), ["aron", "lairon", "aggron"]);
+  assert.deepEqual([...at("ninjask", 19, 20), ...at("nincada", 50), ...at("shedinja", 5), ...at("raichu", 5), ...at("mewtwo", 5)], ["nincada", "ninjask", "ninjask", "shedinja", "raichu", "mewtwo"]);
+  assert.deepEqual([0, 1].map((roll) => G.wildForm("wurmple", 10, roll)).sort(), ["beautifly", "dustox"]);
+  for (const species of POKEDEX) for (const level of [2, 25, 50, 100]) { const form = G.wildForm(species, level, 1); assert.equal(G.wildForm(form, level, 0), form, `${species} ${level}`); }
+  const old = { ...starter(), wild: [{ id: "77", species: "zubat", level: 62, shiny: false, ball: "poke", at: START }] };
+  assert.deepEqual(R.readRoster(old).wild.map(({ species, level }) => [species, level]), [["golbat", 62]]);
+  const high = { ...starter() }; high.mons = { 1: { ...high.mons[1], level: 62 } };
+  assert.equal(R.wildInGrass(high, ["zubat"], { rand16: lcg(1), odds: 0 }).foe.species, "golbat");
 });
 
 test("a wild Pokémon in the grass needs no task: a free party member fights, earns EXP, and the foe waits", () => {

@@ -39,7 +39,7 @@ Finishing a turn changes the emote and possibly the level, not field presence.
 is different from turn `status: "done"`. Recalled entries remain available in TEAM and inspectors.
 Hook children have their own background/finish signals, including a `finishedAt` on error.
 
-## Your Own Pokémon (`roster.js`, `growth.js`, `league.js`, `story.js`, `battle.js`, `pokemon.js`)
+## Your Own Pokémon (`roster.js`, `growth.js`, `league.js`, `story.js`, `battle.js`, `pokemon.js`, `party-menu.js`)
 
 Until a starter is chosen, everything below under *Levels & Evolutions* applies as before. Afterwards
 Pokémon belong to the player and sessions only borrow them.
@@ -53,10 +53,12 @@ Pokémon belong to the player and sessions only borrow them.
   actor disappears, and never while its machine is unreachable.
 - `swapIn()` trades a bag mon or another party member with a party member and hands over its session;
   two on duty trade sessions. It is refused while either is working (the task pays whoever started it),
-  or when the bag mon is itself on duty. The summary of a party member on duty lists who can go out instead.
+  or when the bag mon is itself on duty. The summary of a party member on duty lists who can go out instead,
+  and during a task only says to wait for its end.
 - `working → done | idle` pays once (the flag is saved, so a reload can't repeat it): EXP and effort
   from the encounter in `rolls.wild`, the foe joins `wild` (1 in 8 for a species
   already caught), 1 in 4 for an item, and 256 steps for friendship, eggs, Day Care and Pokérus.
+- A wild Pokémon's form fits its level (`wildForm()` in `growth.js`), in the field, on the road's trainers and in `wild`; `readRoster()` corrects foes of older saves. Only evolutions by level count.
 - Nothing is caught by itself. `wild` holds up to `WILD_CAP = 10` foes with the ball of the agent's model
   (`poke` when unknown); beyond that the oldest non-shiny one leaves. The 野生 tab throws one ball at one or
   all of them (`throwBalls()`: caught ones go to the PC, never the party) or lets them go (`letGo()`). The
@@ -71,8 +73,15 @@ Pokémon belong to the player and sessions only borrow them.
 - **Master Ball (`items.master_ball`):** Never drops and can't be held. One throw always catches; a full PC spends none.
 - **Pokédex milestones (`MILESTONES`, `claimPrize()`):** Eight fixed prizes from 10 to 386 species caught, collected
   in the 圖鑑 tab. `prizes` holds the ones collected, so older saves can still claim theirs.
-- **The 電腦 and 培育屋 lists** sort and filter through `boxList()`; the choice lives in the view only.
-  複選 in the 電腦 tab (`picks` in `pokemon.js`) picks several across pages and filters and releases them together, after asking. One on duty can't be picked.
+- **隊伍, 電腦 and 培育屋** look like the game's screens. A selection is only `sel` (a mon's id) and `page` (the Box); the hand is drawn on
+  `sel`. `shown()` decides who the summary is about: `sel` while the tab has it on show, else the tab's first, so another Box shows its own first one.
+- **隊伍** is the party menu of the left column at its own size (`partyMenu()` in `party-menu.js`, `COLUMN` and `TAB`), with everything written out. An empty slot opens 電腦.
+- **電腦** fills Boxes of 30 with what `boxList()` leaves after sorting and filtering, and draws one with `drawBox()` (`pc.js`), which the
+  [agents' PC](overworld-and-weather.md#pc-boxes-pcjs-pc-modeljs) shares. `◀` / `▶` go round, the Box name lists them all, arrow keys move the hand (`pcMove()`) and never rest on an empty cell.
+  複選 (`picks`) picks several across Boxes and filters and releases them together, after asking. Each one released leaves a Rare Candy (`release()`). One on duty can't be picked.
+- **培育屋** shows the two guests in the yard, cut from Route 117's picture (`YARD`), or on plain grass without it. `pairing()` (`growth.js`) returns
+  the chance of an egg and why there is none; `compatibility()` is its chance. While a place is free, a smaller Box offers the PC: next to one guest, those who don't
+  match are dimmed and 只看合得來 hides them. `eggBlock()` (`roster.js`) tells whether the party or the PC is too full to take the egg.
 - A party member's battle also gives every other party member half its EXP and all its effort (all the EXP
   with an EXP Share). A sub-agent's battle only trains the mon that fought.
 - `growth.js` follows Emerald: six EXP curves, base stats, IVs, EVs (255/510), natures, gender,
@@ -95,13 +104,16 @@ Pokémon belong to the player and sessions only borrow them.
   or only Struggle. `heldBy()` says why it can't be called back, and `passesOn()` whether Baton Pass asks whom to. Moves go by priority, then by speed.
 - Attacks follow Gen 3's damage formula: `statsOf()`, physical or special by type, same-type bonus, both of the target's types, critical hits, the 85–100% roll and accuracy.
 - **What moves do (`battle-rules.js`):** all 339 work, each by its effect's entry in the table `EFFECTS`; `battle.js` never asks for a move or an ability by name. `AILMENTS` has the status conditions and
-  everything else that lasts, with the words for each phase, and `WEATHER` rain, sun, sandstorm and hail. A new rule is a new entry there. Moves without a use one against one (Teleport, Helping Hand, Trick, Recycle) fail.
-- **Abilities (`ABILITIES`, same file):** 70 of the 76, from both sides' `abilityOf()`; the other six have no use here, and `tools/battle.test.mjs` lists why. `traitOf()` is the one way to ask for one.
+  everything else that lasts, with the words for each phase, and `WEATHER` rain, sun, sandstorm and hail. A new rule is a new entry there. Moves without a use one against one (Teleport, Helping Hand) fail.
+- **Abilities (`ABILITIES`, same file):** 71 of the 76, from both sides' `abilityOf()`; the other five have no use here, and `tools/battle.test.mjs` lists why. `traitOf()` is the one way to ask for one.
   Those that act on entry run from `opening()` and on every switch, once both sides have one out. A fainted owner's ability still acts but isn't named.
 - **What lasts how long:** `status` and `pp` last the battle; types, ability, `stages`, `confused` and `now` until it leaves the field, when badly poisoned starts over; `turn` one turn; a side's `fx` (Reflect, Spikes, Wish…)
   whoever is out. Transform, Mimic and Sketch keep what it was in `own`. Nothing of it is saved. At the end of a turn come walls and Wish, the weather, each one's own damage and healing, Future Sight, Perish Song and then
   the foe's next one. Both may faint in one; whoever loses the last one first has lost.
-- **Left out:** held items. Moves that take two turns take one at half the power, except Solar Beam in the sun, and nobody faints of its own Explosion.
+- **Held items (`HOLDS`, same file):** every one with a use in battle but the Berries works for both sides, and leaders hold what else they hold in Emerald, Flannery's White Herb (`item` in `LEADERS`). `heldOf()` is the one way to ask. `consume()` (`battle.js`) lets those that
+  act by themselves do so: herbs at once, the others at the end of a turn. What was used up (`ate`) is taken from the save by `settleChallenge()`, won or lost; what was knocked off, stolen or swapped goes back.
+  Only you can take or swap items, as in the games' trainer battles. The 34 marked `gear` in `ITEMS` drop together, about one find in six. The six Berries in the game (`clears`) aren't for battles: each sets one stat's effort to 0. A Gold Bottle Cap, which Emerald doesn't have, makes all IVs 31.
+- **Left out:** moves that take two turns take one at half the power, except Solar Beam in the sun, and nobody faints of its own Explosion.
 - **The foe (`foeMove()`):** its move with the highest expected damage, or Struggle. When that can't make yours faint at once, half the time a status move that would do something and that it hasn't used.
 - **Items for battles (`kind` 對戰用 in `ITEMS`, `roster.js`):** Super and Hyper Potion, Full Heal, Revive and Elixir drop like any other and can't be given to a Pokémon. `helps()` says where one does anything.
   `choose()` (`pokemon.js`) takes it from the newest save with `useUp()` before the turn, so a restart doesn't bring it back.
@@ -111,7 +123,8 @@ Pokémon belong to the player and sessions only borrow them.
   with their Emerald parties from `editions/battle-data.js`. `startChallenge()` sends the whole party and `settleChallenge()` applies the result to the roster as it is by then. A win pays 1.5× EXP for each foe
   through the usual sharing (`reward()`), the Badge and a fixed prize, once. After a loss the party rests (`gym.rest`) until any task is done.
   Once beaten, the Elite Four and Wallace battle again without limit (`isRematch()`), for EXP only and with no rest after a loss; Gym Leaders don't.
-- You play these battles: `command()` (`pokemon.js`) offers the moves, the party, the items and giving up, which counts as a loss. The result is saved the moment it is decided.
+- You play these battles: `command()` (`pokemon.js`) shows the menu that is open and `orders()` lists what can be done in it, for the mouse and the keys (`press()`) alike. `battle-menu.js` draws
+  them as Emerald does, at the places its window templates give: what to do and which move under the scene, the party and the Bag over the whole screen. 逃走 asks whether to give up, which counts as a loss. The result is saved the moment it is decided.
   The battle is kept in memory (`ongoing`) when the tab or window closes, and is dropped without a loss when the app restarts.
 - Each turn plays as in the game: `beatsOf()` (`battle.js`) turns its `rounds` into timed beats
   (the leader's portrait, Pokémon sent out or called back, a move, the hit, what else happens, a faint, the end) and `replay()` (`pokemon.js`) draws the beat of the moment

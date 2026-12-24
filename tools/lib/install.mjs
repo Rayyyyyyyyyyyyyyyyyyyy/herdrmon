@@ -70,16 +70,21 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
   }
   if (edition.items) {
     const files = ["bag/bag.png", ...Object.keys(edition.items).map((key) => `items/${key}.png`)];
-    if (!text.includes('"itemVer":1') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
+    if (!text.includes('"itemVer":2') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
   if (edition.pc) {
     const files = ["pc/hand.png", ...Object.keys(edition.pc.wallpapers).map((name) => `pc/${name}.png`)];
     if (!text.includes('"pcVer":1') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
-  if (edition.badges && (!text.includes('"caseVer":1') || [...edition.badges.files.keys(), 8].some((n) => !hasAsset(`case/${n}.png`)))) return false;
+  if (edition.egg && (!text.includes('"mons/egg-icon.png"') || !hasAsset("mons/egg-icon.png"))) return false;
+  if (edition.sprites) {
+    const files = [...[...edition.sprites.badges.keys(), 8].map((n) => `case/${n}.png`), ...Object.keys(edition.sprites.items).map((key) => `items/${key}.png`),
+      ...Object.keys(edition.battle.trainers).slice(0, edition.sprites.badges.length).map((key) => `badges/${key}.png`)];
+    if (!text.includes('"caseVer":2') || files.some((file) => !hasAsset(file))) return false;
+  }
   if (edition.battle) {
-    const files = [...Object.keys(edition.battle.scenes), "hp", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`);
-    if (!text.includes('"battleVer":3') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
+    const files = [...Object.keys(edition.battle.scenes), "hp", "box-says", "box-actions", "box-moves", "arrow", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`).concat("party/back.png", "bag/menu.png");
+    if (!text.includes('"battleVer":4') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
   if (edition.rayScene) {
     const frames = text.match(/"rayVer":1,"rayScene":\{[^{}]*"frames":\[([\d,]+)\]/)?.[1].split(",");

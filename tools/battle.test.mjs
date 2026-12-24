@@ -26,7 +26,7 @@ test("battle data matches Emerald, and saved move indexes still name the same mo
   assert.ok(MOVE_STATS.every(([, , , pp, effect, chance, priority]) => pp > 0 && /^[a-z0-9_]+$/.test(effect) && chance >= 0 && chance <= 100 && Math.abs(priority) <= 6));
   assert.deepEqual(["growl", "fissure", "dragon_rage", "dream_eater", "solar_beam", "hyper_beam", "explosion", "fly"].map((move) => stats(move)[1]),
     [0, 0, 0, 0, 60, 75, 125, 35], "no usable damage, then moves worth half");
-  assert.deepEqual([stats("tackle")[7], stats("growl")[7], stats("perish_song")[7]], ["CPRT", "PMRNT", "T"]);
+  assert.deepEqual([stats("tackle")[7], stats("growl")[7], stats("perish_song")[7]], ["CPRKT", "PMRNT", "T"]);
   assert.deepEqual([stats("recover")[7], WEIGHTS.gastly, WEIGHTS.snorlax, Object.keys(WEIGHTS).length], ["S", 1, 4600, 386]);
   const types = new Set(POKEDEX.flatMap(monTypes));
   assert.deepEqual([...types].filter((type) => !TYPE_CHART[type]), []);
@@ -1082,10 +1082,10 @@ test("the rest of the moves", () => {
     ["teleport", FAILED], ["helping_hand", FAILED], ["trick", FAILED], ["recycle", FAILED]]) assert.match(says(duel([move], { foeMoves: ["splash"] }), move), line, move);
 });
 
-// Every ability a Pokémon can have that does nothing in a battle one against one, with a trainer and without held items.
+// Every ability a Pokémon can have that does nothing in a battle one against one, with a trainer.
 const IDLE = {
   run_away: "nobody runs from a trainer", pickup: "finds items after a battle", stench: "keeps wild Pokémon away", illuminate: "draws wild Pokémon",
-  sticky_hold: "keeps a held item, and there are none", lightning_rod: "draws moves from a partner",
+  lightning_rod: "draws moves from a partner",
 };
 const HAS = [...new Set(Object.values(GROWTH).flatMap(({ abilities }) => abilities))].filter((ability) => ability && ability !== "none"), tried = new Set();
 /** A duel in which one of the two, yours with `mine`, has this ability. */
@@ -1256,6 +1256,149 @@ test("abilities that answer a hit", () => {
   assert.ok(ooze.me.hp < hp);
 });
 
+/** A duel in which yours holds `item`, and the foe `foeItem`. */
+const holding = (item, moves, { foeItem = null, ...more } = {}) => { const d = duel(moves, { foeMoves: ["splash"], ...more }); d.me.item = item; d.me.mon.item = item; d.it.item = foeItem; d.it.mon.item = foeItem; return d; };
+
+test("held items that change damage", () => {
+  const compare = (item, move, times, { on = "me", ...more } = {}) => ratio(`${item} ${move}`,
+    hurtBy(holding(on === "me" ? item : null, [move], { ...more, foeItem: on === "it" ? item : null }), move), hurtBy(holding(null, [move], more), move), times);
+  for (const [item, move, not] of [["silk_scarf", "body_slam", "surf"], ["charcoal", "flamethrower", "surf"], ["mystic_water", "surf", "flamethrower"], ["miracle_seed", "razor_leaf", "surf"], ["magnet", "thunderbolt", "surf"],
+    ["never_melt_ice", "ice_beam", "surf"], ["black_belt", "cross_chop", "surf"], ["poison_barb", "sludge_bomb", "surf"], ["soft_sand", "earthquake", "surf"], ["sharp_beak", "drill_peck", "surf"], ["twisted_spoon", "psychic", "surf"],
+    ["silver_powder", "megahorn", "surf"], ["hard_stone", "rock_slide", "surf"], ["dragon_fang", "dragon_claw", "surf"], ["black_glasses", "crunch", "surf"], ["metal_coat", "meteor_mash", "surf"]]) {
+    compare(item, move, 1.1); compare(item, not, 1);
+  }
+  compare("spell_tag", "shadow_ball", 1.1, { foe: "blastoise" });
+  compare("sea_incense", "surf", 1.05);
+  compare("choice_band", "body_slam", 1.5); compare("choice_band", "surf", 1);
+  for (const mine of ["latias", "latios"]) { compare("soul_dew", "psychic", 1.5, { mine }); compare("soul_dew", "body_slam", 1, { mine }); compare("soul_dew", "surf", 1 / 1.5, { on: "it", foe: mine }); }
+  compare("soul_dew", "psychic", 1);
+  compare("deep_sea_tooth", "surf", 2, { mine: "clamperl" }); compare("deep_sea_scale", "surf", 0.5, { on: "it", foe: "clamperl" });
+  compare("light_ball", "thunderbolt", 2, { mine: "pikachu" }); compare("light_ball", "thunderbolt", 1, { mine: "raichu" });
+  for (const mine of ["cubone", "marowak"]) compare("thick_club", "earthquake", 2, { mine });
+  compare("metal_powder", "body_slam", 0.5, { on: "it", foe: "ditto" }); compare("metal_powder", "surf", 1, { on: "it", foe: "ditto" });
+});
+
+test("held items that change who goes first, who hits, and how hard", () => {
+  const first = (d, luck) => d.turn(d.me.mon.moves.length ? MOVES[d.me.mon.moves[0]] : null, () => luck).find(({ move }) => move !== undefined).by;
+  const slower = { mine: "shuckle", foe: "swampert" }, quicker = { mine: "swampert", foe: "marowak" };
+  assert.deepEqual([first(holding("quick_claw", ["tackle"], slower), 0), first(holding("quick_claw", ["tackle"], slower), 13200), first(holding(null, ["tackle"], slower), 0)], ["mine", "foe", "foe"]);
+  assert.equal(first(holding("quick_claw", ["tackle"], { ...slower, foeMoves: ["quick_attack"] }), 0), "foe", "priority still goes before it");
+  assert.deepEqual([first(holding(null, ["tackle"], quicker), 0), first(holding("macho_brace", ["tackle"], quicker), 0)], ["mine", "foe"]);
+  const hits = (item, roll) => !hitOf(holding(null, ["tackle"], { foeItem: item }).turn("tackle", () => roll)).missed; // tackle: 95%
+  assert.deepEqual([hits(null, 88), hits("bright_powder", 88), hits("bright_powder", 84), hits("lax_incense", 91), hits("lax_incense", 88)], [true, false, true, false, true]);
+  const crit = (item, roll, mine) => !!hitOf(holding(item, ["tackle"], { mine }).turn("tackle", () => roll)).crit;
+  assert.deepEqual([crit(null, 7), crit("scope_lens", 7), crit("lucky_punch", 3, "chansey"), crit("lucky_punch", 3, "blissey"), crit("stick", 3, "farfetchd"), crit("stick", 3)], [false, true, true, false, true, false]);
+  const band = holding(null, ["tackle"], { foeItem: "focus_band" });
+  band.it.hp = 3;
+  assert.match(told(band.battle, () => band.turn("tackle", () => 94)), /氣勢頭帶發揮了效果！\n.*挺住了攻擊！/);
+  assert.equal(band.it.hp, 1);
+  band.turn("tackle", () => 50);
+  assert.equal(band.it.hp, 0, "nine times out of ten it doesn't");
+  const rock = holding("kings_rock", ["tackle"], { mine: "swampert", foe: "shuckle", foeMoves: ["tackle"] });
+  assert.match(told(rock.battle, () => rock.turn("tackle", () => 94)), /畏縮/);
+  assert.doesNotMatch(told(rock.battle, () => rock.turn("tackle", () => 50)), /畏縮/);
+  const bell = holding("shell_bell", ["body_slam"]);
+  bell.me.hp = 1;
+  const { damage } = hitOf(bell.turn("body_slam"));
+  assert.equal(bell.me.hp, 1 + Math.floor(damage / 8));
+});
+
+test("Choice Band holds its user to one move until it leaves or loses the band", () => {
+  const { battle, me, turn } = holding("choice_band", ["tackle", "surf"]);
+  assert.deepEqual(B.movesOf(battle), [id("tackle"), id("surf")]);
+  turn("surf");
+  assert.deepEqual([B.movesOf(battle), B.barredBy(battle, id("tackle"))], [[id("surf")], "帶著講究頭帶，只能用同一招"]);
+  me.pp[1] = 0;
+  assert.deepEqual(B.movesOf(battle), [null], "Struggle once it has no PP");
+  me.item = null;
+  assert.deepEqual(B.movesOf(battle), [id("tackle")]);
+  const two = B.openBattle([mon("snorlax", 50, ["tackle", "surf"], { item: "choice_band" }), mon("snorlax", 50, ["splash"])], [mon("shuckle", 50, ["splash"])]);
+  for (const action of [{ move: id("surf") }, { to: 1 }, { to: 0 }]) B.takeTurn(two, action, ALWAYS);
+  assert.equal(B.movesOf(two).length, 2);
+});
+
+test("Berry Juice, Leftovers and herbs work by themselves when they are needed, once", () => {
+  const share = (n) => ({ me }) => { me.hp = Math.floor(me.stats[0] / n); };
+  /** What a turn without damage does with it. */
+  const after = (item, prepare, more) => { const d = holding(item, ["splash"], more); prepare(d); const { hp } = d.me, words = told(d.battle, () => d.turn("splash")); return { ...d, words, healed: d.me.hp - hp }; };
+  for (const [item, much] of [["berry_juice", 20]]) {
+    const d = after(item, share(2));
+    assert.deepEqual([d.healed, d.me.item, d.me.ate], [much, null, true], item);
+    assert.match(d.words, new RegExp(`${R.ITEMS[item].name}發揮了效果！\\n.*體力回復了`));
+    assert.equal(after(item, ({ me }) => { me.hp = Math.floor(me.stats[0] / 2) + 1; }).healed, 0, "not above half");
+  }
+  const left = after("leftovers", share(2));
+  assert.deepEqual([left.healed, left.me.item], [Math.floor(left.me.stats[0] / 16), "leftovers"], "never used up");
+  const herb = holding(null, ["growl"], { foeItem: "white_herb" });
+  assert.match(told(herb.battle, () => herb.turn("growl")), /白色香草發揮了效果！\n.*降低的能力恢復了！/);
+  herb.turn("growl");
+  assert.deepEqual([herb.it.stages[1], herb.it.item], [-1, null], "once");
+  const love = holding(null, ["splash"], { foeItem: "mental_herb" });
+  love.it.now.love = {};
+  assert.match(told(love.battle, () => love.turn("splash")), /心靈香草發揮了效果！\n.*不再著迷了！/);
+  const frightened = B.openBattle([mon("snorlax", 50, ["splash"], { item: "white_herb" })], [mon("snorlax", 50, ["splash"])]);
+  frightened.foe.team[0].ability = "intimidate";
+  B.opening(frightened);
+  assert.deepEqual([frightened.mine.team[0].stages[1], frightened.mine.team[0].item], [0, null], "also as the battle starts");
+});
+
+test("moves that take, swap, knock off and find items", () => {
+  const thief = holding(null, ["thief"], { foeItem: "leftovers" });
+  assert.match(told(thief.battle, () => thief.turn("thief")), /搶走了吃剩的東西！/);
+  assert.deepEqual([thief.me.item, thief.it.item], ["leftovers", null]);
+  const full = holding("charcoal", ["thief"], { foeItem: "leftovers" }); full.turn("thief");
+  assert.deepEqual([full.me.item, full.it.item], ["charcoal", "leftovers"], "not with full hands");
+  const theirs = holding("leftovers", ["splash"], { foeMoves: ["thief"] }); theirs.turn("splash");
+  assert.equal(theirs.me.item, "leftovers", "a trainer's Pokémon doesn't take yours");
+  const knock = holding(null, ["knock_off", "trick"], { foeItem: "leftovers" });
+  assert.match(told(knock.battle, () => knock.turn("knock_off")), /吃剩的東西被打落了！/);
+  knock.me.item = "charcoal";
+  assert.match(told(knock.battle, () => knock.turn("trick")), /但是失敗了！/, "nothing can be given to one that lost its own");
+  const trick = holding("choice_band", ["trick", "surf"], { foeItem: "leftovers" });
+  assert.match(told(trick.battle, () => trick.turn("trick")), /交換了道具，得到吃剩的東西！/);
+  assert.deepEqual([trick.me.item, trick.it.item, B.movesOf(trick.battle).length], ["leftovers", "choice_band", 2]);
+  for (const move of ["thief", "trick", "knock_off"]) {
+    tried.add("sticky_hold");
+    const d = holding(move === "trick" ? "charcoal" : null, [move], { foeItem: "leftovers", foeHas: "sticky_hold" });
+    assert.match(told(d.battle, () => d.turn(move)), new RegExp(nameOf("sticky_hold")), move);
+    assert.equal(d.it.item, "leftovers", move);
+    const wall = holding(move === "trick" ? "charcoal" : null, [move], { foeItem: "leftovers" });
+    wall.it.now.sub = { hp: 999 };
+    wall.turn(move);
+    assert.equal(wall.it.item, "leftovers", `${move} against a substitute`);
+  }
+  const again = holding("berry_juice", ["recycle"]);
+  again.me.hp = 20;
+  assert.match(told(again.battle, () => again.turn("recycle")), /但是失敗了！/);
+  again.me.hp = again.me.stats[0];
+  assert.match(told(again.battle, () => again.turn("recycle")), /找回了樹果汁！/);
+  assert.deepEqual([again.me.item, again.me.ate], ["berry_juice", false]);
+});
+
+test("every held item with a use in battle has a rule, and the rest is for elsewhere", () => {
+  const elsewhere = ["dragon_scale", "everstone", "exp_share", "lucky_egg", "soothe_bell", "up_grade"];
+  assert.deepEqual([...Object.keys(B.HOLDS), ...elsewhere].sort(), Object.keys(R.ITEMS).filter((key) => R.ITEMS[key].kind === "攜帶道具").sort());
+  const found = new Map(), rand16 = lcg(8), gear = Object.keys(R.ITEMS).filter((key) => R.ITEMS[key].gear);
+  for (let i = 0; i < 40000; i++) { const key = R.randomItem(rand16); found.set(key, (found.get(key) ?? 0) + 1); }
+  assert.deepEqual(gear.filter((key) => !found.has(key)), []);
+  assert.ok(Math.abs(gear.reduce((n, key) => n + found.get(key), 0) / 40000 - 20 / 117) < 0.02, "a fifth of what is found");
+  assert.deepEqual(L.LEAGUE.flatMap(({ party }) => party.map(({ item }) => item)).filter(Boolean), ["white_herb"]);
+  const parties = () => [[mon("snorlax", 50, ["body_slam"], { item: "choice_band" })], [mon("snorlax", 50, ["body_slam"], { item: "berry_juice" })]], bare = parties().map((list) => list.map(({ item, ...rest }) => rest));
+  assert.deepEqual(B.fight(...parties(), lcg(3)), B.fight(...bare, lcg(3)), "battles nobody steers don't count them");
+});
+
+test("a used-up item is gone after the battle, won or lost; one that was taken or knocked off is back", () => {
+  const start = own(60), hold = (item) => ({ ...start, mons: { ...start.mons, 1: { ...start.mons[1], item } } });
+  const settle = (item, change, won) => { const roster = hold(item), battle = L.startChallenge(roster, "roxanne"); Object.assign(battle.mine.team[0], change); return L.settleChallenge(roster, "roxanne", { ...battle, won }, env()).roster; };
+  for (const won of [true, false]) {
+    const eaten = settle("berry_juice", { item: null, ate: true }, won);
+    assert.equal(eaten.mons[1].item, null);
+    assert.ok(eaten.log.some(({ text }) => text.includes("用掉了攜帶的樹果汁")));
+    assert.equal(settle("leftovers", { item: null, lost: true }, won).mons[1].item, "leftovers");
+    assert.equal(settle("choice_band", { item: "berry_juice" }, won).mons[1].item, "choice_band", "nor is what it got by Trick yours");
+  }
+});
+
 test("each of the 76 abilities either was tried above or has nothing to do here", () => {
   assert.equal(HAS.length, 76);
   assert.deepEqual(Object.keys(IDLE).filter((ability) => B.ABILITIES[ability]), []);
@@ -1264,11 +1407,11 @@ test("each of the 76 abilities either was tried above or has nothing to do here"
 });
 
 test("random battles with every move there is end with everything in range and in words", () => {
-  const items = Object.keys(R.ITEMS).filter(R.forBattle), used = new Set(), told = new Set(), seen = new Set();
+  const items = Object.keys(R.ITEMS).filter(R.forBattle), held = [null, ...Object.keys(B.HOLDS)], used = new Set(), told = new Set(), seen = new Set();
   for (let seed = 1; seed <= 4000; seed++) {
     const rand16 = lcg(seed), any = (list) => list[rand16() % list.length];
     const pool = seed % 20 ? MOVES : ["spikes", "rapid_spin", "spite", "tackle", "psychic"]; // which seldom meet
-    const party = (n) => Array.from({ length: n }, () => mon(any(POKEDEX), 5 + rand16() % 60, [...new Set([any(pool), any(pool), any(pool), any(pool)])], { pid: rand16() * 0x10000 + rand16() }));
+    const party = (n) => Array.from({ length: n }, () => mon(any(POKEDEX), 5 + rand16() % 60, [...new Set([any(pool), any(pool), any(pool), any(pool)])], { pid: rand16() * 0x10000 + rand16(), item: any(held) }));
     const parties = [party(3), party(3)], before = JSON.stringify(parties), battle = B.openBattle(...parties), start = B.opening(battle), stock = Object.fromEntries(items.map((item) => [item, 2]));
     let turns = 0;
     for (const { text } of B.beatsOf({ rounds: start, won: null, out: null }, "館主", () => 900)) assert.doesNotMatch(text, /undefined|null|NaN/);
@@ -1300,8 +1443,8 @@ test("random battles with every move there is end with everything in range and i
   assert.deepEqual(MOVES.filter((move) => !used.has(move)), [], "each of the 339 was played");
   assert.deepEqual(HAS.filter((ability) => !seen.has(ability)), [], "and each of the 76 abilities was out");
   const phases = Object.entries(B.AILMENTS).flatMap(([key, words]) => ["starts", "stops", "lingers", "hurts", "ends"].filter((phase) => words[phase]).map((phase) => `${phase} ${key}`));
-  assert.deepEqual([...told].sort(), [...phases, "ability", "again", "avoids", "barred", "becomes", "bell", "bounces", "center", "clear", "copy", "cost", "cured", "drains", "grudge", "heals", "idle", "item", "learns", "perish", "shares",
-    "snatches", "spent", "spite", "stage", "stock", "times", "trait", "types", "weather"].sort(), "every line is told, and nothing else");
+  assert.deepEqual([...told].sort(), [...phases, "ability", "again", "avoids", "barred", "becomes", "bell", "bounces", "center", "clear", "copy", "cost", "cured", "drains", "finds", "grudge", "heals", "held", "idle", "item", "knocks", "learns", "perish", "restored", "shares",
+    "snatches", "spent", "spite", "stage", "stock", "swaps", "takes", "times", "trait", "types", "weather"].sort(), "every line is told, and nothing else");
 });
 
 test("a challenge settles on the roster as it is by then", () => {

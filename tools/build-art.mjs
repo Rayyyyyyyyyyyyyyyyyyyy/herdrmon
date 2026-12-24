@@ -602,26 +602,63 @@ function bakeBoxes(dir) {
   return { foe: { file: box("healthbox_singles_opponent", 32, 21), w: 112, h: 32 }, mine: { file: box("healthbox_singles_player", 40, 28), w: 112, h: 40 },
     hp: { file: save("battle/hp.png", scale(crop(keyIndex(png(`${dir}/hpbar.png`)), 8, 0, 16, 8), K)), w: 16, h: 8 } };
 }
+/** A picture of tiles, as the game puts it together: `map` holds w × h of them from `row` on, `wide` in a line, with their
+ *  palette and flips, or with `one` only their number in a byte, all in that palette. */
+function fromTiles(sheet, colors, map, { row = 0, w, h, wide = 32, one = null }) {
+  const out = blank(w * 8, h * 8), across = sheet.w / 8;
+  for (let y = 0; y < h * 8; y++) for (let x = 0; x < w * 8; x++) {
+    const at = (row + (y >> 3)) * wide + (x >> 3), tile = one ? map[at] : map.readUInt16LE(at * 2), id = tile & 1023;
+    const sx = (id % across) * 8 + (tile & 1024 ? 7 - x % 8 : x % 8), sy = Math.floor(id / across) * 8 + (tile & 2048 ? 7 - y % 8 : y % 8);
+    const color = sheet.index[sy * sheet.w + sx] & 15;
+    if (color) out.data.set([...(one ?? colors[tile >> 12])[color], 255], (y * out.w + x) * 4);
+  }
+  return out;
+}
+
+/** The battle's menus: the message box, the actions and the moves, 240 × 48, and the arrow; the party and the Bag, 240 × 160. */
+function bakeMenus() {
+  const ui = "graphics/battle_interface", party = "graphics/party_menu", keep = (name, img) => save(name, scale(img, K));
+  const box = png(`${ui}/textbox.png`), colors = [pal(`${ui}/textbox_0.pal`), pal(`${ui}/textbox_1.pal`)], map = read(`${ui}/textbox_map.bin`);
+  const page = (name, row) => keep(`battle/box-${name}.png`, fromTiles(box, colors, map, { row, w: 30, h: 6 }));
+  // Colours of a party slot by what it holds: [place in its palette, place in the sheet's 11 palettes] (src/data/party_menu.h).
+  const sheet = png(`${party}/bg.png`), all = plte(`${party}/bg.png`), ground = Array.from({ length: 11 }, (_, i) => all.slice(i * 16, i * 16 + 16));
+  const shades = (first, second) => [4, 5, 6, 1, 7, 8].map((to, i) => [to, [...first, ...second][i]]), picked = [97, 103, 104];
+  const looks = { mon: shades([52, 53, 54], [49, 55, 56]), picked: shades([116, 117, 118], picked), fainted: shades([84, 85, 86], [81, 87, 88]), "fainted-picked": shades([148, 149, 150], picked) };
+  const slot = (kind, look, file, w, h) => {
+    const own = [...ground[3]];
+    for (const [to, from] of look) own[to] = all[from];
+    return keep(`party/${kind}.png`, fromTiles(sheet, null, read(`${party}/${file}.bin`), { w, h, wide: w, one: own }));
+  };
+  const slots = Object.fromEntries(Object.entries(looks).map(([name, look]) => [name, { main: slot(`main-${name}`, look, "slot_main", 10, 7), wide: slot(`wide-${name}`, look, "slot_wide", 18, 3) }]));
+  return {
+    says: page("says", 14), actions: page("actions", 34), moves: page("moves", 54),
+    arrow: keep("battle/arrow.png", fromTiles(box, null, Buffer.from([1, 2]), { w: 1, h: 2, wide: 1, one: colors[0] })),
+    party: { back: keep("party/back.png", fromTiles(sheet, ground, read(`${party}/bg.bin`), { w: 30, h: 20 })), slots,
+      ball: keep("party/ball.png", keyIndex(png(`${party}/pokeball.png`))),
+      empty: slot("empty", [[1, 17], [11, 27], [12, 28]], "slot_wide_empty", 18, 3) },
+    bag: keep("bag/menu.png", fromTiles(png("graphics/bag/menu.png"), bagColors(), read("graphics/bag/menu.bin"), { w: 30, h: 20 })),
+  };
+}
+const bagColors = () => { const all = pal("graphics/bag/menu_male.pal"); return [all.slice(0, 16), all.slice(16)]; };
 const keyIndex = (img) => { for (let i = 0; i < img.w * img.h; i++) if (!img.index[i]) img.data[i * 4 + 3] = 0; return img; };
 
-/** The Badges' pictures, fetched once into .cache/, or null when they can't be: the next bake tries again. */
-async function fetchBadges({ url, files }) {
-  const dir = join(REPO, ".cache", "badges");
-  mkdirSync(dir, { recursive: true });
+/** The pictures the game doesn't have, by name, fetched once into .cache/; null when they can't be: the next bake tries again. */
+async function fetchSprites({ url, badges, items }) {
   try {
-    return await Promise.all(files.map(async (n) => {
-      const file = join(dir, `${n}.png`);
+    return Object.fromEntries(await Promise.all([...badges, ...Object.values(items).map(([name]) => name)].map(async (name) => {
+      const file = join(REPO, ".cache", "sprites", `${name}.png`);
       if (!existsSync(file)) {
-        const response = await fetch(`${url}/${n}.png`, { signal: AbortSignal.timeout(20_000) });
-        if (!response.ok) throw new Error(`${response.status} for ${n}.png`);
+        const response = await fetch(`${url}/${name}.png`, { signal: AbortSignal.timeout(20_000) });
+        if (!response.ok) throw new Error(`${response.status} for ${name}.png`);
         const bytes = Buffer.from(await response.arrayBuffer());
         decode(bytes);
+        mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, bytes);
       }
-      return decode(readFileSync(file));
-    }));
+      return [name, decode(readFileSync(file))];
+    })));
   } catch (error) {
-    progress.info(`no Badge case behind the terminals: ${error.message}`);
+    progress.info(`no Badges, Linking Cord or Gold Bottle Cap: ${error.message}`);
     return null;
   }
 }
@@ -666,14 +703,14 @@ function bakeBadgeCase(badges) {
 
 // ---- main --------------------------------------------------------------------------------------
 
-function bake(source, badges) {
+function bake(source, sprites) {
   const layouts = JSON.parse(text("data/layouts/layouts.json")).layouts.filter((l) => l.id);
   const waterWild = ed.surfVariants
     ? editionModule.readWaterWild(JSON.parse(text(ed.surfVariants.encounters))) : null;
   const manifest = { edition: EDITION, source, scale: K, walkVer: 3, sceneVer: 5, towns: {}, locations: {}, walkers: {}, mons: {}, frames: {}, effects: {} };
   if (ed.surfVariants) manifest.surfVer = 1;
   if (ed.items) {
-    manifest.itemVer = 1;
+    manifest.itemVer = 2;
     manifest.items = Object.fromEntries(Object.entries(ed.items).map(([key, source]) => [key, bakeItem(key, source)]));
     manifest.bag = bakeBag(ed.bag);
   }
@@ -682,13 +719,20 @@ function bake(source, badges) {
     manifest.pc = bakePc(ed.pc);
   }
   if (ed.battle) {
-    manifest.battleVer = 3;
+    manifest.battleVer = 4;
     manifest.films = bakeFilms(ed.battle.anims, ed.battle.films());
     manifest.boxes = bakeBoxes("graphics/battle_interface");
+    manifest.menus = bakeMenus();
     manifest.trainers = Object.fromEntries(Object.entries(ed.battle.trainers).map(([key, name]) => [key, save(`battle/trainers/${key}.png`, scale(keyIndex(png(`graphics/trainers/front_pics/${name}.png`)), K))]));
     manifest.battle = Object.fromEntries(Object.entries(ed.battle.scenes).map(([key, from]) => [key, bakeBattleScene(ed.battle.dir, key, from)]));
   }
-  if (badges) { bakeBadgeCase(badges); manifest.caseVer = 1; }
+  if (sprites) {
+    bakeBadgeCase(ed.sprites.badges.map((name) => sprites[name]));
+    for (const [key, [name, x, y, size]] of Object.entries(ed.sprites.items)) manifest.items[key] = save(`items/${key}.png`, crop(sprites[name], x, y, size, size));
+    // In the order of the League, whose first eight have one.
+    manifest.badges = Object.fromEntries(Object.keys(ed.battle.trainers).slice(0, ed.sprites.badges.length).map((key, n) => [key, save(`badges/${key}.png`, sprites[ed.sprites.badges[n]])]));
+    manifest.caseVer = 2;
+  }
   if (ed.rayScene) {
     manifest.rayVer = 1;
     manifest.rayScene = bakeRayScene(ed.rayScene());
@@ -753,6 +797,11 @@ function bake(source, badges) {
     manifest.mons[name] = bakeMon(name, iconPal);
     if (shouldReport(i + 1, species.length, 50)) progress.step("Pokémon", i + 1, species.length);
   }
+  if (ed.egg) {
+    const egg = png(ed.egg);
+    recolor(egg, pal(`graphics/pokemon/icon_palettes/icon_palette_${iconPal.egg}.pal`));
+    manifest.mons.egg = { icon: save("mons/egg-icon.png", bakeIconSheet(keyOut(egg))), iconCols: 2 };
+  }
   for (const [map, pool] of waterWild ?? []) {
     for (const { species } of pool.slots) {
       if (!Object.hasOwn(manifest.mons, species)) throw new Error(`missing water encounter sprite for ${map}: ${species}`);
@@ -769,14 +818,14 @@ function bake(source, badges) {
   writeFileSync(join(bakeDir, "manifest.js"), `export default ${JSON.stringify(manifest)};\n`);
 }
 
-const source = fetchDecomp(), badges = ed.badges ? await fetchBadges(ed.badges) : null;
+const source = fetchDecomp(), sprites = ed.sprites ? await fetchSprites(ed.sprites) : null;
 mkdirSync(dirname(OUT), { recursive: true });
 const stage = mkdtempSync(`${OUT}.build-`), previous = join(stage, "previous");
 bakeDir = join(stage, "art");
 let keepPrevious = false;
 try {
   // Read and validate all inputs before replacing a usable bake, including trusted sparse overrides.
-  bake(source, badges);
+  bake(source, sprites);
   if (existsSync(OUT)) renameSync(OUT, previous);
   try {
     renameSync(bakeDir, OUT);

@@ -2,7 +2,7 @@
 // Pokédex. Sessions and sub-agents only borrow them: `duty` says who is out for which actor.
 // Pure functions over one JSON value, shared("herdrmon.trainer"); every edit returns a new value.
 // Bar runs settle(); dialogs run the player's own edits. Host calls live in the callers.
-import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, foeLevel, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, MAX_LEVEL, expAt } from "./growth.js";
+import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, foeLevel, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, wildForm, MAX_LEVEL, expAt } from "./growth.js";
 import { POKEDEX, monLabel, monTypes } from "./editions/pokedex.js";
 import { LEADERS } from "./editions/battle-data.js";
 
@@ -18,23 +18,43 @@ const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
 
 const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具", BALL = "捕捉道具", BATTLE = "對戰用";
 const vitamin = (name, stat) => ({ name, kind: MEDICINE, stat, weight: 4, text: "努力值 +10（上限 100）" });
+// The games take 10 off; here one Berry clears the stat.
+const emptier = (name, stat, of) => ({ name, kind: MEDICINE, clears: stat, weight: 2, text: `${of}的努力值歸零，親密度提高` });
 const stone = (name) => ({ name, kind: STONE, weight: 3, text: "讓特定寶可夢進化" });
-const tradeItem = (name) => ({ name, kind: HELD, weight: 1, text: "攜帶後搭配連接線進化" });
+const tradeItem = (name, also = "") => ({ name, kind: HELD, weight: 1, text: `${also}攜帶後搭配連接線進化` });
+// Held in battles (HOLDS in battle-rules.js), and found together as often as GEAR_WEIGHT says.
+const gear = (name, text) => ({ name, kind: HELD, weight: 0, gear: true, text }), GEAR_WEIGHT = 20;
+const once = (name, text) => gear(name, `${text}（用完就沒了）`);
+const typed = (name, type, by = 10) => gear(name, `${type}屬性招式的攻擊 +${by}%`);
 export const ITEMS = Object.freeze({
   rare_candy: { name: "神奇糖果", kind: MEDICINE, weight: 6, text: "升 1 級" },
   hp_up: vitamin("HP 增強劑", 0), protein: vitamin("攻擊增強劑", 1), iron: vitamin("防禦增強劑", 2),
   carbos: vitamin("速度增強劑", 3), calcium: vitamin("特攻增強劑", 4), zinc: vitamin("特防增強劑", 5),
+  pomeg_berry: emptier("榴石果", 0, "HP"), kelpsy_berry: emptier("藻根果", 1, "攻擊"), qualot_berry: emptier("比巴果", 2, "防禦"),
+  tamato_berry: emptier("茄番果", 3, "速度"), hondew_berry: emptier("哈密果", 4, "特攻"), grepa_berry: emptier("萄葡果", 5, "特防"),
+  gold_bottle_cap: { name: "金色王冠", kind: MEDICINE, weight: 2, text: "六項個體值全部變成 31" },
   pokeblock: { name: "寶可方塊", kind: MEDICINE, weight: 3, text: "美麗 +20" },
   fire_stone: stone("火之石"), water_stone: stone("水之石"), thunder_stone: stone("雷之石"),
   leaf_stone: stone("葉之石"), moon_stone: stone("月之石"), sun_stone: stone("日之石"),
   link_cable: { name: "連接線", kind: STONE, weight: 4, text: "代替通訊交換，讓寶可夢進化" },
   exp_share: { name: "學習裝置", kind: HELD, weight: 1, text: "在隊伍中待命也能拿到全部經驗值" },
   lucky_egg: { name: "幸運蛋", kind: HELD, weight: 1, text: "經驗值 ×1.5" },
-  macho_brace: { name: "強制鍛鍊器", kind: HELD, weight: 1, text: "努力值 ×2" },
+  macho_brace: { name: "強制鍛鍊器", kind: HELD, weight: 1, text: "努力值 ×2，對戰時速度減半" },
   soothe_bell: { name: "安撫之鈴", kind: HELD, weight: 1, text: "親密度更快上升" },
   everstone: { name: "不變之石", kind: HELD, weight: 1, text: "攜帶時不會進化" },
-  kings_rock: tradeItem("王者之證"), metal_coat: tradeItem("金屬膜"), dragon_scale: tradeItem("龍之鱗片"),
-  up_grade: tradeItem("升級資料"), deep_sea_tooth: tradeItem("深海之牙"), deep_sea_scale: tradeItem("深海鱗片"),
+  kings_rock: tradeItem("王者之證", "攻擊有 10% 機率讓對手畏縮；"), metal_coat: tradeItem("金屬膜", "鋼屬性招式的攻擊 +10%；"), dragon_scale: tradeItem("龍之鱗片"),
+  up_grade: tradeItem("升級資料"), deep_sea_tooth: tradeItem("深海之牙", "珍珠貝的特攻 ×2；"), deep_sea_scale: tradeItem("深海鱗片", "珍珠貝的特防 ×2；"),
+  silk_scarf: typed("絲綢圍巾", "一般"), charcoal: typed("木炭", "火"), mystic_water: typed("神秘水滴", "水"), sea_incense: typed("海潮薰香", "水", 5), miracle_seed: typed("奇跡種子", "草"),
+  magnet: typed("磁鐵", "電"), never_melt_ice: typed("不融冰", "冰"), black_belt: typed("黑帶", "格鬥"), poison_barb: typed("毒針", "毒"), soft_sand: typed("柔軟沙子", "地面"),
+  sharp_beak: typed("銳利鳥嘴", "飛行"), twisted_spoon: typed("彎曲的湯匙", "超能力"), silver_powder: typed("銀粉", "蟲"), hard_stone: typed("硬石頭", "岩石"), spell_tag: typed("詛咒之符", "幽靈"),
+  dragon_fang: typed("龍之牙", "龍"), black_glasses: typed("黑色眼鏡", "惡"),
+  choice_band: gear("講究頭帶", "物理攻擊 ×1.5，但只能一直用同一招"), quick_claw: gear("先制之爪", "有 20% 機率先出手"), focus_band: gear("氣勢頭帶", "會倒下的攻擊有 10% 機率剩 1 點體力"),
+  scope_lens: gear("焦點鏡", "更容易擊中要害"), leftovers: gear("吃剩的東西", "每回合回復 1/16 的體力"), shell_bell: gear("貝殼之鈴", "攻擊時回復傷害 1/8 的體力"),
+  bright_powder: gear("光粉", "對手的命中率 -10%"), lax_incense: gear("悠閒薰香", "對手的命中率 -5%"),
+  light_ball: gear("電氣球", "皮卡丘的特攻 ×2"), thick_club: gear("粗骨頭", "卡拉卡拉和嘎啦嘎啦的物理攻擊 ×2"), lucky_punch: gear("吉利拳", "吉利蛋很容易擊中要害"),
+  stick: gear("大蔥", "大蔥鴨很容易擊中要害"), metal_powder: gear("金屬粉", "百變怪的防禦 ×2"), soul_dew: gear("心之水滴", "拉帝亞斯和拉帝歐斯的特攻與特防 ×1.5"),
+  berry_juice: once("樹果汁", "體力剩一半時回復 20 點"),
+  white_herb: once("白色香草", "恢復降低的能力"), mental_herb: once("心靈香草", "從著迷中恢復"),
   super_potion: { name: "好傷藥", kind: BATTLE, weight: 6, heal: 50, text: "回復 50 點體力" },
   hyper_potion: { name: "厲害傷藥", kind: BATTLE, weight: 3, heal: 200, text: "回復 200 點體力" },
   full_heal: { name: "萬靈藥", kind: BATTLE, weight: 3, cure: true, text: "治好異常狀態與混亂" },
@@ -57,10 +77,10 @@ export const MILESTONES = Object.freeze([
   { need: 300, items: { master_ball: 1, rare_candy: 10 } },
   { need: 386, items: { master_ball: 3, rare_candy: 20 } },
 ]);
-const DROPS = Object.entries(ITEMS), DROP_TOTAL = DROPS.reduce((n, [, item]) => n + item.weight, 0);
+const DROPS = Object.entries(ITEMS), DROP_TOTAL = DROPS.reduce((n, [, item]) => n + item.weight, 0), GEAR = DROPS.flatMap(([key, item]) => item.gear ? [key] : []);
 export function randomItem(rand16) {
-  let roll = rand16() % DROP_TOTAL;
-  return DROPS.find(([, item]) => (roll -= item.weight) < 0)[0];
+  let roll = rand16() % (DROP_TOTAL + GEAR_WEIGHT);
+  return DROPS.find(([, item]) => (roll -= item.weight) < 0)?.[0] ?? GEAR[rand16() % GEAR.length];
 }
 
 const record = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -72,7 +92,8 @@ export function readRoster(raw) {
     team: (raw.team ?? []).filter(known).slice(0, TEAM_SIZE),
     daycare: { ids: (raw.daycare?.ids ?? []).filter(known), egg: raw.daycare?.egg ?? null },
     duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
-    wild: raw.wild ?? [], log: raw.log ?? [], logged: raw.logged ?? 0,
+    // Foes of older saves may not fit their level.
+    wild: (raw.wild ?? []).map((foe) => ({ ...foe, species: wildForm(foe.species, foe.level, Number(foe.id)) })), log: raw.log ?? [], logged: raw.logged ?? 0,
     prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false }, rivals: raw.rivals ?? {}, story: raw.story ?? 0,
   };
 }
@@ -168,6 +189,7 @@ export function reward(r, mon, species, exp, env, ctx) {
 
 function battle(r, mon, foe, env, ctx) {
   const wildLevel = foe.level ?? foeLevel(mon?.level ?? 5, env.rand16());
+  foe = { ...foe, species: wildForm(foe.species, wildLevel, r.nextId) };
   r.dex.seen[foe.species] ??= env.at;
   if (mon) reward(r, mon, foe.species, battleExp(foe.species, wildLevel), env, ctx);
   // A species you already have only waits now and then, so the list doesn't fill with Zigzagoon.
@@ -287,9 +309,10 @@ export function settle(roster, actors, env) {
 
 // ---- wild Pokémon in the grass, no task needed ---------------------------------------------------
 
-const wildFor = (mon, pool, { rand16, odds, ball = "poke" }) => ({
-  species: pool[rand16() % pool.length], level: foeLevel(mon.level, rand16()), shiny: odds > 0 && rand16() % odds === 0, ball,
-});
+const wildFor = (mon, pool, { rand16, odds, ball = "poke" }) => {
+  const draw = rand16(), level = foeLevel(mon.level, rand16());
+  return { species: wildForm(pool[draw % pool.length], level, draw), level, shiny: odds > 0 && rand16() % odds === 0, ball };
+};
 /** Who jumps out at the player, and which party member answers: the first one not in the middle of a task. */
 export function wildInGrass(roster, pool, { rand16, odds, ball = "poke" }) {
   const mon = roster.team.map((id) => roster.mons[id]).find(({ id, egg }) => !egg && !midTask(roster, id));
@@ -383,9 +406,10 @@ export const moveUp = (roster, id) => edit(roster, (r) => {
   if (i < 1) return false;
   [r.team[i - 1], r.team[i]] = [r.team[i], r.team[i - 1]];
 });
+/** Lets one go for good. It leaves what it held and a Rare Candy. */
 export const release = (roster, id) => edit(roster, (r) => {
   if (!movable(r, id) || r.team.includes(id) || r.daycare.ids.includes(id)) return false;
-  if (r.mons[id].item) r.items[r.mons[id].item] = (r.items[r.mons[id].item] ?? 0) + 1;
+  for (const key of [r.mons[id].item, "rare_candy"]) if (key) r.items[key] = (r.items[key] ?? 0) + 1;
   delete r.mons[id];
 });
 export const toDaycare = (roster, id) => edit(roster, (r) => {
@@ -396,8 +420,10 @@ export const fromDaycare = (roster, id) => edit(roster, (r) => {
   if (!r.daycare.ids.includes(id)) return false;
   r.daycare.ids = r.daycare.ids.filter((other) => other !== id);
 });
+/** What is full, so that you can't take an egg along: "team", "mons" or null. */
+export const eggBlock = (roster) => roster.team.length >= TEAM_SIZE ? "team" : Object.keys(roster.mons).length >= ROSTER_CAP ? "mons" : null;
 export const takeEgg = (roster) => edit(roster, (r) => {
-  if (!r.daycare.egg || r.team.length >= TEAM_SIZE || Object.keys(r.mons).length >= ROSTER_CAP) return false;
+  if (!r.daycare.egg || eggBlock(r)) return false;
   add(r, r.daycare.egg);
   r.daycare.egg = null;
 });
@@ -442,6 +468,13 @@ export function applyItem(roster, id, key, { at, hour }) {
     } else if (key === "pokeblock") {
       if (mon.beauty >= 255) return false;
       mon.beauty = Math.min(255, mon.beauty + 20);
+    } else if (key === "gold_bottle_cap") {
+      if (mon.ivs.every((iv) => iv === 31)) return false;
+      mon.ivs = Array(6).fill(31);
+    } else if (item.clears != null) {
+      if (!mon.evs[item.clears]) return false;
+      mon.evs[item.clears] = 0;
+      befriend(mon, [10, 5, 2]);
     } else {
       const before = mon.evs[item.stat];
       addEvs(mon, mon.evs.map((_, i) => i === item.stat ? 10 : 0), 100);

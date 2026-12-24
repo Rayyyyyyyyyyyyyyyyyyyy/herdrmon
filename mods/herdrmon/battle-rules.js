@@ -150,7 +150,12 @@ export const EFFECTS = {
   assist: { self: true, calls: ({ mine: { team, out }, rand16 }) => any(team.flatMap(({ mon }, at) => at === out ? [] : mon.moves.filter((move) => !cantCopy.has(effectOf(move)) && !cantCall.has(effectOf(move)))), rand16) },
   sleep_talk: { self: true, asleep: true, calls: ({ user, rand16 }) => user.status?.kind === "sleep" ? any(user.mon.moves.filter((move) => !cantCall.has(effectOf(move)) && !twoTurns.has(effectOf(move))), rand16) : undefined },
   follow_me: { self: true, says: "center" },
-  helping_hand: FAILS, teleport: FAILS, trick: FAILS, recycle: FAILS, // alone, before a trainer, without items
+  helping_hand: FAILS, teleport: FAILS, // alone, before a trainer
+  // As in Emerald's trainer battles, only you can take or swap items.
+  trick: { why: ({ by, user, target }) => by === "foe" || user.lost || target.lost || !(user.item || target.item) ? "failed" : traitOf(target).sticks ? "trait" : null,
+    run: ({ user, target, by, tell }) => { [user.item, target.item] = [target.item, user.item]; for (const { now } of [user, target]) delete now.choice; tell("swaps", by, { item: user.item }); } },
+  recycle: { self: true, why: ({ user }) => user.spent && !user.item ? null : "failed",
+    run: ({ user, by, tell }) => { Object.assign(user, { item: user.spent, spent: null, ate: false }); tell("finds", by, { item: user.item }); } },
 
   dragon_rage: { fixed: () => 40 }, sonicboom: { fixed: () => 20 }, level_damage: { fixed: ({ user }) => user.mon.level }, super_fang: { fixed: ({ target }) => Math.max(1, f(target.hp / 2)) },
   psywave: { fixed: ({ user, rand16 }) => Math.max(1, f(user.mon.level * (rand16() % 11 * 10 + 50) / 100)) },
@@ -174,9 +179,22 @@ export const EFFECTS = {
   spit_up: { even: true, power: ({ user }, _, power) => 2 * power * user.now.stock, why: ({ user }) => user.now.stock ? null : "failed", after: ({ user }) => { delete user.now.stock; } },
   brick_break: { roll: ({ theirs, foe, tell }) => { for (const wall of ["reflect", "light_screen"]) if (theirs.fx[wall]) { delete theirs.fx[wall]; tell("ends", foe, { ailment: wall }); } } },
 
-  // Damage alone. Those in the second line would do more with held items, money or a target out of reach, which these battles don't have.
+  // Damage alone. Those in the second line would do more with money or a target out of reach, which these battles don't have.
   hit: {}, quick_attack: {}, razor_wind: {}, recharge: {}, focus_punch: {}, explosion: { booms: true },
-  thief: {}, knock_off: {}, pay_day: {}, earthquake: {}, gust: {}, sky_uppercut: {},
+  pay_day: {}, earthquake: {}, gust: {}, sky_uppercut: {},
+  thief: { after: ({ by, foe, user, target, tell }, shielded) => {
+    if (by === "foe" || shielded || user.item || user.lost || !target.item) return;
+    if (traitOf(target).sticks) { tell("trait", foe, { ability: target.ability }); return; }
+    Object.assign(user, { item: target.item }); target.item = null;
+    tell("takes", by, { item: user.item });
+  } },
+  knock_off: { after: ({ foe, target, tell }, shielded) => {
+    const { item } = target;
+    if (!target.hp || shielded || !item) return;
+    if (traitOf(target).sticks) { tell("trait", foe, { ability: target.ability }); return; }
+    Object.assign(target, { item: null, lost: true });
+    tell("knocks", foe, { item });
+  } },
   solar_beam: { power: ({ weather }, _, power) => weather ? weather.sunny ? 2 * power : power / 2 : power }, // needs no turn to charge in the sun
   weather_ball: { type: ({ weather }) => weather?.type ?? "normal", double: ({ weather }) => weather },
   always_hit: { accuracy: sure }, vital_throw: { accuracy: sure }, high_critical: { crit: 1 }, false_swipe: { spares: true },
@@ -255,7 +273,7 @@ export const AILMENTS = {
   mud: { starts: () => "電屬性招式的威力減弱了！" }, wet: { starts: () => "火屬性招式的威力減弱了！" },
   seal: { starts: "封印了對手也會的招式！" }, seed: { starts: "被種下了種子！", hurts: "的體力被寄生種子奪走了！", ends: "擺脫了寄生種子！" },
   held: { starts: "無法逃走了！" }, seen: { starts: "被識破了！" }, aimed: { starts: "被鎖定了！" },
-  love: { starts: "著迷了！", lingers: "正對對手著迷！", stops: "因為著迷而無法使出招式！" }, yawn: { starts: "開始想睡了！" },
+  love: { starts: "著迷了！", lingers: "正對對手著迷！", stops: "因為著迷而無法使出招式！", ends: "不再著迷了！" }, yawn: { starts: "開始想睡了！" },
   taunt: { starts: "中了挑釁！", ends: "不再受到挑釁！" }, torment: { starts: "遭到了無理取鬧！" },
   disable: { starts: ({ cause }, name) => `${name} 的 ${moveLabel(cause)} 被封住了！`, ends: "被封住的招式能用了！" }, encore: { starts: "接受了鼓掌！", ends: "的鼓掌狀態結束了！" },
   perish: { lingers: ({ n }, name) => `${name} 的滅亡計數變成 ${n} 了！`, hurts: "的滅亡時刻到了！" },
@@ -292,7 +310,7 @@ const grounded = ({ types, ability }) => !types.includes("flying") && !ABILITIES
  * when it attacks or is hit, `softens` times the attacker's. `shuns`: moves that don't work on it, by their context, with
  * `hits` an attack and `chart` how well its type does; `soaked`: what it gets from them. `stifles`: on both sides.
  * `bars`: these AILMENTS. `keeps`: these stats from being lowered by the foe. `accuracy`: times. `hides`, `speeds`: in that
- * weather. `enters`, `ends`, `touched`, `struck`: what it does as it comes in, at the end of a turn, and when an attack
+ * weather. `sticks`: its item can't be taken. `enters`, `ends`, `touched`, `struck`: what it does as it comes in, at the end of a turn, and when an attack
  * touches or hits it. Those take `{ battle, who, on, other, against, … }` (at() in battle.js): itself, its side, the other
  * side and who is out there. `holds`: whom it keeps in.
  */
@@ -312,7 +330,7 @@ export const ABILITIES = {
   clear_body: steady, white_smoke: steady, hyper_cutter: keeps(ATTACK), keen_eye: keeps(ACCURACY),
   sand_veil: { hides: "sand" }, swift_swim: { speeds: "rain" }, chlorophyll: { speeds: "sun" },
   drizzle: brings("rain"), drought: brings("sun"), sand_stream: brings("sand"), cloud_nine: { calms: true, enters: ({ show }) => show() }, air_lock: { calms: true, enters: ({ show }) => show() },
-  forecast: { forms: true },
+  forecast: { forms: true }, sticky_hold: { sticks: true },
   intimidate: { enters: ({ other, against, show, shift }) => { show(); if (!against.now.sub) shift(other, ATTACK, -1, { foes: true }); } },
   trace: { enters: ({ who, on, against, show, tell }) => { if (!against.ability || !against.hp) return; show(); who.ability = against.ability; tell("ability", on, { ability: who.ability }); } },
   natural_cure: { heals: true }, early_bird: { wakes: 2 }, synchronize: { shares: ["poison", "toxic", "burn", "paralysis"] }, pressure: { presses: true }, truant: { loafs: true },
@@ -327,6 +345,33 @@ export const ABILITIES = {
   color_change: { struck: ({ who, on, show, tell }, type) => { if (type && !who.types.includes(type)) { show(); who.types = [type]; tell("types", on, { type }); } } },
 };
 export const traitOf = ({ ability }) => ABILITIES[ability] ?? {};
+
+const boosts = (type, times = 1.1) => ({ attack: (x) => x.type === type ? times : 1 });
+const isOne = ({ mon }, ...species) => species.includes(mon.species);
+/**
+ * What each held item does; those that aren't here do nothing in these battles. `attack`, `defense`: times its holder's when it
+ * attacks or is hit, by the move's context. `slow`: half the speed. `rushes`: goes first one time in five. `binds`: to its first
+ * move. `dodges`: times the accuracy of what is aimed at it. `crit`: steps more likely to be critical. `clings`, `flinches`: % to be left
+ * with 1 HP, to make the target flinch. `drinks`: one nth of the damage as HP. `when`: it goes to work at the end of a turn, or at once with
+ * `soon`, and `does` this, with what ABILITIES take; then it is used up, unless it `lasts`.
+ */
+export const HOLDS = {
+  silver_powder: boosts("bug"), metal_coat: boosts("steel"), soft_sand: boosts("ground"), hard_stone: boosts("rock"), miracle_seed: boosts("grass"), black_glasses: boosts("dark"),
+  black_belt: boosts("fighting"), magnet: boosts("electric"), mystic_water: boosts("water"), sea_incense: boosts("water", 1.05), sharp_beak: boosts("flying"), poison_barb: boosts("poison"),
+  never_melt_ice: boosts("ice"), spell_tag: boosts("ghost"), twisted_spoon: boosts("psychic"), charcoal: boosts("fire"), dragon_fang: boosts("dragon"), silk_scarf: boosts("normal"),
+  choice_band: { binds: true, attack: ({ physical }) => physical ? 1.5 : 1 },
+  soul_dew: { attack: ({ physical, user }) => !physical && isOne(user, "latias", "latios") ? 1.5 : 1, defense: ({ physical, target }) => !physical && isOne(target, "latias", "latios") ? 1.5 : 1 },
+  deep_sea_tooth: { attack: ({ physical, user }) => !physical && isOne(user, "clamperl") ? 2 : 1 }, deep_sea_scale: { defense: ({ physical, target }) => !physical && isOne(target, "clamperl") ? 2 : 1 },
+  light_ball: { attack: ({ physical, user }) => !physical && isOne(user, "pikachu") ? 2 : 1 }, thick_club: { attack: ({ physical, user }) => physical && isOne(user, "cubone", "marowak") ? 2 : 1 },
+  metal_powder: { defense: ({ physical, target }) => physical && isOne(target, "ditto") ? 2 : 1 },
+  macho_brace: { slow: true }, quick_claw: { rushes: true }, bright_powder: { dodges: 0.9 }, lax_incense: { dodges: 0.95 }, focus_band: { clings: 10 }, kings_rock: { flinches: 10 }, shell_bell: { drinks: 8 },
+  scope_lens: { crit: () => 1 }, lucky_punch: { crit: (user) => isOne(user, "chansey") ? 2 : 0 }, stick: { crit: (user) => isOne(user, "farfetchd") ? 2 : 0 },
+  leftovers: { lasts: true, when: ({ hp, stats }) => hp < stats[0], does: ({ who, on, mend }) => mend(on, part(who, 16)) },
+  berry_juice: { when: ({ hp, stats }) => hp <= f(stats[0] / 2), does: ({ on, mend }) => mend(on, 20) },
+  white_herb: { soon: true, when: ({ stages }) => stages.some((n) => n < 0), does: ({ who, on, tell }) => { who.stages = who.stages.map((n) => Math.max(0, n)); tell("restored", on); } },
+  mental_herb: { soon: true, when: ({ now }) => now.love, does: ({ who, on, tell }) => { delete who.now.love; tell("ends", on, { ailment: "love" }); } },
+};
+export const heldOf = ({ item }) => HOLDS[item] ?? {};
 /** What only holds one while the other stays out, what Baton Pass hands on, and what ends by itself, at the end of a turn. */
 export const TIES = ["trap", "held", "love", "aimed"];
 export const PASSED = ["sub", "focus", "held", "hex", "seed", "aimed", "perish", "root", "mud", "wet"];

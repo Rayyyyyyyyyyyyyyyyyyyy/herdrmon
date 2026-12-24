@@ -9,30 +9,18 @@ import { checking, focused, machines, openOverlay, panes, run, setShared, shared
 import { P, STATE, animOn, cell, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, redrawEachTurn, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
 import { pickAttack } from "./attacks.js";
 import { cast, demoSpaces, demoTown, effectiveSpaces, roster, towns } from "./model.js";
-import { TEAM_SIZE, hasRoster, nameOf, onDuty } from "./roster.js";
+import { TEAM_SIZE, hasRoster, onDuty } from "./roster.js";
+import { COLUMN, G, ownTip, partyMenu, slotBox, slotText, small } from "./party-menu.js";
 import { expRatio } from "./growth.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { shortSubId, subagentsStore } from "./subagents.js";
 import { SPACE_SORTS, collapseRows, gitState, gymBadge, memberKey, nestSpaces, pinKeyOf, placeText, prTip, repoColor, resolveSpaceClick, sortBlocks, toBlocks, whereOf } from "./spaces.js";
 
-// The party menu's own colours: the striped olive ground, its slots in two shades, and the purple button.
-const G = { ground: "#cdd57b", stripe: "#b4b45a", edge: "#8b9c29", slate: "#4a4a62", purple: "#735ab4", dark: "#203048", menu: "#706888" };
-const SLOTS = {
-  mon: { hi: "#3994de", lo: "#83c5de", edge: G.slate }, focus: { hi: "#7bd5ee", lo: "#aceeff", edge: "#ff7331" },
-  out: { hi: "#7bde83", lo: "#b4ffa4", edge: G.slate }, folk: { hi: "#6f7862", lo: "#c4ccb0", edge: G.slate },
-  empty: { hi: "#8b947b", lo: "#8b947b", edge: "#625a00" },
-};
-/** A party slot; its lower `low` px carry the light band. */
-const slotBox = (kind, low) => div().relative().flex_none().overflow_hidden().bg(SLOTS[kind].hi).border(2).border_color(SLOTS[kind].edge).rounded(5)
-  .child(div().absolute().left(0).right(0).bottom(0).h(low).bg(SLOTS[kind].lo));
-/** Lettering for the upper part: dark on the two light slots, white elsewhere. */
-const slotText = (kind) => kind === "focus" || kind === "out" ? { color: G.dark, shadow: SLOTS[kind].lo } : { color: P.paper, shadow: P.line };
 // shortcut: 400 stripes cover 1600 px of height; add more for a taller window.
 const stripes = () => Array.from({ length: 400 }, (_, i) => div().absolute().left(0).right(0).top(i * 4).h(2).bg(G.stripe));
 const stop = (_e, cx) => cx.stop_propagation();
 const cleanTitle = (s) => String(s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
-const small = (s, color = P.shade, size = 12) => div().font_family(uiFont()).text_size(uiSz(size)).text_color(color).truncate().child(String(s ?? ""));
 const miniBtn = (id, label, onClick, { active = false, tip = null, onMouseDown = null } = {}) => div().id(id).flex_none().px(5).py(1)
   .bg(active ? P.pick : P.sea).border(1).border_color(P.line).rounded(3).cursor_pointer()
   .hover((s) => s.bg(active ? P.pick : P.seaHi))
@@ -47,9 +35,6 @@ const actionBtn = (id, label, onClick, { tip = null, onMouseDown = null } = {}) 
   .when(!!tip, (e) => e.tooltip(tip))
   .on_click(onClick)
   .child(div().font_family(uiFont()).font_semibold().text_size(uiSz(11.5)).text_color(P.paper).child(label));
-
-const ownTip = (mon, out) => mon.egg ? `蛋 · 再完成 ${mon.egg} 個任務孵化`
-  : `${upper(nameOf(mon))}${mon.shiny ? " ★" : ""} Lv ${mon.level} · ${out ? "上場中" : "待命中"}${mon.learn.length ? " · 想學新招式" : ""}`;
 
 export class PartyHead {
   init(pr, X) { this.X = X; this.demo = !!pr.demo; }
@@ -303,30 +288,6 @@ export default class Party {
         .when(shutSpaces, (e) => e.child(div().flex_1()))));
   }
 
-  /** Your six as the party menu shows them: the first large on the left, the others beside it. Green: with a session. */
-  partyMenu(own, open) {
-    const box = (i) => {
-      const mon = own.mons[own.team[i]], out = !!mon && onDuty(own, mon.id), kind = !mon || mon.egg ? "empty" : out ? "out" : "mon", lead = i === 0;
-      const el = slotBox(kind, lead ? 52 : 9).id(`hm-own-${i}`).hover((s) => s.border_color(P.gold));
-      if (!mon) return lead ? el.w(104).h_full() : el.h(28);
-      const face = mon.egg ? small("蛋", P.paper, 13) : partnerIcon(this.X, mon, false, `hm-own-i-${i}`, lead ? 1.6 : 0.9);
-      const name = txt(clip(nameOf(mon), lead ? 6 : 7), { size: 14, ...slotText(kind) });
-      const level = (look) => mon.egg ? [] : [txt(`${mon.learn.length ? "!" : ""}Lv${mon.level}`, { size: 13, ...look })];
-      const exp = () => mon.egg ? [] : [div().h(5).p(1).bg(G.slate).rounded(2).child(div().h_full().w(`${Math.round(100 * expRatio(mon))}%`).bg("#41cdff"))];
-      el.tooltip(ownTip(mon, out));
-      return lead
-        ? el.w(104).h_full().flex().flex_col().items_center().justify_between().p(5)
-          .child(div().relative().h(52).overflow_hidden().child(face)).child(div().relative().child(name))
-          .child(div().relative().w_full().flex().flex_col().items_center().gap(6).children(level({ color: G.dark, shadow: P.paper })).children(exp().map((bar) => bar.w_full())))
-        : el.h(28).flex().items_center().gap(5).pl(3).pr(6)
-          .child(div().relative().w(29).h(24).flex_none().overflow_hidden().child(div().mt(mon.egg ? 3 : -3).child(face)))
-          .child(div().relative().flex_1().min_w(0).flex().flex_col().gap(1)
-            .child(div().flex().justify_between().child(name).children(level(slotText(kind)))).children(exp()));
-    };
-    return div().id("hm-own-team").flex_none().h(152).flex().gap(4).cursor_pointer().on_click(open).child(box(0))
-      .child(div().flex_1().min_w(0).flex().flex_col().gap(3).children(Array.from({ length: TEAM_SIZE - 1 }, (_, i) => box(i + 1))));
-  }
-
   /** Your six, on duty or resting: the party menu, or one row when the section is folded. Opens the full screen (pokemon.js). */
   ownTeam(compact = false) {
     const own = roster(), open = () => run("herdrmon.pokemon", {});
@@ -334,7 +295,7 @@ export default class Party {
       return div().id("hm-own-start").flex_none().px(8).py(5).bg(P.pick).border(2).border_color(P.gold).rounded(6).cursor_pointer()
         .on_click(open).child(small("選擇你的第一隻寶可夢 ▸", P.line, 12));
     }
-    const strip = !compact ? this.partyMenu(own, open) : div().id("hm-own-team").flex_none().flex().gap(2).p(3).bg(G.slate).border(2).border_color(P.line).rounded(4).cursor_pointer()
+    const strip = !compact ? partyMenu(this.X, own, COLUMN, { ids: (i) => [`hm-own-${i}`, `hm-own-i-${i}`] }).id("hm-own-team").cursor_pointer().on_click(open) : div().id("hm-own-team").flex_none().flex().gap(2).p(3).bg(G.slate).border(2).border_color(P.line).rounded(4).cursor_pointer()
       .hover((s) => s.bg("#62627e")).on_click(open)
       .children(Array.from({ length: TEAM_SIZE }, (_, i) => {
         const mon = own.mons[own.team[i]], cellBox = div().id(`hm-own-${i}`).flex_1().min_w(0).h(44).rounded(3).flex().flex_col().items_center();
@@ -342,7 +303,7 @@ export default class Party {
         const out = onDuty(own, mon.id);
         return cellBox.bg(out ? P.seaHi : P.slot).overflow_hidden()
           .tooltip(ownTip(mon, out))
-          .child(mon.egg ? div().h(28).flex().items_center().child(small("蛋", P.paper, 13)) : div().h(28).overflow_hidden().child(partnerIcon(this.X, mon, false, `hm-own-i-${i}`, 0.9)))
+          .child(mon.egg && !this.X.art.mons.egg ? div().h(28).flex().items_center().child(small("蛋", P.paper, 13)) : div().h(28).overflow_hidden().child(partnerIcon(this.X, mon.egg ? "egg" : mon, false, `hm-own-i-${i}`, 0.9)))
           .when(!mon.egg, (e) => e.child(small(`${mon.learn.length ? "!" : ""}${mon.level}`, out ? P.gold : P.paper, 9.5))
             .child(div().w_full().h(3).bg(P.line).child(div().h_full().w(Math.round(30 * expRatio(mon))).bg("#40c8f8"))));
       }));
@@ -351,7 +312,7 @@ export default class Party {
     return div().flex_none().flex().flex_col().gap(2).child(strip)
       .child(div().id("hm-own-wild").px(8).py(2).bg(shiny ? P.pick : P.paper).border(2).border_color(shiny ? P.gold : G.menu).rounded(4).cursor_pointer()
         .hover((s) => s.border_color(P.gold))
-        .on_click(() => openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, tab: "wild" }, kind: "dialog", width: 900, height: 620 }))
+        .on_click(() => openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, tab: "wild" }, kind: "dialog", width: 900, height: 660 }))
         .child(small(`遇到 ${own.wild.length} 隻野生寶可夢${shiny ? " ★" : ""} ▸`, shiny ? P.line : P.ink, 11)));
   }
 

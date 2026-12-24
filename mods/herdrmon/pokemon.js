@@ -504,13 +504,14 @@ export default class Pokemon {
     const actions = div().flex().flex_wrap().gap(5)
       .when(inTeam, (e) => e.child(act("up", "往前排", moveUp, { on: own.team[0] !== mon.id }))
         .child(act("bag", "放進電腦", toBag, { on: !out, tip: out ? "上場中，先換別隻上場" : null })))
-      .when(inTeam && out, (e) => e.child(label(busy ? "任務進行中，完成後才能換別隻上場" : "換誰上場：", { size: 11 }).w_full())
+      .when(inTeam && busy, (e) => e.child(label("任務進行中，完成後才能換別隻上場", { size: 11 }).w_full()))
+      .when(inTeam && out && !busy, (e) => e.child(label("換誰上場：", { size: 11 }).w_full())
         .children(reserves.map((id) => {
           const other = own.mons[id], waiting = midTask(own, id);
           return act(`out-${id}`, `${nameOf(other)} Lv ${other.level}${onDuty(own, id) ? " · 上場中" : ""}`, (r, outId) => swapIn(r, id, outId),
-            { on: !busy && !waiting, tip: waiting ? "牠的任務進行中，完成後才能交換" : null });
+            { on: !waiting, tip: waiting ? "牠的任務進行中，完成後才能交換" : null });
         }))
-        .child(button("hm-mon-a-pick", "從電腦選…", (_e, cx) => { this.tab = "bag"; this.page = 0; this.note = null; cx.notify(); }, { on: !busy })))
+        .child(button("hm-mon-a-pick", "從電腦選…", (_e, cx) => { this.tab = "bag"; this.page = 0; this.note = null; cx.notify(); })))
       .when(!inTeam && !boarded, (e) => e.child(act("team", "加入隊伍", toTeam, { on: !out && own.team.length < TEAM_SIZE }))
         .when(!mon.egg, (e2) => e2.child(act("care", "寄放", toDaycare, { on: !out && own.daycare.ids.length < 2 })))
         .child(button("hm-mon-a-free", this.releasing === mon.id ? "確定野放？無法復原" : "野放", (_e, cx) => {

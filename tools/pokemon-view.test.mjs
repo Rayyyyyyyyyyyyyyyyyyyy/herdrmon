@@ -146,6 +146,16 @@ test("複選 in the PC keeps its picks across pages and filters, and releases th
   assert.doesNotMatch(f.text(), /已選/, "another tab ends it");
 });
 
+test("a party member in the middle of a task only says why it can't be swapped", () => {
+  const own = withBox([["ralts", 60], ["aron", 5]]), team = ["1", "2"];
+  const on = (working) => fixture({ own: { ...own, team, duty: { "a:t1": { mon: "1", working } } } });
+  const busy = on(true), free = on(false);
+  assert.match(busy.text(), /任務進行中，完成後才能換別隻上場/);
+  assert.ok(!busy.find("hm-mon-a-out-2") && !busy.find("hm-mon-a-pick"));
+  assert.doesNotMatch(free.text(), /任務進行中/);
+  assert.ok(free.can("hm-mon-a-out-2") && free.can("hm-mon-a-pick"));
+});
+
 test("a move's tooltip has its type, power, accuracy and text, also when one has to go", () => {
   assert.deepEqual(MOVES.filter((key) => !MOVE_TEXT[key]), []);
   const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);

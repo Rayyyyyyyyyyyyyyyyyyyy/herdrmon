@@ -59,7 +59,7 @@ export const KEY_GROUPS = [
     label: "設定與工具",
     entries: [
       command("Herdrmon 設定", "options"),
-      command("我的寶可夢（隊伍、背包、圖鑑）", "pokemon"),
+      command("我的寶可夢（隊伍、電腦、圖鑑）", "pokemon"),
       command("Agent 圖像", "sprites"),
       command("字型與大小", "fonts"),
       command("切換訓練家（Brendan／May）", "trainer"),

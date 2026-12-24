@@ -63,7 +63,7 @@ function add(r, mon, at) {
   r.mons[mon.id] = mon;
   if (!mon.egg) caught(r, mon.species, at);
   if (r.team.length < TEAM_SIZE) { r.team.push(mon.id); return "隊伍"; }
-  return "背包";
+  return "電腦";
 }
 
 export function chooseStarter(roster, species, { at, rand16, shiny = false }) {

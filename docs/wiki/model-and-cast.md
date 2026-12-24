@@ -44,7 +44,7 @@ Hook children have their own background/finish signals, including a `finishedAt`
 Until a starter is chosen, everything below under *Levels & Evolutions* applies as before. Afterwards
 Pokémon belong to the player and sessions only borrow them.
 
-- `roster.js` holds pure edits over `shared("herdrmon.trainer")`: a party of six, the bag (every other
+- `roster.js` holds pure edits over `shared("herdrmon.trainer")`: a party of six, the bag (電腦 in the UI; every other
   mon), Day Care, items, Pokédex and `duty` (`rollKey → { mon | null, working }`). `Bar.settleRoster()`
   runs `settle()` after the roll reconciliation; `pokemon.js` runs the player's edits. `settle()` returns
   the same object when nothing changed, so quiet ticks neither copy nor save.

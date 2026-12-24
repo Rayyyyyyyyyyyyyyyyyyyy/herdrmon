@@ -16,7 +16,7 @@ import {
   natureEffect, natureOf, statsOf,
 } from "./growth.js";
 
-const TABS = [["team", "隊伍"], ["bag", "寶可夢背包"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
+const TABS = [["team", "隊伍"], ["bag", "電腦"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
 const MET = { starter: "最初的夥伴", wild: "野外捕捉", egg: "從蛋孵化" };
 const PAGE = { bag: 30, dex: 40 };
 const rand16 = () => Math.floor(Math.random() * 65536);
@@ -125,7 +125,7 @@ export default class Pokemon {
       .child(div().flex().items_center().justify_between()
         .child(label(`Subagent 會從這裡派出 · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" })).child(pager))
       .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `hm-mon-b-${mon.id}`, mon.id === sel?.id)))
-        : label("背包還是空的。完成任務時有機會抓到野生寶可夢；隊伍滿 6 隻後，新的會放進這裡。").whitespace_normal());
+        : label("電腦還是空的。完成任務時有機會抓到野生寶可夢；隊伍滿 6 隻後，新的會放進這裡。").whitespace_normal());
   }
 
   dex(own) {
@@ -162,7 +162,7 @@ export default class Pokemon {
     const guests = own.daycare.ids.map((id) => own.mons[id]);
     const chance = guests.length === 2 ? compatibility(...guests) : null;
     return div().flex().flex_col().gap(10)
-      .child(label("寄放兩隻寶可夢，每完成一個任務各得 256 經驗值；合得來就會生蛋。從背包選一隻，再按右邊的「寄放」。", { size: 11, color: "#d4e8fc" }).whitespace_normal())
+      .child(label("寄放兩隻寶可夢，每完成一個任務各得 256 經驗值；合得來就會生蛋。從電腦選一隻，再按右邊的「寄放」。", { size: 11, color: "#d4e8fc" }).whitespace_normal())
       .child(div().flex().gap(8).children(guests.map((mon) => this.card(own, mon, `hm-mon-c-${mon.id}`, mon.id === sel?.id))))
       .when(chance != null, (e) => e.child(label(chance ? `每個任務有 ${chance}% 機會發現蛋` : "這兩隻對彼此沒有興趣")))
       .when(!!own.daycare.egg, (e) => e.child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx, { refused: "隊伍要先空出一格才能帶走蛋。" }), { active: true })));
@@ -174,7 +174,7 @@ export default class Pokemon {
     const inTeam = own.team.includes(mon.id), boarded = own.daycare.ids.includes(mon.id), out = onDuty(own, mon.id);
     const actions = div().flex().flex_wrap().gap(5)
       .when(inTeam, (e) => e.child(act("up", "往前排", moveUp, { on: own.team[0] !== mon.id }))
-        .child(act("bag", "放進背包", toBag, { on: !out, tip: out ? "上場中，請到背包選一隻來替換牠" : null })))
+        .child(act("bag", "放進電腦", toBag, { on: !out, tip: out ? "上場中，請到電腦選一隻來替換牠" : null })))
       .when(!inTeam && !boarded, (e) => e.child(act("team", "加入隊伍", toTeam, { on: !out && own.team.length < TEAM_SIZE }))
         .when(!mon.egg, (e2) => e2.child(act("care", "寄放", toDaycare, { on: !out && own.daycare.ids.length < 2 })))
         .child(button("hm-mon-a-free", this.releasing === mon.id ? "確定野放？無法復原" : "野放", (_e, cx) => {
@@ -186,7 +186,7 @@ export default class Pokemon {
         return act(`swap-${id}`, other.egg ? "蛋" : `${nameOf(other)} Lv ${other.level}`, (r, inId) => swapIn(r, inId, id),
           { on: !out && !busy, tip: out ? "這隻正在上場，不能換進隊伍" : busy ? "任務進行中，完成後才能替換" : null });
       })))
-      .when(boarded, (e) => e.child(act("back", "領回背包", fromDaycare)));
+      .when(boarded, (e) => e.child(act("back", "送回電腦", fromDaycare)));
     if (mon.egg) return box.child(txt("蛋", { size: 17, color: P.paper, shadow: P.line })).child(label(`帶在隊伍裡再完成 ${mon.egg} 個任務就會孵化。`)).child(actions);
 
     const nature = natureEffect(natureOf(mon)), stats = statsOf(mon), next = mon.level < MAX_LEVEL ? expAt(mon.species, mon.level + 1) - mon.exp : 0;

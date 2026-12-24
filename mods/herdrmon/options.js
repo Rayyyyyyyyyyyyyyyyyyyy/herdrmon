@@ -340,7 +340,7 @@ export default class Options {
           .tooltip("訓練家服裝與介面的配色：綠寶石、紅寶石或藍寶石"),
         separator(),
         row("hm-opt-pokemon", "我的寶可夢…",
-          div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("隊伍／背包／圖鑑／道具"),
+          div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("隊伍／電腦／圖鑑／道具"),
           () => this.openPokemon()),
         separator(),
         row("hm-opt-sprites", "Agent 圖像…",

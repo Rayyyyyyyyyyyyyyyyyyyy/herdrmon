@@ -60,6 +60,7 @@ const DOOR_FADE_MS = 260;
 const DOOR_RUN_DELAY_MS = 120;
 const FILM_AHEAD = 20; // pictures of the cutscene read before they are on: a second's worth
 const FILM_HELD_MS = 500; // a double-click on 好 mustn't skip the cutscene, which never plays again
+const MON_STAYS_MS = 4000, MON_FADES_MS = 600; // a Pokémon on a story map, once the page says it is gone
 const STORY_OK = "好"; // ends a story event's last page
 const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
@@ -1458,7 +1459,7 @@ export default class World {
     this.show = { spaceId: this.dialogueContext.spaceId, ...show, timer: cx.timer.every(FILM_MS, (c) => {
       // A hidden World isn't drawn, so only this can end it there.
       if (window()?.visible === false || !blockShown("world")) return this.endShow();
-      if (show.film || this.doorFade) c.notify();
+      if (show.film || this.doorFade || show.goneAt > Date.now() - FILM_MS * 2) c.notify();
     }) };
   }
 
@@ -1529,10 +1530,13 @@ export default class World {
         .child(walker(X, look, faceToward(at.x, at.y, other.x, other.y), false, `${id}-w`));
     };
     const dialogue = this.dialogue && (this.dialogue = reflowDialogue(this.dialogue, cols));
+    if (story.gone && dialogue?.pages[dialogue.page].join("").includes(story.gone)) show.goneAt ??= now + MON_STAYS_MS;
+    const mon = X.art.walkers[story.mon] && map.scene.terrainAnchors?.mon, seen = Math.min(1, ((show.goneAt ?? Infinity) - now) / MON_FADES_MS);
     return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .child(div().id("hm-stage").absolute().left(-camX).top(-camY).w(map.w * T).h(map.h * T)
         .child(image(`${X.dir}/${map.file}`).absolute().left(0).top(0).w(map.w * T).h(map.h * T))
+        .when(!!mon && seen > 0, (e) => e.child(stand("hm-story-mon", story.mon, mon, { x: mon.x, y: mon.y + 1 }).opacity(fade ? seen : 1)))
         .child(stand("hm-speaker", story.look, speaker, player))
         .child(stand("hm-player", playerLook(false).walkKey, player, speaker)))
       .child(placeSign(X.locations.find(({ key }) => key === story.place).name))

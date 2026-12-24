@@ -4,7 +4,8 @@ import { hasRoster } from "./roster.js";
 import { hash } from "./shiny.js";
 
 /** Every event in order, the lines as docs/story-lines.md has them. `after` is whom to beat first, a key of LEAGUE,
- *  `film` plays Rayquaza's cutscene once it is read, and `place` is the map it is told on (`locations`). The save only counts
+ *  `film` plays Rayquaza's cutscene once it is read, and `place` is the map it is told on (`locations`), with `mon` there until
+ *  shortly after the words `gone`. The save only counts
  *  how many you have read, so new events go at the end. */
 export const STORY = Object.freeze([
   { id: "prologue", chapter: "序章", after: null, look: "prof_birch", name: "小田卷博士",
@@ -27,7 +28,7 @@ export const STORY = Object.freeze([
     text: "水梧桐：熔岩隊搶先了一步，不過送神山的朱紅色寶珠，現在是我的了！\n呼呼呼……離我們的理想只差最後一步。全體，出發！" },
   { id: "7-2", chapter: "第 7 章", after: "winona", look: "maxie", name: "赤焰松",
     text: "赤焰松：固拉多，看看這顆靛藍色寶珠！醒過來吧！\n……怎麼回事？固拉多，你要去哪裡！\n是你搞的鬼嗎？哼，這座基地也不必留了，我要去追固拉多！" },
-  { id: "8-1", chapter: "第 8 章", after: "tate_and_liza", look: "archie", name: "水梧桐", place: "seafloor_cavern",
+  { id: "8-1", chapter: "第 8 章", after: "tate_and_liza", look: "archie", name: "水梧桐", place: "seafloor_cavern", mon: "kyogre", gone: "不見了",
     text: "水梧桐：你竟然追到海底洞窟來了。看，沉睡的蓋歐卡多美啊！\n有了朱紅色寶珠，牠就會聽我的……什麼？我還沒動手，蓋歐卡怎麼不見了？\n外面的雨大到擋不住？不對……我要的不是這種海！" },
   { id: "8-2", chapter: "第 8 章", after: "tate_and_liza", look: "wallace", name: "米可利", film: true,
     text: "米可利：我是米可利，以前是琉璃市的館主。再這樣下去，豐緣會毀在牠們兩個手上。\n能讓牠們停下來的，只有烈空坐。\n天空之柱……對，一定在那裡！時間不多了，走吧！\n固拉多與蓋歐卡激烈衝突！\n天空裂開一道光，烈空坐降臨了！\n兩隻寶可夢收起怒氣，各自離去。豐緣的天空放晴了。" },

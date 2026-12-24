@@ -911,6 +911,7 @@ test("there is no cutscene without animations or its pictures, nor after any oth
 const placeMap = ({ key, crop: [, , w, h], scene }) => {
   const [x, y] = [(64 - w) / 2, 6], baked = { w: 64, h: h + 12, town: [x, y, w, h], file: `locations/${key}.png`,
     walk: Array.from({ length: w * h }, (_, i) => [x + i % w, y + Math.floor(i / w)]) };
+  baked.water = baked.walk;
   return { ...baked, scene: Stage.compileSceneGeometry(baked, scene) };
 };
 const FADE = 260, PLACES = Story.STORY.filter(({ place }) => place);
@@ -983,6 +984,31 @@ test("three events are told where they happen: the road darkens, the two stand f
     assert.equal(f.dark(), 0);
     assert.equal(f.tick(FILM_MS, 21000), 0, "nothing goes on in the background");
     assert.notEqual(f.id("hm-rival").props.tooltip, undefined, "the story goes on");
+  }
+});
+
+test("Kyogre sleeps in Seafloor Cavern until just after Archie misses it", () => {
+  for (const [width, height, anim] of [[1200, 320, true], [280, 160, true], [1200, 320, false]]) {
+    const f = atPlace(PLACES[2], (f) => { f.X.art.walkers.kyogre = {}; f.state.anim = anim; }), { world } = f, mon = () => f.id("hm-story-mon");
+    world.size = { width, height };
+    let at = anim ? 9000 + FADE : 9000;
+    f.render(world, at);
+    assert.match(textOf(mon()), /^kyogre:down/);
+    while (!textOf(f.id("hm-dialogue-box")).replace(/\s/g, "").includes("不見了")) {
+      assert.equal(mon().props.opacity, 1);
+      f.id("hm-dialogue-box").props.on_click(null, f.cx);
+      f.render(world, at += 5000);
+    }
+    assert.equal(mon().props.opacity, 1, "time to read about it");
+    f.render(world, at + 3700);
+    assert.ok(anim ? mon().props.opacity < 1 && mon().props.opacity > 0 : mon().props.opacity === 1);
+    f.render(world, at + 4000);
+    assert.ok(!mon() && f.has("hm-stage") && f.has("hm-dialogue"));
+  }
+  for (const event of PLACES) {
+    const f = atPlace(event);
+    f.render(f.world, 9000 + 2 * FADE);
+    assert.ok(f.has("hm-stage") && !f.has("hm-story-mon"), "nor elsewhere, nor without its picture");
   }
 });
 

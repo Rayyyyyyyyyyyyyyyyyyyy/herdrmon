@@ -67,6 +67,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   (`this.show`) and by the same rules end at once, back on the road as it was left: in another space, with the World hidden, and when
   any agent in any space begins to wait for you (one that waited all along doesn't count). World draws nothing else meanwhile, and
   neither takes the keyboard or is saved, so a reload is on the road too.
+- **Kyogre in Seafloor Cavern:** 8-1 names a `mon` that is on its map (`terrainAnchors.mon`) until `MON_STAYS_MS` after the page with the words `gone` comes up. In a World too narrow for both, it is out of view.
 - **Story maps (`renderStage()`):** Events 4, 7-1 and 8-1 (`place` in `STORY`) are told where they happen: Mt. Chimney, Mt. Pyre and
   Seafloor Cavern. On arrival beside the speaker the road darkens for `DOOR_FADE_MS`, then only the map, the speaker and the player are
   there, face to face on the map's `scene.anchors`, with the box open. The camera keeps them in the part of the World the box leaves

@@ -353,7 +353,9 @@ export default {
     { key: "mt_pyre", name: "送神山", layout: "LAYOUT_MT_PYRE_SUMMIT", crop: [3, 0, 40, 20],
       scene: { kind: "story", anchors: { speaker: [20, 6], player: [19, 6] } } },
     { key: "seafloor_cavern", name: "海底洞窟", layout: "LAYOUT_SEAFLOOR_CAVERN_ROOM9", crop: [0, 26, 27, 20], walkOn: [8],
-      scene: { kind: "story", anchors: { speaker: [9, 16], player: [10, 16] } } },
+      scene: { kind: "story", anchors: { speaker: [9, 16], player: [10, 16] },
+        // Two tiles nearer than in the game, or a World of the usual height would cut it off.
+        terrainAnchors: { mon: { terrain: "water", at: [17, 14] } } } },
   ],
   sanctuaryLocation: "route117",
 

@@ -58,10 +58,10 @@ Top to bottom:
    - **Middle row**, 6 px padding:
      - **Terminal**, inside the text window frame: four 16 px blocks draw the frame's sides around
        the tab block. Panes: 2 px `#303030` border, `#f87050` when focused, radius 0, gap 6. Each
-       pane header (30 px, `#f8f8d8` focused, `#d8d8c0` otherwise, 2 px bottom border) is the battle
+       pane header (30 px, `#183c68` focused, `#102c54` otherwise, 1 px bottom border) is the battle
        name box: for an agent, its partner's icon, `TORCHIC` (15 px), `Lv8` and the status chip; for
-       a shell, its townsperson and the program (`ZSH`); then `tab · folder` (13 px `#707070`, cut at
-       48) and four cream buttons ▸ ▾ □ ✕.
+       a shell, its townsperson and the program (`ZSH`); then `tab · folder` (13 px `#a8c0d8`, cut at
+       48) and four plain buttons ▸ ▾ □ ✕.
      - **Utility panel** (`utility-panel`, hidden initially, 368 px, 280–900): a stack containing
        Herdr's `files` and `changes` mods. Opening from `Hidden` panes restores `Split`; the
        selected/open state is persisted per space in `herdrmon.panels`.

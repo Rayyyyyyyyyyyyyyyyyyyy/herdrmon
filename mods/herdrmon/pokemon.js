@@ -31,6 +31,7 @@ const SORTS = [["recent", "最近加入"], ["level", "等級"], ["dex", "圖鑑�
 const TYPE_LABELS = { normal: "一般", fire: "火", water: "水", grass: "草", electric: "電", ice: "冰", fighting: "格鬥", poison: "毒", ground: "地面",
   flying: "飛行", psychic: "超能力", bug: "蟲", rock: "岩石", ghost: "幽靈", dragon: "龍", dark: "惡", steel: "鋼" };
 const MOVE_MS = 2200, SCENE = 3.5; // the longest a move plays; logical px per game pixel
+const GRASS = 1.6; // logical px per game pixel on a wild card
 const PAGE = { bag: 30, dex: 40 };
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx.stop_propagation();
@@ -193,7 +194,15 @@ export default class Pokemon {
   wild(own) {
     const now = Date.now(), rolling = !!this.thrown && now - this.thrown.at < THROW_MS.catch;
     const name = (foe) => `${monLabel(foe.species)}${foe.shiny ? " ★" : ""}`;
-    const card = (id) => div().id(id).w(132).flex_none().p(6).flex().flex_col().items_center().gap(3).rounded(5).bg(P.seaHi).border(2);
+    // One card is the foe's half of the battle screen, a plate with its name, then the buttons.
+    const card = (foe, id, color, { out = true, over = null, sub, buttons = [] }) => div().id(id).w(208).flex_none().rounded(6).overflow_hidden().bg("#f8f8d8").border(2).border_color(color)
+      .child(div().relative().w(204).h(120).overflow_hidden()
+        .child(div().absolute().left(-110 * GRASS).top(0).child(battleScene(this.X, { id: `${id}-scene`, place: "tall_grass", mine: null, foe: out ? foe : null, s: GRASS, anim: animPref() })))
+        .children(over ? [over] : []))
+      .child(div().px(7).py(5).flex().flex_col().gap(4).border_t(2).border_color(P.line)
+        .child(div().flex().items_center().justify_between().child(label(name(foe), { size: 12.5, color: P.line })).child(label(`Lv ${foe.level}`, { size: 11.5, color: P.line })))
+        .child(label(sub, { size: 10.5, color: "#5a5a4a" }))
+        .children(buttons.length ? [div().flex().gap(4).children(buttons)] : []));
     const swarm = this.swarm();
     return div().flex().flex_col().gap(10)
       .when(!!swarm, (e) => e.child(swarm))
@@ -202,21 +211,17 @@ export default class Pokemon {
         .child(button("hm-mon-throw-all", "全部丟球", (_e, cx) => this.throwAt(ordinary(this.own), cx), { on: ordinary(own).length > 0 && !rolling, active: true, tip: "傳說的寶可夢要一隻一隻丟" })))
       .when(!!this.thrown, (e) => e.child(div().flex().flex_wrap().gap(8).children(this.thrown.list.map(({ foe, got, left }) => {
         const kind = got ? "catch" : "escape", over = now - this.thrown.at >= THROW_MS[kind];
-        return card(`hm-mon-thrown-${foe.id}`).border_color(over && got ? P.gold : P.line)
-          .child(div().relative().w(96).h(76).overflow_hidden()
-            .child(renderBallFx(this.X, { actor: { id: foe.id, who: foe }, spot: { x: 1, y: 1 }, ball: foe.ball, at: this.thrown.at, kind }, now, "hm-mon")))
-          .child(label(name(foe), { size: 11 }))
-          .child(label(!over ? "……" : got ? "抓到了！" : left ? `掙脫了，還能丟 ${left} 次` : "掙脫跑掉了", { size: 11, color: over && got ? P.gold : P.paper }));
+        return card(foe, `hm-mon-thrown-${foe.id}`, over && got ? P.gold : P.line, { out: false,
+          over: div().absolute().left(0).top(0).w(204).h(120)
+            .child(renderBallFx(this.X, { actor: { id: foe.id, who: foe }, spot: { x: 0, y: 0, scale: 3, offsetX: 66 * GRASS - 16, offsetY: 70 * GRASS - 36 }, ball: foe.ball, at: this.thrown.at, kind }, now, "hm-mon")),
+          sub: !over ? "……" : got ? "抓到了！" : left ? `掙脫了，還能丟 ${left} 次` : "掙脫跑掉了" });
       }))))
-      .child(own.wild.length ? div().flex().flex_wrap().gap(8).children(own.wild.map((foe) => card(`hm-mon-w-${foe.id}`).border_color(foe.shiny || foe.balls ? P.gold : "#5c9ee0")
-        .child(icon(this.X, foe.species, false, `hm-mon-wi-${foe.id}`, 1.5, foe.shiny))
-        .child(label(`${name(foe)} Lv ${foe.level}`, { size: 11 }))
-        .child(label(`${own.dex.caught[foe.species] != null ? "已抓過" : "還沒抓過"} · ${BALLS[foe.ball]}`, { size: 10, color: "#d4e8fc" }))
-        .when(!!foe.balls, (e) => e.child(label(`傳說 · 還能丟 ${foe.balls} 次`, { size: 10, color: P.gold })))
-        .child(div().flex().gap(4)
-          .child(button(`hm-mon-throw-${foe.id}`, "丟球", (_e, cx) => this.throwAt([foe.id], cx), { on: !rolling }))
-          .child(button(`hm-mon-letgo-${foe.id}`, "放走", (_e, cx) => this.save(letGo(this.own, foe.id), cx))))
-        .when(own.items.master_ball > 0 && !foe.shiny, (e) => e.child(button(`hm-mon-master-${foe.id}`, `大師球 ×${own.items.master_ball}`, (_e, cx) => this.throwAt([foe.id], cx, true), { on: !rolling, tip: "必定抓到，用掉一顆" })))))
+      .child(own.wild.length ? div().flex().flex_wrap().gap(8).children(own.wild.map((foe) => card(foe, `hm-mon-w-${foe.id}`, foe.shiny || foe.balls ? P.gold : P.line, {
+        sub: [foe.balls ? `傳說 · 還能丟 ${foe.balls} 次` : own.dex.caught[foe.species] != null ? "已抓過" : "還沒抓過", BALLS[foe.ball]].join(" · "),
+        buttons: [button(`hm-mon-throw-${foe.id}`, "丟球", (_e, cx) => this.throwAt([foe.id], cx), { on: !rolling, active: true }),
+          ...(own.items.master_ball > 0 && !foe.shiny ? [button(`hm-mon-master-${foe.id}`, `大師球 ×${own.items.master_ball}`, (_e, cx) => this.throwAt([foe.id], cx, true), { on: !rolling, tip: "必定抓到，用掉一顆" })] : []),
+          button(`hm-mon-letgo-${foe.id}`, "放走", (_e, cx) => this.save(letGo(this.own, foe.id), cx))],
+      })))
         : label("現在沒有等著你的野生寶可夢。完成任務後，遇到的會出現在這裡。"));
   }
 

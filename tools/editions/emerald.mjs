@@ -6,10 +6,13 @@ import ed, { speciesOf } from "../../mods/herdrmon/editions/emerald.js";
 import { isWaterMon } from "../../mods/herdrmon/editions/pokedex.js";
 import { isTerrainTile } from "../../mods/herdrmon/scene-choreography.js";
 import { BALL_WEIGHTS } from "../../mods/herdrmon/balls.js";
+import { STORY } from "../../mods/herdrmon/story.js";
 
 const P = "graphics/object_events/pics";
-const people = [...new Set([...ed.trainers, ...ed.townsfolk, "hiker", "scientist_1", "artist", "fisherman", "sailor", "cameraman", "nurse", "steven", "prof_birch", "archie", "maxie", "swimmer_m", "swimmer_f"])];
-const where = { brendan: `${P}/people/brendan/walking.png`, may: `${P}/people/may/walking.png`, archie: `${P}/people/team_aqua/archie.png`, maxie: `${P}/people/team_magma/maxie.png` };
+const story = [...new Set(STORY.map(({ look }) => look))];
+const people = [...new Set([...ed.trainers, ...ed.townsfolk, ...story, "hiker", "scientist_1", "artist", "fisherman", "sailor", "cameraman", "nurse", "steven", "prof_birch", "archie", "maxie", "swimmer_m", "swimmer_f"])];
+const where = { brendan: `${P}/people/brendan/walking.png`, may: `${P}/people/may/walking.png`, archie: `${P}/people/team_aqua/archie.png`, maxie: `${P}/people/team_magma/maxie.png`,
+  aqua_member_m: `${P}/people/team_aqua/aqua_member_m.png`, aqua_member_f: `${P}/people/team_aqua/aqua_member_f.png` };
 const leaders = [...new Set([...ed.towns, ...ed.locations].flatMap((entry) => [entry.leader, entry.coLeader]).filter(Boolean))];
 for (const leader of leaders) where[leader] = `${P}/people/gym_leaders/${leader}.png`;
 const walkers = Object.fromEntries([...people, ...leaders].map((k) => [k, where[k] ?? `${P}/people/${k}.png`]));
@@ -177,6 +180,7 @@ export default {
   },
   sparseMapPaths: (layouts) => sparseMapPaths(layouts, ed),
   walkers,
+  story,
   balls: Object.fromEntries(Object.keys(BALL_WEIGHTS).map((ball) => [ball, `graphics/balls/${ball}.png`])),
   ballFrame: { w: 16, h: 16, closed: 0, half: 1, open: 2 },
   // Bag screen (Files / Changes "Bag" styles): the Bag sprite sheet and item icons recoloured with

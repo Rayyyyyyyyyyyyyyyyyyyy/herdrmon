@@ -7,6 +7,7 @@ import emerald, { encounterMapOf, readWaterWild } from "./editions/emerald.mjs";
 import { blank, crop, decode, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
 import { isWaterMon } from "../mods/herdrmon/editions/pokedex.js";
 import { walkerCols, walkerFrames } from "../mods/herdrmon/walker-frames.js";
+import { STORY } from "../mods/herdrmon/story.js";
 import {
   agentHooksInstalled,
   artBuildArgs,
@@ -121,10 +122,11 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   const walkers = Object.fromEntries(["groudon", "kyogre"].map((key) => [key, {
     file: `walkers/${key}.png`, frames: 4, cols: 6, faces: { down: [0, 1], up: [0, 1], left: [2, 3], right: [4, 5] },
   }]));
+  const speakers = [...new Set(STORY.map(({ look }) => look))], cast = Object.fromEntries(speakers.map((key) => [key, { file: `walkers/${key}.png`, frames: 9 }]));
   const items = Object.fromEntries(Object.keys(emerald.items).map((key) => [key, `items/${key}.png`]));
   const wallpapers = Object.fromEntries(Object.keys(emerald.pc.wallpapers).map((key) => [key, { file: `pc/${key}.png` }]));
   const battle = Object.fromEntries(Object.keys(emerald.battle.scenes).map((key) => [key, { file: `battle/${key}.png` }]));
-  const version = JSON.stringify({ caseVer: 1, battleVer: 3, battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers, ballVer: 2, ballFrame: emerald.ballFrame, balls,
+  const version = JSON.stringify({ caseVer: 1, battleVer: 3, battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers: { ...walkers, ...cast }, ballVer: 2, ballFrame: emerald.ballFrame, balls,
     effects: { ball_open: { file: "effects/ball_open.png" }, ball_shade: { file: "effects/ball_shade.png" }, caught_star: { file: "effects/caught_star.png" } }, iconWhite: "mons/treecko-icon-white.png",
     itemVer: 1, items, bag: { file: "bag/bag.png", fw: 64, fh: 64, frames: 6 } });
   const schema = `${version} iconShiny iconCols walkVer brendan_red "sceneVer":5 "locations": "terrainAnchors": "entrance": "ground": "water": "scene":{"kind":"gym" fly_bird ${emerald.decomp.revision}`;
@@ -151,6 +153,11 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
     }
   }
   for (const { file } of Object.values(walkers)) {
+    assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
+  }
+  assert.ok(["wally", "wallace", "aqua_member_m", "aqua_member_f"].every((key) => speakers.includes(key)));
+  for (const { file } of Object.values(cast)) {
+    assert.equal(artManifestCurrent(schema.replace(`"${file}"`, ""), edition), false, `art from before ${file}`);
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
   }
 });
@@ -199,7 +206,7 @@ test("Surf art requires the shore graph, ordered encounter tables, swimmers, bot
   const riders = faceMap({ down: 0, up: 2, left: 4, right: 6, mount_down: 1, mount_up: 3, mount_left: 5, mount_right: 7 });
   const blob = faceMap({ down: 0, up: 1, left: 2, right: 3 });
   const artDir = path.resolve(import.meta.dirname, "../mods/herdrmon/art/emerald");
-  const spec = { ...emerald, balls: null, items: null, pc: null, battle: null, badges: null, bigWalkers: {}, towns: [{ key: "petalburg" }], locations: [],
+  const spec = { ...emerald, balls: null, items: null, pc: null, battle: null, badges: null, story: null, bigWalkers: {}, towns: [{ key: "petalburg" }], locations: [],
     surfVariants: { ...emerald.surfVariants, pools: { towns: ["petalburg"] } } };
   const sprite = (file, fw, fh, frames, cols, faces) => ({ file: `${file}.png`, fw, fh, frames, cols, faces });
   const walker = (key, ...args) => sprite(`walkers/${key}`, ...args);

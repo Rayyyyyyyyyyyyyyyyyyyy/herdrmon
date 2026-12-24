@@ -17,7 +17,7 @@ import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forBattle, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam, useUp,
 } from "./roster.js";
-import { AILMENTS, beatSound, beatsOf, helps, movesOf, mustSwitch, onField, opening, supports, takeTurn, wonBattle } from "./battle.js";
+import { AILMENTS, beatSound, beatsOf, heldBy, helps, lockedIn, movesOf, mustSwitch, onField, opening, supports, takeTurn, wonBattle } from "./battle.js";
 import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
@@ -426,7 +426,7 @@ export default class Pokemon {
   /** Your turn: a move, another Pokémon, an item, or giving up. */
   command() {
     const X = this.X, { leader, battle, menu, item, quitting, recap } = this.fight, { mine, foe } = onField(battle), fallen = mustSwitch(battle);
-    const { team, out } = battle.mine, usable = movesOf(battle), row = () => div().flex().flex_wrap().items_center().gap(6);
+    const { team, out } = battle.mine, usable = movesOf(battle), held = heldBy(battle), locked = lockedIn(battle) != null, row = () => div().flex().flex_wrap().items_center().gap(6);
     const set = (change) => (_e, cx) => { Object.assign(this.fight, change); cx.notify(); };
     const box = (side, who) => who ? [hpBox(X, `hm-mon-hp-${side}`, who, who.hp, side === "mine", SCENE)] : [];
     const move = (id, i) => { const [type, power, , pp] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"} · PP ${team[out].pp[i]}/${pp}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id, team[out].mon.species) }).w(380); };
@@ -444,7 +444,8 @@ export default class Pokemon {
       div().flex().items_center().gap(6)
         .child(div().flex_1().min_w(0).child(txt(fallen ? "要派出哪隻寶可夢？" : item ? `${itemName(item)}要用在哪隻身上？會用掉這一回合。` : menu === "items" ? "要用哪個道具？" : menu ? "要換哪隻上場？會用掉這一回合。" : `${monLabel(team[out].mon.species)} 要做什麼？`, { size: 16, color: P.paper, shadow: "#183038" })))
         .children(fallen ? [] : menu ? [button("hm-mon-fight-back", "返回", set({ menu: item ? menu : null, item: null, quitting: false }))]
-          : [button("hm-mon-fight-party", "寶可夢", set({ menu: "party", quitting: false })), button("hm-mon-fight-items", "道具", set({ menu: "items", quitting: false }))])
+          : [button("hm-mon-fight-party", "寶可夢", set({ menu: "party", quitting: false }), { on: !held, tip: held }),
+            button("hm-mon-fight-items", "道具", set({ menu: "items", quitting: false }), { on: !locked, tip: locked ? "招式還沒有結束，不能用道具" : null })])
         .child(button("hm-mon-fight-quit", quitting ? "確定認輸？" : "認輸", (_e, cx) => {
           if (!quitting) return set({ quitting: true })(_e, cx);
           this.decide(false, cx);

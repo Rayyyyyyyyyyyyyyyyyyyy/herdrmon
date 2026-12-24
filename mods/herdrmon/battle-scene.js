@@ -90,7 +90,7 @@ export const picturesOf = (X, mons, films) => [...Object.values(X.art.boxes ?? {
   ...mons.flatMap(([mon, behind]) => { const art = X.art.mons[mon.species] ?? {}; return [behind ? backOf(X, mon) : (mon.shiny && art.frontShiny) || art.front]; }),
   ...films.filter(Boolean).flatMap((film) => [...film.pics.map((pic) => pic[0]), ...Object.values(film.backs).map(({ file }) => file)])];
 
-const AILMENT_COLORS = { sleep: "#8c8c74", paralysis: "#b89810", poison: "#b058a0", toxic: "#803890", burn: "#d85838" };
+const AILMENT_COLORS = { sleep: "#8c8c74", paralysis: "#b89810", poison: "#b058a0", toxic: "#803890", burn: "#d85838", freeze: "#58a0c8" };
 /** The game's box with a Pokémon's name, level, HP and status; yours also has the numbers. */
 export function hpBox(X, id, { mon, maxHp, status }, hp, behind, s) {
   const art = X.art.boxes?.[behind ? "mine" : "foe"], label = X.art.boxes?.hp, left = behind ? 13 : 7, bar = behind ? 47 : 39, full = Math.ceil(48 * hp / maxHp);

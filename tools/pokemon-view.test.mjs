@@ -289,6 +289,19 @@ test("status moves show their story with and without animations, and the HP box 
   }
 });
 
+test("one that is bound can't be called back, and one that is on a rampage can't do anything else", () => {
+  const own = strong(60), [thrash, splash] = ["thrash", "splash"].map((key) => MOVES.indexOf(key)), f = fixture({ own: { ...own, mons: { 1: { ...own.mons[1], moves: [thrash, splash] } } }, animate: false });
+  f.state.random = 0;
+  f.click("hm-mon-tab-gym");
+  f.click("hm-mon-challenge-roxanne");
+  const me = f.view.fight.battle.mine.team[0], can = () => ["hm-mon-fight-party", "hm-mon-fight-items", `hm-mon-fight-move-${splash}`].map((id) => f.can(id));
+  assert.deepEqual(can(), [true, true, true]);
+  me.now.trap = { move: MOVES.indexOf("wrap"), turns: 3 };
+  assert.deepEqual([can(), f.tip("hm-mon-fight-party")], [[false, true, true], "被緊束困住了，不能替換"]);
+  f.click(`hm-mon-fight-move-${thrash}`);
+  assert.deepEqual([can(), f.tip("hm-mon-fight-items")], [[false, false, false], "招式還沒有結束，不能用道具"]);
+});
+
 test("the 道具 menu in a battle takes the item from the newest save first, and only then uses it", () => {
   const own = { ...strong(20), items: { super_potion: 2, full_heal: 1, rare_candy: 3 } }, f = fixture({ own });
   f.state.random = 0;

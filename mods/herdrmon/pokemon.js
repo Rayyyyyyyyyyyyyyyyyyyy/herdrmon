@@ -22,7 +22,7 @@ import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
-import { LEAGUE, challenge, leaderBlock, nextLeader } from "./league.js";
+import { LEAGUE, challenge, isRematch, leaderBlock, nextLeader } from "./league.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
   natureEffect, natureOf, statsOf,
@@ -345,15 +345,15 @@ export default class Pokemon {
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`整支隊伍依順序上場。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .children(LEAGUE.map((leader, i) => {
-        const block = leaderBlock(own, leader.key), badge = i < BADGES;
-        const status = { won: `${badge ? "已取得徽章" : "已打贏"} · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
-          rest: "隊伍在休息，完成任一個任務後才能再挑戰" }[block] ?? `獎勵：${itemsText(leader.items)}`;
-        return div().id(`hm-mon-gym-${leader.key}`).flex().items_center().gap(8).p(6).rounded(5).bg(block === "won" ? P.seaHi : P.seaLo).border(2).border_color(block === "won" ? P.gold : P.line)
+        const block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
+        const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
+          rest: "隊伍在休息，完成任一個任務後才能再挑戰" }[block] ?? (again ? `已打贏 · ${dateOf(own.gym.badges[leader.key])}，再戰只給經驗值` : `獎勵：${itemsText(leader.items)}`);
+        return div().id(`hm-mon-gym-${leader.key}`).flex().items_center().gap(8).p(6).rounded(5).bg(won ? P.seaHi : P.seaLo).border(2).border_color(won ? P.gold : P.line)
           .child(div().w(190).flex_none().child(label(leader.name)).child(label(`${leader.town} · ${badge ? `第 ${i + 1} 枚徽章` : i === LEAGUE.length - 1 ? "冠軍" : "四天王"}`, { size: 10, color: "#d4e8fc" })))
           .child(div().flex().flex_1().min_w(0).children(leader.party.map((mon, slot) => div().w(48).flex_none().flex().flex_col().items_center()
             .child(icon(this.X, mon.species, false, `hm-mon-gym-${leader.key}-${slot}`, 1)).child(label(`Lv ${mon.level}`, { size: 9.5 })))))
           .child(div().w(190).flex_none().flex().flex_col().gap(4).child(label(status, { size: 10.5, color: "#d4e8fc" }).whitespace_normal())
-            .when(!block || block === "rest", (e) => e.child(button(`hm-mon-challenge-${leader.key}`, "挑戰", (_e, cx) => this.takeOn(leader, cx), { on: !block, active: !block }))));
+            .when(!block || block === "rest", (e) => e.child(button(`hm-mon-challenge-${leader.key}`, again ? "再戰" : "挑戰", (_e, cx) => this.takeOn(leader, cx), { on: !block, active: !block }))));
       }));
   }
 

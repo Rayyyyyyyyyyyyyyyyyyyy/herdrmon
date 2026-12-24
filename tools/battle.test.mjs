@@ -109,6 +109,22 @@ test("after a loss the party rests until a task is done", () => {
   assert.equal(L.leaderBlock(task(roster), "roxanne"), null);
 });
 
+test("the Elite Four and the Champion battle again without end, for experience only", () => {
+  const ids = ["1", "2", "3", "4", "5", "6"], lead = { ...own(60).mons[1], level: 80, exp: G.expAt("swampert", 80) };
+  const champion = own(60, { ...badges(13), team: ids, mons: Object.fromEntries(ids.map((id) => [id, { ...lead, id }])) });
+  assert.deepEqual(L.LEAGUE.map(({ key }) => L.leaderBlock(champion, key)), [...Array(8).fill("won"), ...Array(5).fill(null)]);
+  let mine = champion, wins = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { roster, battle } = L.challenge(mine, "sidney", env(seed));
+    assert.ok(battle && !roster.gym.rest, "again at once, won or lost");
+    assert.deepEqual([roster.gym.badges, roster.items], [champion.gym.badges, champion.items]);
+    if (battle.won) { wins++; assert.ok(Object.values(roster.mons).some(({ id, exp }) => exp > mine.mons[id].exp)); }
+    mine = roster;
+  }
+  assert.ok(wins > 0);
+  assert.equal(L.leaderBlock(own(60, badges(8)), "phoebe"), "locked", "the first time still goes in order");
+});
+
 test("a fair party has a real fight with Roxanne; levels decide it", () => {
   const [low, fair, high] = [-5, 0, 15].map((by) => winRate(L.LEAGUE[0], by, 600));
   assert.ok(fair >= 0.4 && fair <= 0.95 && low < fair - 0.3 && high > 0.97, `${low} ${fair} ${high}`);

@@ -31,8 +31,10 @@ export const LEAGUE = Object.freeze(LEADERS.map(({ key, party }) => ({ key, ...P
 
 /** Who to challenge next; undefined once the Champion is beaten. */
 export const nextLeader = (roster) => LEAGUE.find(({ key }) => !roster.gym.badges[key]);
+/** The Elite Four and the Champion, once beaten, battle again as often as you like. */
+export const isRematch = (roster, key) => !!roster.gym.badges[key] && LEAGUE.findIndex((leader) => leader.key === key) >= BADGES;
 /** Why `key` can't be challenged now: "won", "locked" or "rest"; null when you can. */
-export const leaderBlock = (roster, key) => roster.gym.badges[key] ? "won" : nextLeader(roster)?.key !== key ? "locked" : roster.gym.rest ? "rest" : null;
+export const leaderBlock = (roster, key) => isRematch(roster, key) ? null : roster.gym.badges[key] ? "won" : nextLeader(roster)?.key !== key ? "locked" : roster.gym.rest ? "rest" : null;
 
 /** Half as much again as a wild battle, for each foe to the one that beat it, shared as always. */
 function trainerExp(r, mine, foes, rounds, env, ctx) {
@@ -42,14 +44,19 @@ function trainerExp(r, mine, foes, rounds, env, ctx) {
 }
 
 /** Take on a leader with the whole party. Returns { roster, evolved, battle }, with battle null when refused
- *  and else { won, rounds, mine, foes } to replay. */
+ *  and else { won, rounds, mine, foes } to replay. A rematch gives experience only, and losing one costs no rest. */
 export function challenge(roster, key, env) {
   const leader = LEAGUE.find((other) => other.key === key);
   if (!leader || leaderBlock(roster, key)) return { roster, evolved: [], battle: null };
-  const mine = roster.team.map((id) => roster.mons[id]), foes = leader.party, ctx = { evolved: [] };
+  const mine = roster.team.map((id) => roster.mons[id]), foes = leader.party, ctx = { evolved: [] }, again = isRematch(roster, key);
   const { won, rounds } = fight(mine, foes, env.rand16);
   const next = edit(roster, (r) => {
     for (const { species } of foes) r.dex.seen[species] ??= env.at;
+    if (again) {
+      say(r, won ? `再次打贏了 ${leader.name}！隊伍得到了經驗值。` : `這次輸給了 ${leader.name}。可以馬上再挑戰。`, env.at);
+      if (won) trainerExp(r, mine, foes, rounds, env, ctx);
+      return;
+    }
     if (!won) {
       r.gym.rest = true;
       say(r, `挑戰 ${leader.name} 輸了。隊伍要先休息，完成一個任務再來。`, env.at);

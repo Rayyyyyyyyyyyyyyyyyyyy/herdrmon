@@ -96,6 +96,7 @@ Pokémon belong to the player and sessions only borrow them.
 - `league.js` holds the 道館 tab's rules. `LEAGUE` is the eight Gym Leaders, the Elite Four and Wallace, in order,
   with their Emerald parties from `editions/battle-data.js`. `challenge()` sends the whole party. A win pays 1.5× EXP for each foe
   through the usual sharing (`reward()`), the Badge and a fixed prize, once. After a loss the party rests (`gym.rest`) until any task is done.
+  Once beaten, the Elite Four and Wallace battle again without limit (`isRematch()`), for EXP only and with no rest after a loss; Gym Leaders don't.
 - The result is saved on the press. The tab then plays it back as in the game: `beatsOf()` (`battle.js`) turns `rounds` into timed beats
   (the leader's portrait, Pokémon sent out, a move, the hit, a faint, the end) and `replay()` (`pokemon.js`) draws the beat of the moment
   with `battleScene()` and `hpBox()` (`battle-scene.js`) and the message box. The eight Gyms share one hall; the Elite Four and Wallace have their own.

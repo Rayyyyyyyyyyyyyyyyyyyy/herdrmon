@@ -93,7 +93,7 @@ export const picturesOf = (X, mons, films) => [...Object.values(X.art.boxes ?? {
   ...films.filter(Boolean).flatMap((film) => [...film.pics.map((pic) => pic[0]), ...Object.values(film.backs).map(({ file }) => file)])];
 
 const EXP_X = 32; // where the EXP bar starts in your box
-const AILMENT_COLORS = { sleep: "#8c8c74", paralysis: "#b89810", poison: "#b058a0", toxic: "#803890", burn: "#d85838" };
+const AILMENT_COLORS = { sleep: "#8c8c74", paralysis: "#b89810", poison: "#b058a0", toxic: "#803890", burn: "#d85838", freeze: "#58a0c8" };
 export const statusTag = (kind, id, s) => div().id(id).px(s).rounded(s).bg(AILMENT_COLORS[kind]).child(txt(AILMENTS[kind].label, { size: 6 * s, color: "#f8f8f8" }));
 export const hpColor = (hp, maxHp) => hp * 2 > maxHp ? "#58d080" : hp * 5 > maxHp ? "#f8c030" : "#f85838";
 /** The game's box with a Pokémon's name, gender, level, HP and status; yours also has the numbers and its EXP. */

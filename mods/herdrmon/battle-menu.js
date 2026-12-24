@@ -46,7 +46,7 @@ export const saysBox = (X, text, s, onClick) => page(X, "hm-mon-skip", 48, s, X.
 /** What to do: `asks`, two lines, and four options of a word each. */
 export const actionBox = (X, asks, options, hand, s) => page(X, "hm-mon-fight-actions", 48, s, X.art.menus?.actions, "#6aa4a4")
   .children(asks.map((line, i) => word(9, 8 + 16 * i, s, line, SAID)))
-  .children(options.map((option, i) => spot(option, i, hand, 128 + 56 * (i & 1), 8 + 16 * (i >> 1), i & 1 ? 48 : 56, 16, s).child(word(8, 0, s, option.text, INK))))
+  .children(options.map((option, i) => spot(option, i, hand, 128 + 56 * (i & 1), 8 + 16 * (i >> 1), i & 1 ? 48 : 56, 16, s).opacity(option.on ? 1 : 0.4).child(word(8, 0, s, option.text, INK))))
   .children(arrow(X, 128 + 56 * (hand.at & 1), 8 + 16 * (hand.at >> 1), s));
 
 /** Which move; `pp`, `full` and `type` of the one pointed at are shown beside. */

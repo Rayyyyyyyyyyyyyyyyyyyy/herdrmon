@@ -10,6 +10,8 @@ import { MOVE_NAMES } from "./editions/names.js";
 
 export const MAX_LEVEL = 100;
 export const STAT_LABELS = Object.freeze(["HP", "攻擊", "防禦", "速度", "特攻", "特防"]);
+export const TYPE_LABELS = Object.freeze({ normal: "一般", fire: "火", water: "水", grass: "草", electric: "電", ice: "冰", fighting: "格鬥", poison: "毒", ground: "地面",
+  flying: "飛行", psychic: "超能力", bug: "蟲", rock: "岩石", ghost: "幽靈", dragon: "龍", dark: "惡", steel: "鋼" });
 export const NATURES = Object.freeze(["勤奮", "怕寂寞", "勇敢", "固執", "頑皮", "大膽", "坦率", "悠閒", "淘氣", "樂天",
   "膽小", "急躁", "認真", "爽朗", "天真", "內斂", "慢吞吞", "冷靜", "害羞", "馬虎", "溫和", "溫順", "自大", "慎重", "浮躁"]);
 const HATCH_LEVEL = 5, HATCH_FRIENDSHIP = 120, EV_CAP = 255, EV_TOTAL = 510;

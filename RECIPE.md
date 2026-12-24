@@ -232,7 +232,7 @@ Top to bottom:
   `.cache/` and bakes `mods/herdrmon/art/emerald/`: each town as one PNG from its tilesets,
   metatiles and map layout (plus its walkable grid and town rectangle), overworld sheets, party
   icons and battle sprites recoloured with the game's palettes, the 20 text window frames, field
-  effects (`!`, heart, sparkle, tall grass), 12 towns plus eight location maps with asserted
+  effects (`!`, heart, sparkle, tall grass), 12 towns plus 29 location maps (12 of them roads) with asserted
   non-empty walk components and compiled scene/terrain anchors/zones (`sceneVer: 5`), and `manifest.js`
   listing them.
   `tools/editions/emerald.mjs` derives sparse map directories from upstream `layouts.json` metadata

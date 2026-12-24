@@ -13,6 +13,10 @@ These core rules govern the overworld and are kept consistent across enhancement
 
 ## Placement & Camera
 
+- **The field is a wild road, not the town:** each `towns[]` entry names the road beside it (`route`, a key in
+  `locations`), and `fieldMapOf()` (`scenes.js`) gives World and Bar's map sign that road, or the town map when the
+  bake has no roads. The space keeps its town for Fly, Gyms, music and Sanctuary groups. Demo and check runs stay in
+  town. Dry encounters still come from the shared `X.wild`; wet ones follow the road's own `waterWild`.
 - Shared `field.js` `placeCast(list, map, seed, { demo, strict, pinned, water })` hashes addresses into the town band (`seed` uses `spaceId` for linked worktrees). `tryAgentWaterAnchor()` and `tryShellWaterAnchor()` only probe shore tiles when the map has both `surf` and `waterWild`; preference is proportional to available shore, capped at 40% for shells/non-Water agents, and doubled for Water types. Demo can explicitly choose land or water. Every candidate is reachable by the deterministic probe; incomplete wet placements leave no reservations and retry before falling back to land.
 - Wet placements reserve an unused cardinal dry approach first. Two trainer spots may share the same dry tile when there is only one approach because they are mutually exclusive states. Wet wild spots and horizontal jump midpoints must stay in `surfSet`. Water-type subs and KO Pokémon can swim or stand on dry tiles; non-Water subs and KOs stay dry. A working sub gets a distinct same-terrain wild target unless it can reach the same-terrain target of an idle parent. `placePastures()` repeats strict placement on additional pages for dense Sanctuary herds; active evolution pins stay with their pasture. `reserveAnchor()`, `reserveZone()`, and `disjointWalkPaths()` support scripted land choreography.
 - Camera centers on the focused person/target (`me`), clamping to map bounds and gliding with a `700 ms` `ease-out` transition on `left`/`top`.

@@ -134,6 +134,12 @@ export function sceneLocationFor(locations, kind, { town = null, seed = "", avai
   return options[(h >>> 0) % options.length];
 }
 
+/** The map a space's field shows: the wild road beside its town, or the town in art baked without roads. */
+export function fieldMapOf(X, town) {
+  const road = X.locations?.find((location) => location.key === town.route), map = road && X.art.locations?.[road.key];
+  return map ? { key: road.key, name: road.name, map } : { key: town.key, name: town.name, map: X.art.towns[town.key] };
+}
+
 export function resolveWorldView({ regionCast = [], focusedAddress = null, spaceId = null, flyDestination = null, talk = [], now, index } = {}) {
   const resolved = resolveScene(regionCast, { focusedAddress, talk, now, index });
   const visitingSootopolis = flyDestination?.kind === "sootopolis"

@@ -16,24 +16,37 @@ export default {
   mainAgents: MAIN_AGENTS,
 
   // Spaces become towns, in the order Herdr first sees them (a space keeps its town).
+  // The field shows `route`, the wild road beside the town; the town map is the fallback.
   towns: [
-    { key: "littleroot", name: "LITTLEROOT TOWN", layout: "LAYOUT_LITTLEROOT_TOWN" },
-    { key: "oldale", name: "OLDALE TOWN", layout: "LAYOUT_OLDALE_TOWN" },
-    { key: "petalburg", name: "PETALBURG CITY", layout: "LAYOUT_PETALBURG_CITY", leader: "norman" },
-    { key: "rustboro", name: "RUSTBORO CITY", layout: "LAYOUT_RUSTBORO_CITY", leader: "roxanne" },
-    { key: "dewford", name: "DEWFORD TOWN", layout: "LAYOUT_DEWFORD_TOWN", leader: "brawly" },
-    { key: "slateport", name: "SLATEPORT CITY", layout: "LAYOUT_SLATEPORT_CITY" },
-    { key: "mauville", name: "MAUVILLE CITY", layout: "LAYOUT_MAUVILLE_CITY", leader: "wattson" },
-    { key: "verdanturf", name: "VERDANTURF TOWN", layout: "LAYOUT_VERDANTURF_TOWN" },
-    { key: "fallarbor", name: "FALLARBOR TOWN", layout: "LAYOUT_FALLARBOR_TOWN" },
-    { key: "lavaridge", name: "LAVARIDGE TOWN", layout: "LAYOUT_LAVARIDGE_TOWN", leader: "flannery" },
-    { key: "fortree", name: "FORTREE CITY", layout: "LAYOUT_FORTREE_CITY", leader: "winona" },
-    { key: "pacifidlog", name: "PACIFIDLOG TOWN", layout: "LAYOUT_PACIFIDLOG_TOWN" },
+    { key: "littleroot", name: "LITTLEROOT TOWN", layout: "LAYOUT_LITTLEROOT_TOWN", route: "route101" },
+    { key: "oldale", name: "OLDALE TOWN", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
+    { key: "petalburg", name: "PETALBURG CITY", layout: "LAYOUT_PETALBURG_CITY", route: "route102", leader: "norman" },
+    { key: "rustboro", name: "RUSTBORO CITY", layout: "LAYOUT_RUSTBORO_CITY", route: "route116", leader: "roxanne" },
+    { key: "dewford", name: "DEWFORD TOWN", layout: "LAYOUT_DEWFORD_TOWN", route: "route104", leader: "brawly" },
+    { key: "slateport", name: "SLATEPORT CITY", layout: "LAYOUT_SLATEPORT_CITY", route: "route110" },
+    { key: "mauville", name: "MAUVILLE CITY", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
+    { key: "verdanturf", name: "VERDANTURF TOWN", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
+    { key: "fallarbor", name: "FALLARBOR TOWN", layout: "LAYOUT_FALLARBOR_TOWN", route: "route113" },
+    { key: "lavaridge", name: "LAVARIDGE TOWN", layout: "LAYOUT_LAVARIDGE_TOWN", route: "route112", leader: "flannery" },
+    { key: "fortree", name: "FORTREE CITY", layout: "LAYOUT_FORTREE_CITY", route: "route120", leader: "winona" },
+    { key: "pacifidlog", name: "PACIFIDLOG TOWN", layout: "LAYOUT_PACIFIDLOG_TOWN", route: "route121" },
   ],
 
   // Activity and interaction locations. These are independent of stable space→town assignment.
   locations: [
     { key: "route117", name: "ROUTE 117 · DAY CARE", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
+    // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones.
+    { key: "route101", name: "ROUTE 101", layout: "LAYOUT_ROUTE101" },
+    { key: "route102", name: "ROUTE 102", layout: "LAYOUT_ROUTE102" },
+    { key: "route103", name: "ROUTE 103", layout: "LAYOUT_ROUTE103", crop: [0, 0, 50, 22] },
+    { key: "route104", name: "ROUTE 104", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
+    { key: "route110", name: "ROUTE 110", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
+    { key: "route112", name: "ROUTE 112", layout: "LAYOUT_ROUTE112", crop: [8, 38, 32, 22] },
+    { key: "route113", name: "ROUTE 113", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
+    { key: "route116", name: "ROUTE 116", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
+    { key: "route118", name: "ROUTE 118", layout: "LAYOUT_ROUTE118", crop: [25, 0, 55, 20] },
+    { key: "route120", name: "ROUTE 120", layout: "LAYOUT_ROUTE120", crop: [14, 38, 26, 30] },
+    { key: "route121", name: "ROUTE 121", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
     {
       key: "gym",
       name: "RUSTBORO GYM",

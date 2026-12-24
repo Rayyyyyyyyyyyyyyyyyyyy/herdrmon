@@ -33,7 +33,7 @@ import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
 import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, placeCast } from "./field.js";
-import { sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
+import { fieldMapOf, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
 import { walkerCols, walkerFrames } from "./walker-frames.js";
@@ -1563,8 +1563,10 @@ export default class World {
     let locationKey = rawLocation === "route" ? "route117" : rawLocation;
     let locationInfo = sceneId === "town" ? null : X.locations?.find((location) => location.key === locationKey);
     let sceneMap = locationInfo ? X.art.locations?.[locationInfo.key] : null;
-    let town = sceneMap ?? X.art.towns[townInfo.key];
-    let mapKey = sceneMap ? locationInfo.key : townInfo.key;
+    // The demo keeps its town: its cast is staged on Petalburg's tiles.
+    const field = this.demo ? { key: townInfo.key, map: X.art.towns[townInfo.key] } : fieldMapOf(X, townInfo);
+    let town = sceneMap ?? field.map;
+    let mapKey = sceneMap ? locationInfo.key : field.key;
     let interior = !!(sceneMap && locationInfo?.interior);
     const focusedPerson = resolved.focusedRoot
       ? regionList.find((person) => person.address === resolved.focusedRoot) ?? null
@@ -1603,8 +1605,8 @@ export default class World {
       locationKey = null;
       locationInfo = null;
       sceneMap = null;
-      town = X.art.towns[townInfo.key];
-      mapKey = townInfo.key;
+      town = field.map;
+      mapKey = field.key;
       interior = false;
     }
     const activityList = focusedPerson ? [focusedPerson] : [];

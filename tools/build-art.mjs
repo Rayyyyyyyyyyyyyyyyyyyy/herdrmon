@@ -87,7 +87,8 @@ const save = (name, img) => { const f = join(bakeDir, name); mkdirSync(dirname(f
 
 // ---- towns: real maps, rendered from tilesets, metatiles and block data ----------------------
 
-const WALK_BEHAVIORS = new Set([0, 2, 7, 10, 33, 116, 117, 118, 119, 120]);
+const GRASS_BEHAVIORS = new Set([2, 3, 36]); // tall, long and ash grass
+const WALK_BEHAVIORS = new Set([0, ...GRASS_BEHAVIORS, 7, 10, 33, 116, 117, 118, 119, 120]);
 // Water remains non-walkable for ordinary placement. Exported ground/water terrain lets scripted
 // scenes use deliberate landmarks (including blocked rock) without weakening ordinary placement.
 const WATER_BEHAVIORS = new Set([16, 17, 18, 19, 20, 21, 23, 24, 25, 26]);
@@ -177,7 +178,7 @@ function bakeMap(entry, layouts, bucket) {
     else if (inside && (collision !== 0 || !(ltype === 0 && hasL1))) ground.push([tx, ty]);
     if (ed.surfVariants && inside && collision === 0 && SURF_BEHAVIORS.has(b)) rawSurf.set(`${tx},${ty}`, [tx, ty]);
     if (collision === 0 && WALK_BEHAVIORS.has(b) && !(ltype === 0 && hasL1 && b !== 120)) {
-      rawWalk.set(`${tx},${ty}`, [tx, ty, b === 2 ? 1 : 0]);
+      rawWalk.set(`${tx},${ty}`, [tx, ty, GRASS_BEHAVIORS.has(b) ? 1 : 0]);
     }
   }
   // Keep only the largest 4-connected walkable component so isolated water/cliff pockets are unreachable.

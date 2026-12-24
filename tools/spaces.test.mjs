@@ -18,7 +18,7 @@ import * as WalkerFrames from "../mods/herdrmon/walker-frames.js";
 import * as Choreography from "../mods/herdrmon/scene-choreography.js";
 import { SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying } from "../mods/herdrmon/demo-scenes.js";
 import { createOverlayTracker } from "../mods/herdrmon/overlay-toggle.js";
-import { sceneLocationFor, resolveWorldView, resolveWorldWeather } from "../mods/herdrmon/scenes.js";
+import { fieldMapOf, sceneLocationFor, resolveWorldView, resolveWorldWeather } from "../mods/herdrmon/scenes.js";
 import {
   RNG_REPORT_KEY, ROLLS_CAP, ROLLS_KEY, agentRollKey, ballOf, collectRollCandidates, formatRngPosition, formatRngReport,
   encounterPoolAt, formatTrainerId, hookRollKey, legacyEntries, mergeRolls, pruneRolls, readRolls, reconcileWild, shinyOf, shinyOfPid,
@@ -858,7 +858,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
     roster: () => Roster.readRoster(sharedState.get(Roster.ROSTER_KEY)), cancelMonEvolution: Roster.cancelMonEvolution,
     saveRoster: (next) => sharedState.set(Roster.ROSTER_KEY, next),
     RNG_REPORT_KEY, ROLLS_KEY, weather: () => ({ kind: "clear" }), resolveWorldWeather, colorway: () => ({ key: "green" }),
-    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor,
+    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf,
     planScene: interactionsLive ? Choreography.planScene : ({ focusedPerson }) => ({ entityTiles: [], motionActive: false, focusedPerson }),
     sceneFrame: interactionsLive ? Choreography.sceneFrame : (plan, tick) => ({ actors: sceneActors?.(plan, tick) ?? [], effects: [] }),
     readRolls, shinyOdds: () => shinyOddsOf(sharedState.get("herdrmon.shinyOdds")),
@@ -3798,11 +3798,18 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
+  const roads = [101, 102, 103, 104, 110, 112, 113, 116, 118, 120, 121].map((n) => `route${n}`);
+  // Every town has its own road, and the field shows it once it is baked.
+  const { towns } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
+  assert.deepEqual(towns.map((town) => town.route).sort(), [...roads, "route117"].sort());
+  const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" } } }, oldale = towns.find(({ key }) => key === "oldale");
+  assert.deepEqual(fieldMapOf({ locations, art }, oldale), { key: "route103", name: "ROUTE 103", map: art.locations.route103 });
+  assert.deepEqual(fieldMapOf({ locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "OLDALE TOWN", map: art.towns.oldale });
   for (const key of arenas) {
     const zones = locations.find((location) => location.key === key).scene.zones;
     assert.deepEqual(Object.keys(zones).sort(), ["focused", "neutral", "opposing", "player"], key);
   }
-  assert.deepEqual(locations.map((location) => location.key), ["route117", ...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
+  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
   assert.deepEqual(locations.filter((location) => location.interior).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas]);
   assert.deepEqual(locations.filter((location) => location.compact).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
   // Every town with a leader owns its Gym, and that Gym's leader is the town's.

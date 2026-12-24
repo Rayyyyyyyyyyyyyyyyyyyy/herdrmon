@@ -368,7 +368,7 @@ export default class Party {
     const X = this.X, me = p.focused;
     const title = opts.title || p.tabName || p.name;
     const star = p.shiny ? " ★" : "";
-    const move = p.status === "working" && !p.evolving ? pickAttack(p.species, p.customFile, p.address) : null;
+    const move = p.status === "working" && !p.evolving ? pickAttack(p.species, p.customFile, p.address, p.moves, p.turn) : null;
     const tip = [
       title,
       `${upper(p.displaySpecies ?? p.species)}${star} Lv ${p.level} · ${p.program?.name ?? "agent"} (${STATE[p.status]?.word ?? p.status}${move ? ` · ${move.name}` : ""})`,

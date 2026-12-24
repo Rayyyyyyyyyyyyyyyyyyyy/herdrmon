@@ -2449,7 +2449,7 @@ export default class World {
       const sparkle = shinySparkle(X, `${id}-wsp`, anim);
       if (sparkle) out.push(div().absolute().left(wx - 2).top(wy).child(sparkle));
     }
-    const move = pickAttack(attacker.species, attacker.customFile, attacker.address);
+    const move = pickAttack(attacker.species, attacker.customFile, attacker.address, attacker.moves, attacker.turn);
     if (!move) return out;
     const dx = target.x - from.x, dy = target.y - from.y;
     const distTiles = Math.hypot(dx, dy);

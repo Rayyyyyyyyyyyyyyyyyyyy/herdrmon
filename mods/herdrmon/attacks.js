@@ -2,6 +2,7 @@
 // Pure declarative specs so both GPUI rendering and node --test can inspect them.
 
 import { monTypes } from "./editions/pokedex.js";
+import { MOVES } from "./editions/growth-data.js";
 import { hash } from "./shiny.js";
 
 export const MOVES_BY_TYPE = {
@@ -270,7 +271,14 @@ export const MOVES_BY_TYPE = {
   ],
 };
 
-export function pickAttack(species, customFile = false, seed = "") {
+const ANIMATED = new Map(Object.entries(MOVES_BY_TYPE).flatMap(([type, list]) =>
+  list.map((move) => [move.name.toLowerCase().replace(/[ -]/g, "_"), { type, ...move }])));
+
+/** One of your own Pokémon uses the moves it knows (`moves` index MOVES), the next one each `turn`.
+ *  Without an animated move, or for anyone else's, it is a move of its first type. */
+export function pickAttack(species, customFile = false, seed = "", moves = [], turn = 0) {
+  const known = moves.map((move) => ANIMATED.get(MOVES[move])).filter(Boolean);
+  if (known.length) return known[turn % known.length];
   const types = customFile ? ["normal"] : monTypes(species);
   const h = hash(seed || species);
   const type = types[0] || "normal";

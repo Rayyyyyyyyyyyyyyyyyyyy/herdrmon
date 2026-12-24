@@ -267,6 +267,7 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
       name: a.pane_name ?? a.program?.name ?? "Agent", program: a.program, app: a.app ?? null,
       labels: sceneLabels(terminal?.labels), parent: null,
       trainer: pick(X.trainers, a.address), level, ...partner, rental: owned && !mon,
+      moves: mon?.moves, turn: rollState.wild.minute ?? 0,
       shiny: mon ? mon.shiny : !partner.customFile && shinyOf(rollState, rollKey, odds), subs: [],
     });
   }
@@ -284,7 +285,7 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
     if (!owned) continue;
     for (const sub of parent.subs) {
       const mon = dutyMon(own, sub.rollKey);
-      if (mon) Object.assign(sub, { species: mon.species, shiny: mon.shiny, level: mon.level, monId: mon.id });
+      if (mon) Object.assign(sub, { species: mon.species, shiny: mon.shiny, level: mon.level, monId: mon.id, moves: mon.moves, turn: rollState.wild.minute ?? 0 });
       else sub.rental = true;
     }
   }

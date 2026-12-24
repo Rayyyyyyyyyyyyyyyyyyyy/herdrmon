@@ -501,7 +501,7 @@ export default class Sanctuary {
       const sparkle = shinySparkle(X, `${id}-wild-shiny`, anim);
       if (sparkle) elements.push(div().absolute().left(wx - 2).top(wy).child(sparkle));
     }
-    const move = pickAttack(person.species, person.customFile, person.address);
+    const move = pickAttack(person.species, person.customFile, person.address, person.moves, person.turn);
     if (!move) return elements;
     const dx = opponent.x - spot.x, dy = opponent.y - spot.y;
     const midX = (spot.x + opponent.x + 1) * T / 2, midY = (spot.y + opponent.y + 1) * T / 2;

@@ -27,6 +27,7 @@ import {
 import { mergeParentSubagents } from "../mods/herdrmon/subagents-model.js";
 import * as SanctuaryModel from "../mods/herdrmon/sanctuary-model.js";
 import { MOVES_BY_TYPE, pickAttack } from "../mods/herdrmon/attacks.js";
+import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { extractLastAgentMessage, extractShellCommandResult, formatSpeechSnippet } from "../mods/herdrmon/speech.js";
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Evo from "../mods/herdrmon/evolution.js";
@@ -4217,6 +4218,16 @@ test("MOVES_BY_TYPE covers every Pokédex type with 1-3 attack animations", () =
   assert.equal(fire.type, "fire");
   const custom = pickAttack("my-sprite", true, "t2");
   assert.equal(custom.type, "normal");
+});
+
+test("your own Pokémon uses the moves it knows in turn, and its type's when none of them is animated", () => {
+  const index = (...names) => names.map((name) => MOVES.indexOf(name));
+  const known = index("growl", "vine_whip", "tackle", "shadow_ball");
+  assert.ok(!known.includes(-1));
+  assert.deepEqual([0, 1, 2].map((turn) => pickAttack("charmander", null, "t1", known, turn).name), ["Vine Whip", "Shadow Ball", "Vine Whip"]);
+  assert.equal(pickAttack("charmander", null, "t1", known, 1).type, "ghost");
+  assert.deepEqual(pickAttack("charmander", null, "t1", index("growl"), 5), pickAttack("charmander", null, "t1"));
+  assert.deepEqual(pickAttack("charmander", null, "t1", [-1], 0), pickAttack("charmander", null, "t1"));
 });
 
 test("play.sh ranges slices and plays multiple consecutive tracks without clobbering source path", () => {

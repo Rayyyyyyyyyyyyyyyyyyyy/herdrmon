@@ -58,6 +58,7 @@ const ivBits = ({ mon }, bit) => mon.ivs.reduce((sum, iv, i) => sum + (iv >> bit
 const HIDDEN = ["fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark"];
 const MAGNITUDES = [[5, 10], [15, 30], [35, 50], [65, 70], [85, 90], [95, 110], [100, 150]]; // below so many %, the power, from 4 on
 const HEAVY = [[100, 20], [250, 40], [500, 60], [1000, 80], [2000, 100]], WEAK = [[1, 200], [4, 150], [9, 100], [16, 80], [32, 40]];
+const fondOf = ({ mon }) => mon.friendship ?? 255; // a trainer's is as fond as can be
 const upTo = (table, n, rest) => table.find(([most]) => n <= most)?.[1] ?? rest;
 const HEX = { why: ({ target }) => target.now.hex ? "failed" : null,
   run: ({ user, target, by, foe, hurt, tell }) => { target.now.hex = true; tell("starts", foe, { ailment: "hex" }); hurt(by, "toll", part(user, 2)); } };
@@ -132,6 +133,8 @@ export const EFFECTS = {
   swallow: { self: true, why: ({ user }) => !user.now.stock ? "failed" : user.hp === user.stats[0] ? "full" : null, run: ({ user, by, mend }) => { mend(by, part(user, 2 ** (3 - user.now.stock))); delete user.now.stock; } },
   role_play: { through: true, accuracy: sure, why: ({ target }) => !target.ability || target.ability === "wonder_guard" ? "failed" : null,
     run: ({ user, target, by, tell }) => { user.ability = target.ability; tell("ability", by, { ability: user.ability }); } },
+  skill_swap: { through: true, accuracy: sure, why: ({ user, target }) => (!user.ability && !target.ability) || [user, target].some(({ ability }) => ability === "wonder_guard") ? "failed" : null,
+    run: ({ user, target, by, foe, tell }) => { [user.ability, target.ability] = [target.ability, user.ability]; for (const [who, on] of [[user, by], [target, foe]]) if (who.ability) tell("ability", on, { ability: who.ability }); } },
   camouflage: { self: true, why: ({ user }) => user.types.includes("normal") ? "failed" : null, run: (x) => settle(x, "normal") }, // a Gym is a building
   conversion: { self: true, why: (x) => ownTypes(x).length ? null : "failed", run: (x) => settle(x, any(ownTypes(x), x.rand16)) },
   conversion_2: { self: true, why: (x) => resists(x).length ? null : "failed", run: (x) => settle(x, any(resists(x), x.rand16)) },
@@ -175,6 +178,7 @@ export const EFFECTS = {
   magnitude: { power: ({ size = 70 }) => size, roll: (x) => { const luck = x.rand16() % 100, at = MAGNITUDES.findIndex(([below]) => luck < below); x.size = MAGNITUDES[at][1]; x.note = { what: "magnitude", n: at + 4 }; } },
   present: { power: ({ size = 40 }) => size, roll: (x) => { const luck = x.rand16() % 256; x.size = luck < 102 ? 40 : luck < 178 ? 80 : 120; if (luck >= 204) x.gift = part(x.target, 4); } },
   low_kick: { power: ({ target }) => upTo(HEAVY, WEIGHTS[target.mon.species] + 1, 120) }, flail: { power: ({ user }) => upTo(WEAK, f(user.hp * 48 / user.stats[0]), 20) },
+  return: { power: ({ user }) => Math.max(1, f(10 * fondOf(user) / 25)) }, frustration: { power: ({ user }) => Math.max(1, f(10 * (255 - fondOf(user)) / 25)) },
   hidden_power: { type: ({ user }) => HIDDEN[f(15 * ivBits(user, 0) / 63)], power: ({ user }) => f(40 * ivBits(user, 1) / 63) + 30 },
   spit_up: { even: true, power: ({ user }, _, power) => 2 * power * user.now.stock, why: ({ user }) => user.now.stock ? null : "failed", after: ({ user }) => { delete user.now.stock; } },
   brick_break: { roll: ({ theirs, foe, tell }) => { for (const wall of ["reflect", "light_screen"]) if (theirs.fx[wall]) { delete theirs.fx[wall]; tell("ends", foe, { ailment: wall }); } } },
@@ -199,7 +203,8 @@ export const EFFECTS = {
   weather_ball: { type: ({ weather }) => weather?.type ?? "normal", double: ({ weather }) => weather },
   always_hit: { accuracy: sure }, vital_throw: { accuracy: sure }, high_critical: { crit: 1 }, false_swipe: { spares: true },
   burn_hit: ill("burn"), thaw_hit: ill("burn", { thaws: true }), blaze_kick: ill("burn", { crit: 1 }), freeze_hit: ill("freeze"), paralyze_hit: ill("paralysis"),
-  thunder: ill("paralysis", { accuracy: ({ weather, accuracy }) => weather?.thunder ?? accuracy }), semi_invulnerable: ill("paralysis"), poison_hit: ill("poison"), poison_tail: ill("poison", { crit: 1 }), poison_fang: ill("toxic"),
+  thunder: ill("paralysis", { accuracy: ({ weather, accuracy }) => weather?.thunder ?? accuracy }), semi_invulnerable: ill("paralysis"), secret_power: ill("paralysis"), // indoors, as in a Gym
+  poison_hit: ill("poison"), poison_tail: ill("poison", { crit: 1 }), poison_fang: ill("toxic"),
   tri_attack: ill(["burn", "freeze", "paralysis"]), confuse_hit: side({ confuse: true }), flinch_hit: side({ flinch: true }), twister: side({ flinch: true }),
   sky_attack: side({ flinch: true }, { crit: 1 }), flinch_minimize_hit: side({ flinch: true }, { double: ({ target }) => target.now.small }),
   fake_out: side({ flinch: true }, { sure: true, why: ({ user }) => user.now.fresh > 0 ? null : "failed" }),

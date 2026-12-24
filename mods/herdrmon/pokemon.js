@@ -49,9 +49,9 @@ const button = (id, text, onClick, { on = true, active = false, danger = false, 
 const dateOf = (at) => { const d = new Date(at); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
 /** A move's tooltip: what the battles here use, then the game's own description. */
 function moveTip(move) {
-  const [type, power, accuracy] = MOVE_STATS[move] ?? [];
+  const [type, power, accuracy, pp] = MOVE_STATS[move] ?? [];
   if (!type) return null;
-  return [`${moveLabel(move)} · ${TYPE_LABELS[type]}`, `威力 ${power || "—"} · 命中 ${accuracy || "必中"}`, MOVE_TEXT[MOVES[move]],
+  return [`${moveLabel(move)} · ${TYPE_LABELS[type]}`, `威力 ${power || "—"} · 命中 ${accuracy || "必中"} · PP ${pp}`, MOVE_TEXT[MOVES[move]],
     power ? "" : "（這裡的對戰只算威力，不會用到這招）"].filter(Boolean).join("\n");
 }
 const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
@@ -422,7 +422,7 @@ export default class Pokemon {
     const { team, out } = battle.mine, usable = movesOf(battle), row = () => div().flex().flex_wrap().items_center().gap(6);
     const set = (change) => (_e, cx) => { Object.assign(this.fight, change); cx.notify(); };
     const box = (side, who) => who ? [hpBox(X, `hm-mon-hp-${side}`, who, who.hp, side === "mine", SCENE)] : [];
-    const move = (id) => { const [type, power] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id) }).w(380); };
+    const move = (id, i) => { const [type, power, , pp] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"} · PP ${team[out].pp[i]}/${pp}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id) }).w(380); };
     const choices = fallen || party
       ? [row().children(team.map(({ mon, hp, stats }, at) => div().w(250).flex().items_center().gap(4).child(icon(X, mon.species, false, `hm-mon-fight-i-${at}`, 1, mon.shiny))
         .child(button(`hm-mon-fight-to-${at}`, `${monLabel(mon.species)} Lv${mon.level} · ${hp}/${stats[0]}`, (_e, cx) => this.choose({ to: at }, cx), { on: hp > 0 && at !== out, tip: mon.moves.map(moveLabel).join("、") }))))]

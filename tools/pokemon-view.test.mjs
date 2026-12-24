@@ -151,8 +151,8 @@ test("a move's tooltip has its type, power, accuracy and text, also when one has
   const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);
   const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "thunder_wave", "swift", "pound"].map(move), learn: [], ...extra } } } });
   const f = withMoves();
-  assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75\n將長長的尾巴/);
-  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 100[\s\S]*麻痺[\s\S]*不會用到這招/);
+  assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75 · PP 20\n將長長的尾巴/);
+  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 100 · PP 20[\s\S]*麻痺[\s\S]*不會用到這招/);
   assert.match(f.tip("hm-mon-move-2"), /命中 必中/);
   const full = withMoves({ learn: [move("twister")] });
   assert.match(full.tip("hm-mon-learn"), /^龍捲風 · 龍/);
@@ -221,6 +221,11 @@ test("a Gym battle is played turn by turn, saved once decided, shown the way the
   f.click("hm-mon-skip");
   assert.match(f.text(), /要求對戰.*巨沼怪 要做什麼？/);
   assert.equal(f.state.own, saved, "nothing is decided yet");
+  const [first] = f.ids("hm-mon-fight-move-").filter((id) => f.can(id)), pp = () => /PP (\d+)\/(\d+)/.exec(textOf(f.find(first))).slice(1).map(Number);
+  const [left, full] = pp();
+  f.click(first);
+  f.click("hm-mon-skip");
+  assert.deepEqual([left, pp()], [full, [full - 1, full]]);
   battleOn(f);
   assert.match(f.text(), /打贏了 藤樹.*徽章 2 \/ 8/);
   assert.equal(Object.keys(f.state.own.gym.badges).length, 2);

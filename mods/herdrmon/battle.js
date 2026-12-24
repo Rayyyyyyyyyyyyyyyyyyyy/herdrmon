@@ -8,25 +8,25 @@ import { monLabel, monTypes } from "./editions/pokedex.js";
 
 export const TURN_CAP = 200;
 const PHYSICAL = new Set(["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel"]);
-const STRUGGLE = { move: null, type: null, power: 50, accuracy: 0 }; // when nothing it knows does damage
+const STRUGGLE = [null, 50, 0]; // instead of a move, null
 const f = Math.floor;
 
 const effectOn = (type, target) => target.types.reduce((by, other) => by * (TYPE_CHART[type]?.[other] ?? 1), 1);
 
-function damageOf(user, target, { type, power }, roll) {
+function damageOf(user, target, type, power, roll) {
   const physical = !type || PHYSICAL.has(type), attack = user.stats[physical ? 1 : 4], defense = target.stats[physical ? 2 : 5];
   const base = f(f(f(2 * user.mon.level / 5 + 2) * power * attack / defense) / 50) + 2;
   const effect = effectOn(type, target);
   return effect && Math.max(1, f(f(f(base * (user.types.includes(type) ? 1.5 : 1)) * effect) * roll / 100));
 }
 
-/** The move that does the most on average, or Struggle when nothing it knows does damage. */
+/** The move that does the most on average, or null, Struggle, when nothing it can still use does damage. */
 function choose(user, target) {
-  let best = STRUGGLE, most = 0;
-  for (const move of user.mon.moves) {
+  let best = null, most = 0;
+  for (const [i, move] of user.mon.moves.entries()) {
     const [type, power, accuracy] = MOVE_STATS[move] ?? [];
-    const mean = power ? damageOf(user, target, { type, power }, 100) * (accuracy || 100) : 0;
-    if (mean > most) { best = { move, type, power, accuracy }; most = mean; }
+    const mean = power && user.pp[i] > 0 ? damageOf(user, target, type, power, 100) * (accuracy || 100) : 0;
+    if (mean > most) { best = move; most = mean; }
   }
   return best;
 }
@@ -37,13 +37,13 @@ const up = ({ team, out }) => team[out];
 const nextOf = ({ team }) => team.findIndex(({ hp }) => hp > 0);
 const sent = (by, { mon, hp, stats }) => ({ sent: true, by, mon, hp, maxHp: stats[0] });
 
-/** A battle at its start: `mine` and `foe` are { team: [{ mon, slot, stats, types, hp }], out }, `out` who fights,
- *  `slot` its place in the list given. Eggs stay out. */
+/** A battle at its start: `mine` and `foe` are { team: [{ mon, slot, stats, types, hp, pp }], out }, `out` who fights,
+ *  `slot` its place in the list given, `pp` in the order of its moves. Eggs stay out. */
 export function openBattle(mine, foes) {
   const side = (list) => ({ out: 0, team: list.flatMap((mon, slot) => {
     if (mon.egg) return [];
     const stats = statsOf(mon);
-    return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0] }];
+    return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0], pp: mon.moves.map((move) => MOVE_STATS[move]?.[3] ?? 0) }];
   }) });
   return { mine: side(mine), foe: side(foes) };
 }
@@ -51,8 +51,11 @@ export function openBattle(mine, foes) {
 /** true once you won, false once you lost, null while it goes on. */
 export const wonBattle = ({ mine, foe }) => nextOf(mine) < 0 ? false : nextOf(foe) < 0 ? true : null;
 
-/** What yours can use now: the moves that do damage, or only null, Struggle, when none does any to this foe. */
-export const movesOf = ({ mine, foe }) => choose(up(mine), up(foe)).move == null ? [null] : up(mine).mon.moves.filter((move) => MOVE_STATS[move]?.[1]);
+/** What yours can use now: the moves that do damage and have PP left, or only null, Struggle, when there is none. */
+export function movesOf({ mine }) {
+  const { mon, pp } = up(mine), usable = mon.moves.filter((move, i) => pp[i] > 0 && MOVE_STATS[move]?.[1]);
+  return usable.length ? usable : [null];
+}
 
 /** Whether yours has fainted, so the next thing to do is to send another. */
 export const mustSwitch = ({ mine }) => up(mine).hp === 0;
@@ -75,10 +78,12 @@ export const opening = ({ mine, foe }) => [sent("foe", up(foe)), sent("mine", up
 export function takeTurn(battle, { move = null, to = null }, rand16) {
   const { mine, foe } = battle, rounds = [];
   const send = (by, at) => { battle[by].out = at; rounds.push(sent(by, up(battle[by]))); };
-  const attack = (by, { move, type, power, accuracy }) => {
+  const attack = (by, move) => {
     const user = up(battle[by]), other = by === "mine" ? "foe" : "mine", target = up(battle[other]);
+    const [type, power, accuracy] = MOVE_STATS[move] ?? STRUGGLE;
+    if (move != null) user.pp[user.mon.moves.indexOf(move)]--;
     const missed = accuracy > 0 && rand16() % 100 >= accuracy;
-    const damage = missed ? 0 : Math.min(target.hp, damageOf(user, target, { type, power }, 85 + rand16() % 16));
+    const damage = missed ? 0 : Math.min(target.hp, damageOf(user, target, type, power, 85 + rand16() % 16));
     target.hp -= damage;
     rounds.push({ by, species: user.mon.species, slot: user.slot, move, damage, effect: effectOn(type, target), missed,
       target: target.mon.species, targetSlot: target.slot, hp: target.hp, maxHp: target.stats[0], fainted: target.hp === 0 });
@@ -91,7 +96,7 @@ export function takeTurn(battle, { move = null, to = null }, rand16) {
     if (!free) theirs();
     return rounds;
   }
-  const [type, power, accuracy] = MOVE_STATS[move] ?? [], ours = () => attack("mine", move == null ? STRUGGLE : { move, type, power, accuracy });
+  const ours = () => attack("mine", move);
   const lead = up(mine).stats[3] - up(foe).stats[3], first = (lead || (rand16() & 1) - 0.5) > 0;
   const [quick, slow] = first ? [ours, theirs] : [theirs, ours];
   if (quick()) slow();
@@ -99,12 +104,14 @@ export function takeTurn(battle, { move = null, to = null }, rand16) {
   return rounds;
 }
 
-/** A whole battle at once, both sides with their best move and in order: { won, rounds }, the attacks alone. */
+/** A whole battle at once, both sides with their best move, in order and without running out of PP: { won, rounds },
+ *  the attacks alone. */
 export function fight(mine, foes, rand16) {
   const battle = openBattle(mine, foes), rounds = [];
+  for (const { pp } of [...battle.mine.team, ...battle.foe.team]) pp.fill(Infinity);
   for (let turn = 0; turn < TURN_CAP && wonBattle(battle) == null; turn++) {
     if (mustSwitch(battle)) takeTurn(battle, { to: nextOf(battle.mine) }, rand16);
-    rounds.push(...takeTurn(battle, choose(up(battle.mine), up(battle.foe)), rand16).filter((round) => !round.sent));
+    rounds.push(...takeTurn(battle, { move: choose(up(battle.mine), up(battle.foe)) }, rand16).filter((round) => !round.sent));
   }
   return { won: wonBattle(battle) === true, rounds };
 }

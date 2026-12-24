@@ -259,7 +259,7 @@ test("a turn is yours: the move you pick, a switch that costs it, and a free one
   assert.deepEqual(B.takeTurn(battle, { to: 0 }, best).map(({ by, sent, hp }) => [by, sent, hp]), [["mine", true, hurt]], "free, and as hurt as it left");
   const [back, send] = B.beatsOf({ rounds: B.takeTurn(battle, { to: 2 }, best), won: null, out: B.onField(battle) }, "", () => 900);
   assert.deepEqual([back.kind, send.kind], ["back", "send"]);
-  assert.deepEqual(B.movesOf(battle), [null], "a ghost move does nothing to Snorlax");
+  assert.deepEqual(B.movesOf(battle).map((move) => MOVES[move]), ["shadow_ball"], "yours to try, though a ghost move does nothing to Snorlax");
   const ghost = B.openBattle([mon("snorlax", 50, ["body_slam", "surf"])], [mon("gengar", 50, ["shadow_ball"])]), out = B.onField(ghost);
   const beats = B.beatsOf({ rounds: B.takeTurn(ghost, { move: MOVES.indexOf("body_slam") }, best).filter(({ by }) => by === "mine"), won: null, out }, "", () => 900);
   assert.deepEqual(beats.map(({ kind, text }) => [kind, text.includes("沒有效果")]), [["move", false], ["miss", true]]);
@@ -267,6 +267,23 @@ test("a turn is yours: the move you pick, a switch that costs it, and a free one
   assert.deepEqual(B.takeTurn(last, { move: MOVES.indexOf("psychic") }, best).map(({ by, sent }) => [by, !!sent]), [["mine", false], ["foe", true]], "its next one comes in");
   B.takeTurn(last, { move: MOVES.indexOf("psychic") }, best);
   assert.equal(B.wonBattle(last), true);
+});
+
+test("a move costs a PP, hit or miss, and Struggle comes when all are gone", () => {
+  const known = mon("shuckle", 50, ["dynamic_punch", "tackle", "leech_seed"]), battle = B.openBattle([known], [mon("shuckle", 100, ["dragon_rage"])]);
+  const [punch, tackle] = known.moves, pp = () => battle.mine.team[0].pp, before = JSON.stringify(known), missed = new Set();
+  assert.deepEqual(pp(), [5, 35, 10]);
+  for (let left = 4; left >= 0; left--) {
+    missed.add(B.takeTurn(battle, { move: punch }, lcg(left + 1)).find(({ by }) => by === "mine").missed);
+    assert.deepEqual(pp(), [left, 35, 10]);
+  }
+  assert.deepEqual([...missed].sort(), [false, true]);
+  assert.deepEqual(B.movesOf(battle), [tackle]);
+  pp()[1] = 0;
+  assert.deepEqual(B.movesOf(battle), [null]);
+  const [{ move, damage }] = B.takeTurn(battle, { move: null }, lcg(1)).filter(({ by }) => by === "mine");
+  assert.ok(move === null && damage > 0);
+  assert.deepEqual([pp(), JSON.stringify(known)], [[0, 0, 10], before]);
 });
 
 test("a challenge settles on the roster as it is by then", () => {

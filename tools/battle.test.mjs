@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { GROWTH, MOVES } from "../mods/herdrmon/editions/growth-data.js";
-import { LEADERS, MOVE_STATS, ROAD_WILD, TYPE_CHART } from "../mods/herdrmon/editions/battle-data.js";
+import { LEADERS, MOVE_STATS, ROAD_WILD, TYPE_CHART, WEIGHTS } from "../mods/herdrmon/editions/battle-data.js";
 import { monTypes, POKEDEX } from "../mods/herdrmon/editions/pokedex.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import * as B from "../mods/herdrmon/battle.js";
@@ -20,11 +20,12 @@ const stats = (move) => MOVE_STATS[MOVES.indexOf(move)];
 test("battle data matches Emerald, and saved move indexes still name the same moves", () => {
   assert.equal(MOVE_STATS.length, MOVES.length);
   assert.equal(createHash("sha1").update(MOVES.slice(0, 334).join()).digest("hex"), "8304d1559aded3f50bf5f29418d53cfb689b0bac", "saves hold these indexes: only append");
-  assert.deepEqual(stats("flamethrower"), ["fire", 95, 100, 15, "burn_hit", 10, 0]);
-  assert.deepEqual(stats("will_o_wisp"), ["fire", 0, 75, 15, "will_o_wisp", 0, 0]);
+  assert.deepEqual(stats("flamethrower"), ["fire", 95, 100, 15, "burn_hit", 10, 0, "PR"]);
+  assert.deepEqual(stats("will_o_wisp"), ["fire", 0, 75, 15, "will_o_wisp", 0, 0, "PMR"]);
   assert.ok(MOVE_STATS.every(([, , , pp, effect, chance, priority]) => pp > 0 && /^[a-z0-9_]+$/.test(effect) && chance >= 0 && chance <= 100 && Math.abs(priority) <= 6));
   assert.deepEqual(["growl", "fissure", "dragon_rage", "dream_eater", "solar_beam", "hyper_beam", "explosion", "fly"].map((move) => stats(move)[1]),
     [0, 0, 0, 0, 60, 75, 125, 35], "no usable damage, then moves worth half");
+  assert.deepEqual([stats("recover")[7], WEIGHTS.gastly, WEIGHTS.snorlax, Object.keys(WEIGHTS).length], ["S", 1, 4600, 386]);
   const types = new Set(POKEDEX.flatMap(monTypes));
   assert.deepEqual([...types].filter((type) => !TYPE_CHART[type]), []);
   assert.deepEqual([TYPE_CHART.water.fire, TYPE_CHART.electric.ground, TYPE_CHART.fire.water, TYPE_CHART.fire.normal], [2, 0, 0.5, undefined]);
@@ -270,12 +271,12 @@ test("a turn is yours: the move you pick, a switch that costs it, and a free one
 });
 
 test("a move costs a PP, hit or miss, and Struggle comes when all are gone", () => {
-  const known = mon("shuckle", 50, ["dynamic_punch", "tackle", "leech_seed"]), battle = B.openBattle([known], [mon("shuckle", 100, ["dragon_rage"])]);
+  const known = mon("shuckle", 50, ["dynamic_punch", "tackle"]), battle = B.openBattle([known], [mon("shuckle", 100, ["splash"])]);
   const [punch, tackle] = known.moves, pp = () => battle.mine.team[0].pp, before = JSON.stringify(known), missed = new Set();
-  assert.deepEqual(pp(), [5, 35, 10]);
+  assert.deepEqual(pp(), [5, 35]);
   for (let left = 4; left >= 0; left--) {
     missed.add(B.takeTurn(battle, { move: punch }, lcg(left + 1)).find(({ by, move }) => by === "mine" && move !== undefined).missed);
-    assert.deepEqual(pp(), [left, 35, 10]);
+    assert.deepEqual(pp(), [left, 35]);
   }
   assert.deepEqual([...missed].sort(), [false, true]);
   assert.deepEqual(B.movesOf(battle), [tackle]);
@@ -283,7 +284,7 @@ test("a move costs a PP, hit or miss, and Struggle comes when all are gone", () 
   assert.deepEqual(B.movesOf(battle), [null]);
   const [{ move, damage }] = B.takeTurn(battle, { move: null }, lcg(1)).filter(({ by, move }) => by === "mine" && move !== undefined);
   assert.ok(move === null && damage > 0);
-  assert.deepEqual([pp(), JSON.stringify(known)], [[0, 0, 10], before]);
+  assert.deepEqual([pp(), JSON.stringify(known)], [[0, 0], before]);
 });
 
 const ALWAYS = () => 0; // hits, the lowest damage
@@ -332,7 +333,7 @@ test("every stat move changes what Emerald's does, says so, and says when it can
   assert.equal(copy.it.stages[1], 1, "a copy, not the same one");
 });
 
-test("Belly Drum costs half the HP and fails without it; a ghost has no Curse here", () => {
+test("Belly Drum costs half the HP and fails without it", () => {
   const d = duel(["belly_drum"], { foeMoves: ["splash"] }), full = d.me.stats[0];
   d.turn("belly_drum");
   assert.ok(d.me.hp <= full - Math.floor(full / 2) && d.me.hp > 0);
@@ -340,8 +341,6 @@ test("Belly Drum costs half the HP and fails without it; a ghost has no Curse he
   weak.me.hp = Math.floor(full / 2);
   assert.match(told(weak.battle, () => weak.turn("belly_drum")), /但是失敗了/);
   assert.deepEqual([weak.me.stages[1], weak.me.pp[0]], [0, 9], "the PP is gone all the same");
-  assert.deepEqual([B.supports("snorlax", id("curse")), B.supports("gengar", id("curse")), B.supports("snorlax", id("disable"))], [true, false, false]);
-  assert.deepEqual(B.movesOf(duel(["curse"], { mine: "gengar" }).battle), [null]);
 });
 
 test("stages count for damage, for who goes first and for hitting, and are gone after a switch", () => {
@@ -513,7 +512,7 @@ test("whatever makes a foe faint pays the one who was out, and both may faint in
 test("the foe may use a status move it hasn't, but only one that does something, and not when it can win at once", () => {
   const picks = (foeMoves, prepare = () => {}) => { const seen = new Set(); for (let seed = 1; seed < 60; seed++) { const d = duel(["splash"], { foeMoves }); d.it.stages[3] = 6; prepare(d); d.me.pp.fill(0);
     seen.add(MOVES[d.turn(null, lcg(seed)).find(({ by, move }) => by === "foe" && move !== undefined).move]); } return [...seen].sort(); };
-  assert.deepEqual(picks(["tackle", "growl", "toxic", "disable"]), ["growl", "tackle", "toxic"], "never one not supported here");
+  assert.deepEqual(picks(["tackle", "growl", "toxic", "teleport"]), ["growl", "tackle", "toxic"], "never one that would fail");
   assert.deepEqual(picks(["tackle", "toxic"], ({ me }) => ail(me, "burn")), ["tackle"]);
   assert.deepEqual(picks(["tackle", "recover"]), ["tackle"], "nothing to heal");
   assert.deepEqual(picks(["tackle", "recover"], ({ it }) => { it.hp = 90; }), ["recover", "tackle"]);
@@ -743,15 +742,346 @@ test("the weather lasts five turns, changes damage, accuracy and healing, and st
   assert.equal(ice.it.status, null, "nothing freezes in the sun");
 });
 
-test("random battles with all of them end with everything in range", () => {
-  const status = MOVES.filter((move, i) => !MOVE_STATS[i][1] && B.supports("snorlax", i));
-  assert.deepEqual([...Object.values(STAGES).flatMap(Object.keys), "haze", "psych_up", ...Object.values(AILING).flat(), ...HEALING, "splash", ...Object.values(WEATHERS).map(([move]) => move)].sort(), [...status].sort());
-  assert.equal(status.length, 72);
-  const items = Object.keys(R.ITEMS).filter(R.forBattle), attacks = MOVES.filter((_, i) => MOVE_STATS[i][1]), used = new Set(), told = new Set();
-  for (let seed = 1; seed <= 400; seed++) {
+/** Two where one does `move` and the other nothing much; what it says, whoever is quicker. */
+const says = (d, move, rand16) => told(d.battle, () => d.turn(move, rand16));
+const FAILED = /但是失敗了！/;
+/** Three a side, the first against the first. */
+const teams = (moves, foeMoves = ["splash"], { mine = "snorlax", foe = "snorlax" } = {}) => {
+  const battle = B.openBattle([mon(mine, 50, moves), mon("blissey", 50, moves), mon("swampert", 50, moves)], [mon(foe, 50, foeMoves), mon("blissey", 50, foeMoves), mon("swampert", 50, foeMoves)]);
+  return { battle, me: battle.mine.team[0], it: battle.foe.team[0], turn: (move, rand16 = ALWAYS) => B.takeTurn(battle, { move: move && id(move) }, rand16) };
+};
+
+test("attacks with a damage of their own", () => {
+  const full = duel(["splash"]).it.stats[0], lost = (move, { prepare = () => {}, rand16 = ALWAYS, ...more } = {}) => { const d = duel([move], { foeMoves: ["splash"], ...more }), { hp } = (prepare(d), d.it); d.turn(move, rand16); return hp - d.it.hp; };
+  assert.deepEqual([lost("dragon_rage"), lost("sonic_boom"), lost("seismic_toss"), lost("night_shade", { foe: "gengar", level: 31 }), lost("super_fang")], [40, 20, 50, 31, Math.floor(full / 2)]);
+  assert.deepEqual([lost("night_shade"), lost("seismic_toss", { foe: "gengar" }), lost("sonic_boom", { foe: "gengar" })], [0, 0, 0], "types still count");
+  assert.deepEqual([0, 10].map((n) => lost("psywave", { rand16: () => n * 11 + n })), [25, 25 + 50], "half to one and a half times its level");
+  assert.equal(lost("endeavor", { prepare: ({ me }) => { me.hp = 30; } }), full - 30);
+  assert.match(says(duel(["endeavor"], { foeMoves: ["splash"] }), "endeavor"), FAILED);
+  for (const [move, theirs, wrong] of [["counter", "tackle", "swift"], ["mirror_coat", "ember", "tackle"]]) {
+    const d = duel([move], { foeMoves: [theirs] }), rounds = d.turn(move);
+    assert.equal(hitOf(rounds).damage, 2 * hitOf(rounds, "foe").damage, move);
+    if (move === "mirror_coat") assert.match(says(duel([move], { foeMoves: [wrong] }), move), FAILED);
+  }
+  for (const move of ["horn_drill", "fissure", "guillotine", "sheer_cold"]) {
+    assert.match(says(duel([move], { foeMoves: ["splash"] }), move), /一擊必殺！\n對手的 卡比獸 倒下了！/, move);
+    assert.match(says(duel([move], { foeMoves: ["splash"] }), move, () => 30), /沒有打中！/, "30% at the same level");
+    assert.match(says(duel([move], { foeMoves: ["splash"], level: 49 }), move), FAILED);
+    assert.doesNotMatch(says(duel([move], { foeMoves: ["splash"], level: 60 }), move, () => 39), /沒有打中/, "1% more for each level");
+  }
+  const power = (move, prepare, more = {}) => lost(move, { prepare: (d) => { tank(d); prepare?.(d); }, foe: "blissey", ...more });
+  const heavy = (foe) => power("low_kick", (d) => { d.it.stats = [...tank(duel(["splash"])).it.stats]; }, { foe });
+  assert.ok(heavy("snorlax") > 4 * heavy("rattata"), "Low Kick by weight");
+  for (const move of ["flail", "reversal"]) assert.ok(power(move, ({ me }) => { me.hp = 1; }) > 7 * power(move), move);
+  const sizes = new Set(Array.from({ length: 100 }, (_, n) => /震級 (\d+)！/.exec(says(tank(duel(["magnitude"], { foeMoves: ["splash"] })), "magnitude", () => n))[1]));
+  assert.deepEqual([...sizes], ["4", "5", "6", "7", "8", "9", "10"]);
+  const gifts = new Set(Array.from({ length: 300 }, (_, seed) => { const d = duel(["present"], { foeMoves: ["splash"] }); d.it.hp = 100; const rand16 = lcg(seed); says(d, "present", rand16); return Math.sign(d.it.hp - 100); }));
+  assert.deepEqual([...gifts].sort(), [-1, 0, 1], "Present hurts, misses or heals");
+  const hidden = (ivs) => { const d = duel(["hidden_power"], { foe: "gengar", foeMoves: ["splash"] }); d.me.mon = { ...d.me.mon, ivs }; return hitOf(d.turn("hidden_power")).effect; };
+  assert.deepEqual([hidden([31, 31, 31, 31, 31, 31]), hidden([30, 30, 30, 30, 30, 30]), hidden([31, 31, 30, 30, 30, 31])], [2, 0, 1], "dark, fighting and electric");
+  const eat = duel(["dream_eater"], { foeMoves: ["splash"] });
+  eat.me.hp = 50;
+  assert.match(says(eat, "dream_eater"), FAILED);
+  ail(eat.it, "sleep", 9);
+  assert.match(says(eat, "dream_eater"), /吸取了對手的體力！/);
+  assert.ok(eat.me.hp > 50);
+  const wall = duel(["brick_break"], { foeMoves: ["splash"] });
+  wall.battle.foe.fx.reflect = { turns: 5 };
+  assert.match(says(wall, "brick_break"), /對手的反射壁消失了！/);
+});
+
+test("Stockpile, Swallow, Spit Up and Bide", () => {
+  const d = tank(duel(["stockpile", "swallow", "spit_up", "splash"], { foeMoves: ["splash"] })), full = d.me.stats[0];
+  assert.match(says(d, "swallow"), FAILED); assert.match(says(d, "spit_up"), FAILED);
+  for (let n = 1; n <= 3; n++) assert.match(says(d, "stockpile"), new RegExp(`蓄力了 ${n} 次`));
+  assert.match(says(d, "stockpile"), FAILED);
+  const three = hitOf(d.turn("spit_up")).damage;
+  d.turn("stockpile");
+  assert.ok(Math.abs(three - 3 * hitOf(d.turn("spit_up")).damage) <= 8);
+  for (const [n, part] of [[1, 4], [2, 2], [3, 1]]) {
+    d.me.hp = 1; d.me.now.stock = n;
+    d.turn("swallow");
+    assert.equal(d.me.hp, Math.min(full, 1 + Math.floor(full / part)));
+  }
+  const bide = tank(duel(["bide", "splash"], { foeMoves: ["tackle"] })), hits = [];
+  assert.match(says(bide, "bide"), /使出了 忍耐！\n卡比獸 正在忍耐！/);
+  hits.push(bide.me.hp);
+  assert.deepEqual(B.movesOf(bide.battle), [id("bide")]);
+  assert.match(says(bide, "bide"), /正在忍耐！/);
+  const before = bide.it.hp, text = says(bide, "bide");
+  assert.match(text, /釋放了忍耐的力量！/);
+  assert.ok(before - bide.it.hp >= 2 * 2 * (full - hits[0]), "twice what it took");
+  assert.deepEqual([bide.me.pp[0], B.lockedIn(bide.battle)], [9, undefined]);
+  const calm = duel(["bide"], { foeMoves: ["splash"] });
+  calm.turn("bide"); calm.turn("bide");
+  assert.match(says(calm, "bide"), FAILED, "nothing to give back");
+});
+
+test("Protect, Detect and Endure hold for one turn, less often in a row, and not against everything", () => {
+  for (const move of ["protect", "detect"]) {
+    const d = duel([move], { foeMoves: ["tackle"] });
+    assert.match(says(d, move), /對手的 卡比獸 使出了 撞擊！\n卡比獸 保護了自己！/, move);
+    assert.equal(d.me.hp, d.me.stats[0]);
+    assert.match(says(d, move, () => 0xFFFF), FAILED, "half as likely the second time");
+    assert.match(says(d, move, () => 0xFFFF), /擺出了保護自己的架勢/, "and new after that");
+  }
+  const own = duel(["protect"], { foeMoves: ["swords_dance"] });
+  own.turn("protect");
+  assert.equal(own.it.stages[1], 2);
+  const kick = duel(["jump_kick"], { mine: "shuckle", foe: "ninjask", foeMoves: ["protect"] });
+  assert.match(says(kick, "jump_kick"), /保護了自己！\n壺壺 勁頭過猛，撞到了地面！/);
+  const hold = duel(["endure"], { mine: "zubat", level: 5, foeMoves: ["earthquake", "tackle"] });
+  assert.match(says(hold, "endure"), /超音蝠 挺住了攻擊！/);
+  assert.equal(hold.me.hp, 1);
+});
+
+test("walls, Safeguard and Mist stand for five turns", () => {
+  const taken = (theirs, wall) => { const d = duel(["splash"], { foeMoves: [theirs] }); if (wall) d.battle.mine.fx[wall] = { turns: 5 }; return hitOf(d.turn("splash"), "foe").damage; };
+  for (const [move, theirs, other] of [["reflect", "body_slam", "surf"], ["light_screen", "surf", "body_slam"]]) {
+    assert.ok(Math.abs(taken(theirs, move) - taken(theirs) / 2) <= 2 && taken(other, move) === taken(other), move);
+  }
+  for (const [move, starts, ends] of [["reflect", "物理攻擊", "反射壁消失"], ["light_screen", "特殊攻擊", "光牆消失"], ["safeguard", "神秘之幕", "神秘守護消失"], ["mist", "白霧包圍", "白霧散去"]]) {
+    const d = duel([move, "splash"], { foeMoves: ["splash"] });
+    assert.match(says(d, move), new RegExp(starts), move);
+    assert.match(says(d, move), FAILED);
+    d.turn("splash"); d.turn("splash");
+    assert.match(says(d, "splash"), new RegExp(ends), move);
+    assert.deepEqual(d.battle.mine.fx, {});
+  }
+  const held = (move, theirs) => { const d = duel([move], { mine: "ninjask", foeMoves: [theirs] }); return [says(d, move, LUCKY), d.me]; };
+  let [text, me] = held("safeguard", "stun_spore");
+  assert.ok(/神秘守護的保護/.test(held("safeguard", "toxic")[0]) || me.status === null, text);
+  assert.equal(held("safeguard", "thunder")[1].status, null, "nor by an attack");
+  [text, me] = held("mist", "growl");
+  assert.match(text, /白霧的保護/);
+  assert.deepEqual([me.stages, held("mist", "icy_wind")[1].stages], [stagesOf([]), stagesOf([])]);
+});
+
+test("a substitute takes the hits and keeps most moves away", () => {
+  const d = duel(["substitute", "splash"], { mine: "mewtwo", foeMoves: ["tackle"] }), full = d.me.stats[0];
+  assert.match(says(d, "substitute"), /製造了替身！[^]*的替身承受了攻擊！/);
+  assert.equal(d.me.hp, full - Math.floor(full / 4));
+  assert.match(says(d, "substitute"), FAILED);
+  d.me.now.sub = { hp: 1 };
+  assert.match(says(d, "splash"), /的替身消失了！/);
+  assert.equal(d.me.hp, full - Math.floor(full / 4), "nothing gets past it");
+  const behind = (move, prepare = () => {}) => { const s = duel([move], { foeMoves: ["splash"] }); s.turn(null); s.it.now.sub = { hp: 50 }; prepare(s); return says(s, move, LUCKY); };
+  for (const move of ["growl", "toxic", "leech_seed", "confuse_ray", "mean_look", "yawn", "pain_split", "mimic", "lock_on"]) assert.match(behind(move), FAILED, move);
+  for (const move of ["taunt", "torment", "disable", "encore", "spite", "foresight", "role_play"]) assert.doesNotMatch(behind(move, ({ it }) => { it.ability = "sturdy"; }), FAILED, move);
+  const weak = duel(["substitute"], { foeMoves: ["splash"] });
+  weak.me.hp = Math.floor(weak.me.stats[0] / 4);
+  assert.match(says(weak, "substitute"), FAILED);
+});
+
+test("what drains, waits or counts down", () => {
+  const seed = duel(["leech_seed"], { foeMoves: ["splash"] }), eighth = Math.floor(seed.it.stats[0] / 8);
+  seed.me.hp = 10;
+  assert.match(says(seed, "leech_seed"), /對手的 卡比獸 被種下了種子！\n對手的 卡比獸 的體力被寄生種子奪走了！/);
+  assert.deepEqual([seed.it.hp, seed.me.hp], [seed.it.stats[0] - eighth, 10 + eighth]);
+  assert.match(says(seed, "leech_seed"), FAILED);
+  assert.match(says(duel(["leech_seed"], { foe: "vileplume" }), "leech_seed"), /沒有效果/);
+  const spin = duel(["rapid_spin"], { foeMoves: ["splash"] });
+  spin.me.now.seed = {}; spin.battle.mine.fx.spikes = 2;
+  assert.match(says(spin, "rapid_spin"), /擺脫了寄生種子！\n我方腳下的撒菱消失了！/);
+  const yawn = duel(["yawn", "splash"], { foeMoves: ["splash"] });
+  assert.match(says(yawn, "yawn"), /開始想睡了/);
+  assert.match(says(yawn, "splash"), /對手的 卡比獸 睡著了！/);
+  const wish = duel(["wish", "splash"], { foeMoves: ["splash"] });
+  wish.me.hp = 1;
+  assert.match(says(wish, "wish"), /許下了願望/);
+  assert.match(says(wish, "wish"), /失敗了！[^]*體力回復了！/);
+  assert.equal(wish.me.hp, 1 + Math.floor(wish.me.stats[0] / 2));
+  const root = duel(["ingrain", "splash"], { foeMoves: ["splash"] });
+  root.me.hp = 1;
+  root.turn("ingrain");
+  assert.equal(root.me.hp, 1 + Math.floor(root.me.stats[0] / 16));
+  assert.match(B.heldBy(root.battle), /扎了根/);
+  const song = teams(["perish_song", "splash"]);
+  assert.match(says(song, "perish_song"), /三回合後都會倒下！[^]*的滅亡計數變成 3 了！/);
+  assert.match(says(song, "perish_song"), FAILED);
+  song.turn("splash");
+  assert.match(says(song, "splash"), /卡比獸 的滅亡時刻到了！[^]*倒下了！/);
+  assert.deepEqual([song.me.hp, song.it.hp], [0, 0]);
+  const hex = duel(["curse"], { mine: "gengar", foeMoves: ["splash"] });
+  assert.match(says(hex, "curse"), /對手的 卡比獸 被下了詛咒！\n耿鬼 削減了自己的體力！[^]*對手的 卡比獸 正受到詛咒！/);
+  assert.deepEqual([hex.me.hp, hex.it.hp], [Math.ceil(hex.me.stats[0] / 2), hex.it.stats[0] - Math.floor(hex.it.stats[0] / 4)]);
+});
+
+test("moves that keep the other from doing as it likes", () => {
+  const mine = (theirs, moves = ["tackle", "growl"], more = {}) => { const d = duel(moves, { mine: "ninjask", foeMoves: [theirs], ...more }); return { ...d, can: () => B.movesOf(d.battle).map((move) => MOVES[move]) }; };
+  const disable = mine("disable");
+  assert.match(says(disable, "tackle"), /鐵面忍者 的 撞擊 被封住了！/);
+  assert.deepEqual([disable.can(), B.barredBy(disable.battle, id("tackle")), B.barredBy(disable.battle, id("growl"))], [["growl"], "這招被封住了", null]);
+  disable.it.mon.moves = [id("splash")];
+  const back = Array.from({ length: 5 }, () => says(disable, "growl")).join("\n");
+  assert.match(back, /被封住的招式能用了/);
+  assert.equal(disable.can().length, 2);
+  const encore = mine("encore");
+  assert.match(says(encore, "growl"), /接受了鼓掌/);
+  assert.deepEqual(encore.can(), ["growl"]);
+  const slow = duel(["encore"], { mine: "ninjask", foeMoves: ["tackle", "growl"] });
+  slow.it.now.last = id("growl");
+  assert.equal(MOVES[hitOf(slow.turn("encore"), "foe").move], "growl", "at once, whatever was picked");
+  const taunt = mine("taunt");
+  taunt.turn("growl");
+  assert.deepEqual(taunt.can(), ["tackle"]);
+  assert.match(Array.from({ length: 2 }, () => says(taunt, "tackle")).join(), /不再受到挑釁/);
+  const late = duel(["taunt"], { mine: "ninjask", foeMoves: ["growl"] });
+  assert.match(says(late, "taunt"), /對手的 卡比獸 無法使出 叫聲！/);
+  const torment = mine("torment");
+  torment.turn("tackle");
+  assert.deepEqual(torment.can(), ["growl"]);
+  torment.turn("growl");
+  assert.deepEqual(torment.can(), ["tackle"]);
+  const seal = mine("imprison", ["imprison", "growl"]);
+  assert.match(says(seal, "growl"), /封印了對手也會的招式/);
+  assert.deepEqual(seal.can(), ["growl"]);
+  assert.match(says(duel(["imprison"], { foeMoves: ["splash"] }), "imprison"), FAILED);
+  const spite = mine("spite");
+  spite.turn("tackle");
+  assert.equal(spite.me.pp[0], 35 - 1 - 2);
+  const spent = duel(["tackle"], { foe: "ninjask", foeMoves: ["spite"] });
+  spent.me.now.last = id("tackle"); spent.me.pp = [2];
+  assert.match(says(spent, "tackle"), /撞擊 已經沒有 PP 了！/);
+  for (const move of ["mean_look", "block", "spider_web"]) { const d = mine(move); assert.match(says(d, "tackle"), /無法逃走了/); assert.match(B.heldBy(d.battle), /無法逃走/, move); }
+  const her = mon("snorlax", 50, ["attract"], { pid: 0 }), him = mon("snorlax", 50, ["tackle"], { pid: 0xFE }), pair = (a, b) => { const battle = B.openBattle([a], [b]); return told(battle, () => B.takeTurn(battle, { move: id("attract") }, () => 0)); };
+  const [first, second] = [G.genderOf(her), G.genderOf(him)];
+  assert.notEqual(first, second);
+  const text = Array.from({ length: 2 }, () => pair(her, him)).join();
+  assert.match(text, /對手的 卡比獸 著迷了！/);
+  assert.match(pair(her, her), FAILED);
+  const love = duel(["attract"], { mine: "ninjask", foeMoves: ["tackle"] });
+  love.it.now.love = {};
+  assert.match(says(love, null, () => 0), /對手的 卡比獸 正對對手著迷！\n對手的 卡比獸 因為著迷而無法使出招式！/);
+});
+
+test("moves that take others along", () => {
+  const bond = duel(["destiny_bond", "splash"], { mine: "ninjask", foeMoves: ["tackle"] });
+  bond.me.hp = 1;
+  assert.match(says(bond, "destiny_bond"), /鐵面忍者 倒下了！[^]*對手的 卡比獸 被拖著一起倒下了！/);
+  assert.equal(bond.it.hp, 0);
+  const grudge = duel(["grudge"], { mine: "ninjask", foeMoves: ["tackle"] });
+  grudge.me.hp = 1;
+  assert.match(says(grudge, "grudge"), /怨念讓 對手的 卡比獸 的 撞擊 沒有 PP 了！/);
+  assert.equal(grudge.it.pp[0], 0);
+  const memento = duel(["memento"], { foeMoves: ["splash"] });
+  assert.match(says(memento, "memento"), /耗盡了自己的體力！/);
+  assert.deepEqual([memento.me.hp, memento.it.stages], [0, stagesOf([-2, 0, 0, -2])]);
+  const split = duel(["pain_split"], { foeMoves: ["splash"] });
+  split.me.hp = 10;
+  const half = Math.floor((10 + split.it.hp) / 2);
+  assert.match(says(split, "pain_split"), new RegExp(`平分了體力，剩下 ${half} 點`));
+  assert.deepEqual([split.me.hp, split.it.hp], [half, half]);
+});
+
+test("moves that change who is out, and what waits for them", () => {
+  for (const move of ["roar", "whirlwind"]) {
+    const d = teams([move, "splash"]);
+    assert.match(says(d, move), /對手的 .* 被拖進了戰鬥！/, move);
+    assert.ok(d.battle.foe.out > 0);
+    assert.match(says(duel([move], { foeMoves: ["splash"] }), move), FAILED, "nobody else");
+    const mine = teams(["splash"], [move]);
+    mine.turn("splash");
+    assert.ok(mine.battle.mine.out > 0, "yours, too");
+  }
+  const spikes = teams(["spikes", "roar", "splash"]);
+  for (let i = 0; i < 3; i++) assert.match(says(spikes, "spikes"), /腳下散落著撒菱/);
+  assert.match(says(spikes, "spikes"), FAILED);
+  assert.match(says(spikes, "roar"), /對手的 .* 受到了撒菱的傷害！/);
+  const next = spikes.battle.foe.team[spikes.battle.foe.out];
+  assert.equal(next.hp, next.stats[0] - Math.floor(next.stats[0] / 4));
+  const last = teams(["tackle"]);
+  last.battle.foe.fx.spikes = 1; last.it.hp = 1; last.battle.foe.team[1].hp = 1;
+  last.turn("tackle");
+  assert.equal(last.battle.foe.out, 2, "one that falls to them as it comes in is followed by the next");
+  const pass = teams(["baton_pass", "swords_dance"], ["growl"]);
+  Object.assign(pass.me, { confused: 4 }); pass.me.stages[1] = 4; pass.me.now.sub = { hp: 9 }; pass.me.now.stock = 2;
+  assert.ok(B.passesOn(pass.battle, id("baton_pass")) && !B.passesOn(pass.battle, id("swords_dance")));
+  B.takeTurn(pass.battle, { move: id("baton_pass"), to: 2 }, LUCKY);
+  const heir = pass.battle.mine.team[2];
+  assert.deepEqual([pass.battle.mine.out, heir.stages[1], heir.confused, heir.now.sub, heir.now.stock], [2, 4, 3, { hp: 9 }, undefined]);
+  assert.deepEqual([pass.me.stages, pass.me.confused], [stagesOf([]), 0]);
+  assert.match(says(duel(["baton_pass"], { foeMoves: ["splash"] }), "baton_pass"), FAILED);
+  const theirs = teams(["splash"], ["baton_pass"]);
+  theirs.turn("splash");
+  assert.equal(theirs.battle.foe.out, 1);
+});
+
+test("moves that become others, for this battle only", () => {
+  const before = mon("ditto", 50, ["transform"]), battle = B.openBattle([before, mon("snorlax", 50, ["splash"])], [mon("swampert", 50, ["surf", "protect"])]), [me] = battle.mine.team, [it] = battle.foe.team;
+  it.stages[1] = 2;
+  const { stats } = me, text = told(battle, () => B.takeTurn(battle, { move: id("transform") }, () => 1));
+  assert.match(text, /百變怪 變身成了 巨沼怪！/);
+  assert.deepEqual([me.mon.species, me.mon.moves, me.pp, me.stats, me.types, me.stages, me.ability], ["swampert", it.mon.moves, [5, 5], [stats[0], ...it.stats.slice(1)], it.types, it.stages, it.ability]);
+  B.takeTurn(battle, { move: id("surf") }, () => 1);
+  B.takeTurn(battle, { to: 1 }, ALWAYS);
+  assert.deepEqual([me.mon, me.pp, me.stats, me.types], [before, [9], stats, ["normal"]], "itself again");
+  assert.deepEqual(before.moves, [id("transform")]);
+  const mimic = duel(["mimic", "tackle"], { foeMoves: ["recover", "surf"] });
+  assert.match(says(mimic, "mimic", () => 1), /學會了 自我再生！|但是失敗了/);
+  const copy = duel(["mimic", "tackle"], { mine: "shuckle", foeMoves: ["surf"] });
+  assert.match(says(copy, "mimic"), /壺壺 學會了 衝浪！/);
+  assert.deepEqual([copy.me.mon.moves, copy.me.pp], [[id("surf"), id("tackle")], [5, 35]]);
+  const sketch = duel(["sketch"], { mine: "shuckle", foeMoves: ["surf"] });
+  assert.match(says(sketch, "sketch"), /學會了 衝浪！/);
+  assert.deepEqual([sketch.me.mon.moves, sketch.me.pp], [[id("surf")], [15]]);
+  const calls = (move, theirs, more) => { const d = duel([move], { mine: "shuckle", foeMoves: [theirs], ...more }); return (more?.prepare?.(d), d.turn(move, more?.rand16)).filter(({ by, move: used }) => by === "mine" && used !== undefined).map(({ move: used }) => MOVES[used]); };
+  assert.deepEqual([calls("mirror_move", "surf"), calls("mirror_move", "splash"), calls("nature_power", "splash")], [["mirror_move", "surf"], ["mirror_move"], ["nature_power", "swift"]]);
+  const called = new Set(Array.from({ length: 300 }, (_, seed) => calls("metronome", "splash", { rand16: lcg(seed) })[1]));
+  assert.ok(called.size > 100 && !called.has("metronome") && !called.has(undefined));
+  const talk = duel(["sleep_talk", "surf"], { foeMoves: ["splash"] });
+  assert.match(says(talk, "sleep_talk"), FAILED);
+  ail(talk.me, "sleep", 3);
+  assert.match(says(talk, "sleep_talk"), /正在呼呼大睡！\n卡比獸 使出了 夢話！\n卡比獸 使出了 衝浪！/);
+  assert.deepEqual(talk.me.pp, [8, 15], "only Sleep Talk's PP");
+  const assist = B.openBattle([mon("snorlax", 50, ["assist"]), mon("snorlax", 50, ["surf"])], [mon("snorlax", 50, ["splash"])]);
+  assert.match(told(assist, () => B.takeTurn(assist, { move: id("assist") }, ALWAYS)), /使出了 借助！\n卡比獸 使出了 衝浪！/);
+  const coat = duel(["magic_coat"], { foeMoves: ["toxic"] });
+  assert.match(says(coat, "magic_coat"), /把招式反彈了回去！[^]*對手的 卡比獸 中了劇毒！/);
+  const snatch = duel(["snatch"], { foeMoves: ["swords_dance"] });
+  assert.match(says(snatch, "snatch"), /卡比獸 搶走了對手的招式！/);
+  assert.deepEqual([snatch.me.stages[1], snatch.it.stages[1]], [2, 0]);
+  const types = duel(["conversion", "surf"], { foeMoves: ["splash"] });
+  assert.match(says(types, "conversion"), /變成了水屬性！/);
+  const second = duel(["conversion_2"], { mine: "shuckle", foeMoves: ["surf"] });
+  assert.match(says(second, "conversion_2"), /變成了(水|草|龍)屬性！/);
+  assert.match(says(duel(["camouflage"], { mine: "shuckle", foeMoves: ["splash"] }), "camouflage"), /變成了一般屬性！/);
+  const role = duel(["role_play"], { mine: "ninjask", foe: "swampert", foeMoves: ["splash"] });
+  assert.match(says(role, "role_play"), /特性變成了 激流！/);
+});
+
+test("the rest of the moves", () => {
+  const bell = (move) => { const d = teams([move]); ail(d.me, "burn"); ail(d.battle.mine.team[1], "sleep", 3); assert.match(says(d, move), /狀態都恢復正常了/); return d.battle.mine.team.map(({ status }) => status); };
+  assert.deepEqual([bell("heal_bell"), bell("aromatherapy")], [[null, null, null], [null, null, null]]);
+  const refresh = duel(["refresh"], { foeMoves: ["splash"] });
+  assert.match(says(refresh, "refresh"), FAILED);
+  ail(refresh.me, "toxic");
+  assert.match(says(refresh, "refresh"), /的狀態恢復正常了/);
+  const crits = duel(["focus_energy", "slash"], { foeMoves: ["splash"] });
+  crits.turn("focus_energy");
+  assert.ok(hitOf(crits.turn("slash", () => 2)).crit, "one in three with Slash");
+  const lock = duel(["lock_on", "zap_cannon"], { foeMoves: ["splash"] });
+  lock.turn("lock_on");
+  assert.equal(hitOf(lock.turn("zap_cannon", () => 99)).missed, false);
+  for (const move of ["foresight", "odor_sleuth"]) {
+    const d = duel([move, "tackle"], { foe: "gengar", foeMoves: ["splash"] });
+    assert.match(says(d, move), /被識破了/);
+    assert.equal(hitOf(d.turn("tackle")).effect, 1, move);
+  }
+  const damage = (move, prepare) => { const d = tank(duel([move], { foeMoves: ["splash"] })); prepare(d); return hitOf(d.turn(move, () => 14)).damage; };
+  assert.ok(Math.abs(damage("thunderbolt", ({ it }) => { it.now.mud = {}; }) - damage("thunderbolt", () => {}) / 2) <= 2);
+  assert.ok(Math.abs(damage("ember", ({ me }) => { me.now.wet = {}; }) - damage("ember", () => {}) / 2) <= 2);
+  assert.ok(Math.abs(damage("thunderbolt", ({ me }) => { me.now.charged = { turns: 2 }; }) - 2 * damage("thunderbolt", () => {})) <= 2);
+  for (const [move, line] of [["mud_sport", /電屬性招式的威力減弱了/], ["water_sport", /火屬性招式的威力減弱了/], ["charge", /開始充電了/], ["follow_me", /引人注目/], ["splash", /什麼也沒有發生/],
+    ["teleport", FAILED], ["helping_hand", FAILED], ["trick", FAILED], ["recycle", FAILED]]) assert.match(says(duel([move], { foeMoves: ["splash"] }), move), line, move);
+});
+
+test("random battles with every move there is end with everything in range and in words", () => {
+  const items = Object.keys(R.ITEMS).filter(R.forBattle), used = new Set(), told = new Set();
+  for (let seed = 1; seed <= 2500; seed++) {
     const rand16 = lcg(seed), any = (list) => list[rand16() % list.length];
-    const party = (n) => Array.from({ length: n }, () => mon(any(POKEDEX), 5 + rand16() % 60, [...new Set([any(attacks), any(attacks), any(status), any(status)])]));
-    const battle = B.openBattle(party(3), party(3)), before = JSON.stringify([battle.mine, battle.foe].map(({ team }) => team.map(({ mon: one }) => one))), stock = Object.fromEntries(items.map((item) => [item, 2]));
+    const party = (n) => Array.from({ length: n }, () => mon(any(POKEDEX), 5 + rand16() % 60, [...new Set([any(MOVES), any(MOVES), any(MOVES), any(MOVES)])], { pid: rand16() * 0x10000 + rand16() }));
+    const parties = [party(3), party(3)], before = JSON.stringify(parties), battle = B.openBattle(...parties), stock = Object.fromEntries(items.map((item) => [item, 2]));
     let turns = 0;
     for (; B.wonBattle(battle) == null; turns++) {
       assert.ok(turns < 3000, `seed ${seed} never ends`);
@@ -769,17 +1099,18 @@ test("random battles with all of them end with everything in range", () => {
       const shown = B.onField(battle);
       for (const { hp, stats: [full], pp, mon: one, stages, status: ill, confused } of [...battle.mine.team, ...battle.foe.team]) {
         assert.ok(Number.isInteger(hp) && hp >= 0 && hp <= full && (hp || !ill) && confused >= 0 && confused <= 5);
-        pp.forEach((left, i) => assert.ok(Number.isInteger(left) && left >= 0 && left <= MOVE_STATS[one.moves[i]][3]));
+        assert.equal(pp.length, one.moves.length);
+        pp.forEach((left, i) => assert.ok(Number.isInteger(left) && left >= 0 && left <= MOVE_STATS[one.moves[i]][3], `seed ${seed}: ${one.moves.map((move) => MOVES[move])} ${pp} after ${rounds.map(({ what, move, on, by }) => `${what ?? MOVES[move]} ${on ?? by}`)}`));
         assert.ok(stages.every((n) => Number.isInteger(n) && Math.abs(n) <= 6));
       }
       assert.ok(shown.foe || B.wonBattle(battle) != null, "a foe is out until it is over");
     }
-    assert.equal(JSON.stringify([battle.mine, battle.foe].map(({ team }) => team.map(({ mon: one }) => one))), before);
+    assert.equal(JSON.stringify(parties), before);
   }
-  assert.deepEqual(status.filter((move) => !used.has(move)), [], "each was played");
-  assert.deepEqual([...told].sort(), ["again", "avoids", "clear", "copy", "cost", "drains", "ends confusion", "ends freeze", "ends paralysis", "ends sleep", "ends trap", "ends uproar", "heals", "hurts burn", "hurts confusion", "hurts crash",
-    "hurts future", "hurts hail", "hurts poison", "hurts recoil", "hurts sand", "hurts toxic", "hurts trap", "idle", "item", "lingers confusion", "lingers uproar", "stage", "starts burn", "starts confusion", "starts freeze", "starts future", "starts paralysis",
-    "starts poison", "starts rage", "starts sleep", "starts toxic", "starts trap", "starts uproar", "stops flinch", "stops freeze", "stops paralysis", "stops sleep", "times", "weather"]);
+  assert.deepEqual(MOVES.filter((move) => !used.has(move)), [], "each of the 339 was played");
+  const phases = Object.entries(B.AILMENTS).flatMap(([key, words]) => ["starts", "stops", "lingers", "hurts", "ends"].filter((phase) => words[phase]).map((phase) => `${phase} ${key}`));
+  assert.deepEqual([...told].sort(), [...phases, "ability", "again", "avoids", "barred", "becomes", "bell", "bounces", "center", "clear", "copy", "cost", "cured", "drains", "grudge", "heals", "idle", "item", "learns", "perish", "shares",
+    "snatches", "spent", "spite", "stage", "stock", "times", "types", "weather"].sort(), "every line is told, and nothing else");
 });
 
 test("a challenge settles on the roster as it is by then", () => {

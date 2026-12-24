@@ -16,7 +16,7 @@ export const LEGEND_BALLS = 10; // throws before a legendary leaves
 const LEGEND_LEVEL = 50, LEGEND_ODDS = 40;
 const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
 
-const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具", BALL = "捕捉道具";
+const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具", BALL = "捕捉道具", BATTLE = "對戰用";
 const vitamin = (name, stat) => ({ name, kind: MEDICINE, stat, weight: 4, text: "努力值 +10（上限 100）" });
 const stone = (name) => ({ name, kind: STONE, weight: 3, text: "讓特定寶可夢進化" });
 const tradeItem = (name) => ({ name, kind: HELD, weight: 1, text: "攜帶後搭配連接線進化" });
@@ -35,10 +35,16 @@ export const ITEMS = Object.freeze({
   everstone: { name: "不變之石", kind: HELD, weight: 1, text: "攜帶時不會進化" },
   kings_rock: tradeItem("王者之證"), metal_coat: tradeItem("金屬膜"), dragon_scale: tradeItem("龍之鱗片"),
   up_grade: tradeItem("升級資料"), deep_sea_tooth: tradeItem("深海之牙"), deep_sea_scale: tradeItem("深海鱗片"),
+  super_potion: { name: "好傷藥", kind: BATTLE, weight: 6, heal: 50, text: "回復 50 點體力" },
+  hyper_potion: { name: "厲害傷藥", kind: BATTLE, weight: 3, heal: 200, text: "回復 200 點體力" },
+  full_heal: { name: "萬靈藥", kind: BATTLE, weight: 3, cure: true, text: "治好異常狀態與混亂" },
+  revive: { name: "活力碎片", kind: BATTLE, weight: 3, revive: true, text: "讓倒下的寶可夢回復一半體力" },
+  elixir: { name: "ＰＰ多項小補劑", kind: BATTLE, weight: 2, pp: 10, text: "全部招式的 PP 各回復 10" },
   master_ball: { name: "大師球", kind: BALL, weight: 0, text: "到「野生」丟出，必定抓到" }, // a prize, never found
 });
 export const itemName = (key) => ITEMS[key]?.name ?? key;
-export const forMon = (key) => ITEMS[key].kind !== BALL;
+export const forBattle = (key) => ITEMS[key].kind === BATTLE;
+export const forMon = (key) => ITEMS[key].kind !== BALL && !forBattle(key);
 export const itemsText = (items) => Object.entries(items).map(([key, n]) => `${itemName(key)} ×${n}`).join("、");
 /** What the Pokédex pays when you have caught `need` species, each once. */
 export const MILESTONES = Object.freeze([
@@ -416,6 +422,8 @@ export const claimPrize = (roster, need, at) => edit(roster, (r) => {
 });
 
 const spend = (r, key) => { if (--r.items[key] <= 0) delete r.items[key]; };
+/** One less of an item for battles; battle.js says what it does. */
+export const useUp = (roster, key) => edit(roster, (r) => forBattle(key) && r.items[key] > 0 ? spend(r, key) : false);
 /** Use an item, or give a held one. Returns the same roster when it would have no effect. */
 export function applyItem(roster, id, key, { at, hour }) {
   const item = ITEMS[key], ctx = { evolved: [] };

@@ -6,6 +6,7 @@
 import { STAT_LABELS, moveLabel, statsOf } from "./growth.js";
 import { MOVE_STATS, TYPE_CHART } from "./editions/battle-data.js";
 import { monLabel, monTypes } from "./editions/pokedex.js";
+import { ITEMS } from "./roster.js";
 
 export const TURN_CAP = 200;
 const PHYSICAL = new Set(["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel"]);
@@ -116,7 +117,7 @@ export function openBattle(mine, foes) {
   const side = (list) => ({ out: 0, team: list.flatMap((mon, slot) => {
     if (mon.egg) return [];
     const stats = statsOf(mon);
-    return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0], pp: mon.moves.map((move) => MOVE_STATS[move]?.[3] ?? 0), status: null, ...unbent() }];
+    return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0], pp: mon.moves.map(fullPp), status: null, ...unbent() }];
   }) });
   return { mine: side(mine), foe: side(foes) };
 }
@@ -133,6 +134,14 @@ export function movesOf({ mine }) {
 /** Whether yours has fainted, so the next thing to do is to send another. */
 export const mustSwitch = ({ mine }) => up(mine).hp === 0;
 
+const fullPp = (move) => MOVE_STATS[move]?.[3] ?? 0;
+/** Whether an item of ITEMS would do anything for yours at place `at`. */
+export function helps({ mine: { team } }, item, at) {
+  const { heal, cure, revive } = ITEMS[item], { mon, hp, stats, status, confused, pp } = team[at];
+  if (revive || !hp) return !!revive && !hp;
+  return heal ? hp < stats[0] : cure ? !!status || confused > 0 : mon.moves.some((move, i) => pp[i] < fullPp(move));
+}
+
 /** Who is out, as beatsOf() takes it. */
 export function onField(battle) {
   const shown = (who) => who.hp ? { ...lookOf(who), was: who.hp } : null;
@@ -144,14 +153,14 @@ export const opening = ({ mine, foe }) => [sent("foe", up(foe)), sent("mine", up
 
 /**
  * One turn, which changes `battle`: yours uses `move` (null for Struggle), or `to`, a place in your team, comes in, which
- * takes your turn unless the last one fainted. The foe uses its best move, and its next one comes in when one faints.
+ * takes your turn unless the last one fainted, or you use `item` on `to`, one it helps. The foe uses its best move, and its next one comes in when one faints.
  * Returns the rounds, in order: { by: "mine" | "foe", species, slot, move, damage, effect, missed, target, targetSlot,
  * hp, maxHp, fainted } for an attack, hp the target's after the hit; { by, species, slot, move, missed, failed } for a
  * status move; { sent: true, by, mon, hp, maxHp, status } for one that comes in; and { what, on, … }, a key of SAYS or of
  * an ailment and whom it happens to, for everything else, `hp` what it has then. `by`, `slot` and `fainted` are there
  * whatever makes one faint: who was out against it.
  */
-export function takeTurn(battle, { move = null, to = null }, rand16) {
+export function takeTurn(battle, { move = null, to = null, item = null }, rand16) {
   const { mine, foe } = battle, rounds = [];
   const send = (by, at) => {
     const last = up(battle[by]);
@@ -221,9 +230,19 @@ export function takeTurn(battle, { move = null, to = null }, rand16) {
     if (does.copy) { user.stages = [...target.stages]; tell("copy", on); }
   };
   const theirs = () => act("foe", choose(up(foe), up(mine)));
+  const treat = () => {
+    const who = mine.team[to], { heal, cure, revive, pp } = ITEMS[item], before = who.hp;
+    if (heal || revive) who.hp = Math.min(who.stats[0], who.hp + (heal ?? part(who, 2)));
+    if (cure) { who.status = null; who.confused = 0; }
+    if (pp) who.pp = who.pp.map((left, i) => Math.min(fullPp(who.mon.moves[i]), left + pp));
+    tell("item", "mine", { item, species: who.mon.species, healed: who.hp - before, ...(to === mine.out ? { hp: who.hp, status: who.status?.kind ?? null } : {}) });
+  };
   const ours = () => act("mine", move);
   let order = ["mine", "foe"];
-  if (to != null) {
+  if (item != null) {
+    treat();
+    theirs();
+  } else if (to != null) {
     const free = mustSwitch(battle);
     send("mine", to);
     if (free) return rounds;
@@ -255,6 +274,7 @@ export function fight(mine, foes, rand16) {
 const SAYS = {
   stage: ({ stat, steps, up }, name) => `${name} 的${STAT_NAMES[stat]}${steps ? ["", "", "大幅"][Math.abs(steps)] ?? "極大幅" : "已經無法再"}${up ? "提高" : "降低"}了！`,
   cost: (_, name) => `${name} 削減了自己的體力！`,
+  item: ({ item, species, healed }) => `對 ${monLabel(species)} 使用了 ${ITEMS[item].name}！${ITEMS[item].cure ? "狀態恢復正常了！" : ITEMS[item].pp ? "招式的 PP 回復了！" : `體力回復了 ${healed} 點！`}`,
   heals: (_, name) => `${name} 的體力回復了！`,
   clear: () => "雙方的能力變化都消失了！",
   copy: (_, name) => `${name} 複製了對手的能力變化！`,
@@ -280,7 +300,7 @@ export function beatsOf({ rounds, won, out: before }, title, moveMs) {
   const falls = (side) => { beat("faint", 1000, `${nameOf(side)} 倒下了！`, { by: side, fallen: out[side].mon.species }); out[side] = null; };
   if (!before) beat("intro", 1700, `${title} 要求對戰！`);
   for (const round of rounds) {
-    const { by, move, missed, failed, effect, fainted, hp, what, on, ailment } = round, other = OTHER[by];
+    const { by, move, missed, failed, effect, fainted, hp, what, on, ailment, status } = round, other = OTHER[by];
     if (round.sent) {
       if (out[by]) beat("back", 800, `${nameOf(by)}，回來吧！`, { by });
       out[by] = { mon: round.mon, hp, was: hp, maxHp: round.maxHp, status: round.status };
@@ -289,6 +309,7 @@ export function beatsOf({ rounds, won, out: before }, title, moveMs) {
     }
     if (what) {
       if (hp != null) out[on].hp = hp;
+      if (status !== undefined) out[on].status = status;
       if (AILMENTS[ailment]?.label && what !== "hurts") out[on].status = what === "ends" ? null : ailment;
       beat(what === "hurts" ? "hit" : "say", 1100, SAYS[what]?.(round, nameOf(on)) ?? `${nameOf(on)} ${AILMENTS[ailment][what]}`, { by, round });
       if (fainted) falls(on);

@@ -419,6 +419,19 @@ test("a Master Ball always catches, is used up only when thrown, and is never fo
   const rand16 = lcg(5);
   for (let i = 0; i < 1500; i++) found = R.battleInGrass(found, { by: "1", foe: { species: "zigzagoon", level: 2, ball: "poke" } }, envAt(START, { rand16 })).roster;
   assert.ok(Object.keys(found.items).length > 15 && !found.items.master_ball);
+  for (const key of BATTLE_ITEMS) assert.ok(found.items[key] > 0, `${key} is found like any other`);
+});
+
+const BATTLE_ITEMS = ["super_potion", "hyper_potion", "full_heal", "revive", "elixir"];
+test("items for battles can't be given to a Pokémon, and are used up one at a time", () => {
+  assert.deepEqual(Object.keys(R.ITEMS).filter(R.forBattle), BATTLE_ITEMS);
+  const own = { ...starter(), items: { revive: 2, rare_candy: 1 } };
+  for (const key of BATTLE_ITEMS) assert.equal(R.applyItem({ ...own, items: { [key]: 1 } }, "1", key, { at: START, hour: 15 }).roster.mons[1].item, null);
+  assert.equal(R.applyItem(own, "1", "revive", { at: START, hour: 15 }).roster, own);
+  const one = R.useUp(own, "revive"), none = R.useUp(one, "revive");
+  assert.deepEqual([own.items.revive, one.items, none.items], [2, { revive: 1, rare_candy: 1 }, { rare_candy: 1 }]);
+  assert.equal(R.useUp(none, "revive"), none);
+  assert.equal(R.useUp(own, "rare_candy"), own, "not one for battles");
 });
 
 test("each Pokédex milestone pays once, also for species caught before milestones existed", () => {

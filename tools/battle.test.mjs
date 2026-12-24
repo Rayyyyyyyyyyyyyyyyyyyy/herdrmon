@@ -462,6 +462,29 @@ test("healing moves give half the HP back, Rest all of it asleep, and none at fu
   }
 });
 
+test("an item works on anyone in the party, costs the turn, and isn't offered where it does nothing", () => {
+  const open = () => { const battle = B.openBattle([mon("snorlax", 50, ["tackle", "growl"]), mon("snorlax", 50, ["tackle"])], [mon("shuckle", 50, ["tackle"])]); return { battle, me: battle.mine.team[0], other: battle.mine.team[1] }; };
+  const use = ({ battle }, item, to) => { assert.ok(B.helps(battle, item, to), item); return told(battle, () => B.takeTurn(battle, { item, to }, ALWAYS)); };
+  const fresh = open(), full = fresh.me.stats[0];
+  for (const item of Object.keys(R.ITEMS).filter(R.forBattle)) assert.ok(!B.helps(fresh.battle, item, 0) && !B.helps(fresh.battle, item, 1), item);
+  const heal = (item, hp) => { const d = open(); d.other.hp = hp; const text = use(d, item, 1); assert.match(text, /對手的 壺壺 使出了 撞擊/); assert.ok(d.me.hp < full && d.battle.mine.out === 0); return [d.other.hp, /體力回復了 (\d+) 點/.exec(text)[1]]; };
+  assert.deepEqual([heal("super_potion", 10), heal("hyper_potion", 10), heal("hyper_potion", full - 20)], [[60, "50"], [210, "200"], [full, "20"]]);
+  const down = open();
+  down.other.hp = 0;
+  assert.ok(!B.helps(down.battle, "super_potion", 1) && !B.helps(down.battle, "revive", 0));
+  use(down, "revive", 1);
+  assert.equal(down.other.hp, Math.floor(full / 2));
+  const sick = open();
+  ail(sick.me, "sleep", 4); sick.me.confused = 4;
+  const out = B.onField(sick.battle), before = out.mine.status, beats = B.beatsOf({ rounds: B.takeTurn(sick.battle, { item: "full_heal", to: 0 }, ALWAYS), won: null, out }, "", () => 900);
+  assert.match(beats[0].text, /^對 卡比獸 使用了 萬靈藥！狀態恢復正常了！$/);
+  assert.deepEqual([before, beats[0].mine.status, sick.me.status, sick.me.confused], ["sleep", null, null, 0]);
+  const spent = open();
+  spent.me.pp = [0, 35];
+  use(spent, "elixir", 0);
+  assert.deepEqual(spent.me.pp, [10, 40], "ten each, up to the most it has");
+});
+
 test("whatever makes a foe faint pays the one who was out, and both may faint in one turn", () => {
   const start = own(60), leader = L.LEAGUE[0], play = (prepare, rand16) => {
     const battle = L.startChallenge(start, "roxanne"), it = battle.foe.team[0];

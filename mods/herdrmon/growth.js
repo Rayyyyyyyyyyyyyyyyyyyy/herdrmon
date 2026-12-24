@@ -44,6 +44,8 @@ export function expRatio(mon) {
   return Math.min(1, Math.max(0, (mon.exp - from) / (to - from)));
 }
 
+/** How the later games' judge rates an IV. */
+export const ivGrade = (iv) => iv === 31 ? "最棒" : iv === 30 ? "了不起" : iv > 25 ? "非常好" : iv > 15 ? "相當好" : iv ? "一般般" : "也許不行";
 export const natureOf = (mon) => mon.pid % 25;
 /** Which stats a nature raises and lowers (indexes 1–5), or null for a neutral one. */
 export function natureEffect(nature) {

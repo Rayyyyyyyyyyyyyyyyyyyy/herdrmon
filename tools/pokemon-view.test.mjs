@@ -16,11 +16,11 @@ import * as Dex from "../mods/herdrmon/editions/pokedex.js";
 import * as Names from "../mods/herdrmon/editions/names.js";
 import { MOVE_STATS } from "../mods/herdrmon/editions/battle-data.js";
 import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
-import { MOVE_TEXT } from "../mods/herdrmon/editions/move-text.js";
+import { ABILITY_TEXT, MOVE_TEXT } from "../mods/herdrmon/editions/move-text.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 
 // Each file keeps its own names, as a module does, and hands its exports to the next one.
-const code = ["battle-scene.js", "battle-menu.js", "party-menu.js", "pc.js", "pokemon.js"].map((file) => {
+const code = ["battle-scene.js", "battle-menu.js", "party-menu.js", "pc.js", "summary-screen.js", "pokemon.js"].map((file) => {
   const source = readFileSync(new URL(`../mods/herdrmon/${file}`, import.meta.url), "utf8").replace(/^import [\s\S]*?;\n/gm, "").replace("export default class", "export const Pokemon = class");
   const names = [...source.matchAll(/^export (?:const|function) (\w+)/gm)].map(([, name]) => name);
   return `(() => {\n${source.replace(/^export /gm, "")}\nObject.assign(globalThis, { ${names.join(", ")} });\n})();`;
@@ -43,6 +43,7 @@ function div() {
   } });
   return node;
 }
+const path = () => { const p = { add_polygon: (points) => { p.points = points; return p; }, build: () => p }; return p; }, PathBuilder = { fill: path, stroke: path };
 const flatten = (node) => !node?.kids ? [] : [node, ...node.kids.flatMap(flatten)];
 const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join(" ");
 
@@ -51,7 +52,7 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, ABILITY_TEXT, PathBuilder, window: { paint_path: ({ points }) => div().points(points) }, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species ?? mon), clip: (v) => v, front: (_X, species) => div().child(species),
     effect: (_X, key, id) => div().id(id).child(key), renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -140,7 +141,7 @@ test("the PC is the game's Box: thirty icons on its wallpaper, with everything e
   assert.match(f.tip("hm-mon-b-67"), /^超音蝠 [♂♀] Lv 67$/);
   assert.equal(f.tip("hm-mon-b-69"), "蛋 · 還要 4 個任務");
   assert.equal(textOf(f.find("hm-mon-b-67")), "zubat", "just the picture");
-  assert.match(textOf(f.find("hm-mon-summary")), /^蛋/, "the first of the Box until you pick one");
+  assert.match(textOf(f.find("hm-mon-summary")), / 蛋 .*再完成 \d+ 個任務/, "the first of the Box until you pick one");
   assert.equal(wallpaper(), "forest");
   f.click("hm-mon-prev");
   assert.match(f.text(), /盒子 3 \/ 3/, "round from the first to the last");
@@ -376,6 +377,7 @@ test("a move's tooltip has its type, power, accuracy and text, also when one has
   const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);
   const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "disable", "swift", "swords_dance"].map(move), learn: [], ...extra } } } });
   const f = withMoves();
+  f.click("hm-mon-sheet-moves");
   assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75 · PP 20\n將長長的尾巴/);
   assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 55 · PP 20\n/);
   assert.match(f.tip("hm-mon-move-2"), /命中 必中/);
@@ -387,6 +389,7 @@ test("a move's tooltip has its type, power, accuracy and text, also when one has
 test("a click on a move lists what can take its place, and a click there changes it", () => {
   const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key), known = ["pound", "leer"].map(move);
   const f = fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], level: 20, moves: known, learn: [] } } } }), moves = () => [...f.state.own.mons[id].moves];
+  f.click("hm-mon-sheet-moves");
   assert.ok(!f.find("hm-mon-pool-tm"));
   f.click("hm-mon-move-0");
   assert.match(f.text(), /把 拍擊 換成：.*升級學會的.*招式機/);
@@ -402,6 +405,81 @@ test("a click on a move lists what can take its place, and a click there changes
   assert.deepEqual(moves(), ["solar_beam", "leer", "pound"].map(move), "＋ fills a free slot");
   f.state.own = { ...f.state.own, mons: { [id]: { ...f.state.own.mons[id], learn: [move("slam")] } } };
   assert.ok(!f.find("hm-mon-move-0"), "the one it wants to learn comes first");
+});
+
+/** 班基拉斯 in the first place of the party, with `extra`. */
+const tyranitar = (extra = {}) => {
+  const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);
+  const mon = { ...Growth.makeMon({ id, species: "tyranitar", level: 67, how: "wild", at: NOON }, lcg(4)), exp: Growth.expAt("tyranitar", 67) + 100, met: { how: "wild", at: NOON, level: 6 },
+    pid: 21, ivs: [31, 30, 26, 16, 1, 0], evs: [79, 126, 100, 92, 51, 62], friendship: 255, item: null, moves: ["bite", "rock_slide", "earthquake", "crunch"].map(move), learn: [], ...extra };
+  return { ...own, mons: { ...own.mons, [id]: mon } };
+};
+const summaryOf = (f) => textOf(f.find("hm-mon-summary"));
+
+test("the summary has the game's three pages, and the page stays for the next Pokémon", () => {
+  const own = tyranitar(), other = { ...Growth.makeMon({ id: "2", species: "ditto", level: 9, how: "egg", at: NOON }, lcg(5)), item: "leftovers" };
+  const f = fixture({ own: { ...own, team: [...own.team, "2"], mons: { ...own.mons, 2: other }, nextId: 3 } }), needs = Growth.expAt("tyranitar", 68) - Growth.expAt("tyranitar", 67) - 100;
+  assert.match(summaryOf(f), /寶可夢資訊 .*No\.248 .*班基拉斯 Lv 67 [♂♀] 狀態 正常 .*蛋群\/怪獸 屬性\/ 岩石 惡 揚沙 出場時，會把天氣變為沙暴。 +個性溫順。 野外捕捉，當時 Lv 6。 2026\/12\/24/);
+  f.click("hm-mon-sheet-next");
+  const stats = Growth.statsOf(own.mons[own.team[0]]);
+  assert.match(summaryOf(f), new RegExp(`寶可夢能力 .*沒有 255 / 255 HP ${stats[0]} 攻擊 ${stats[1]} 防禦↓ ${stats[2]} 特攻 ${stats[4]} 特防↑ ${stats[5]} 速度 ${stats[3]} 目前經驗值 ${own.mons[own.team[0]].exp} 距離升級 ${needs}`));
+  f.click("hm-mon-t-2");
+  assert.match(summaryOf(f), /寶可夢能力 .*百變怪 Lv 9 +狀態 .*吃剩的東西/, "no gender, and what it holds");
+  f.click("hm-mon-a-take");
+  assert.equal(f.state.own.mons[2].item, null);
+  f.click("hm-mon-sheet-prev");
+  assert.match(summaryOf(f), /從蛋孵化/);
+  f.click("hm-mon-sheet-prev");
+  assert.match(summaryOf(f), /對戰招式/, "round to the last page");
+});
+
+test("the page of the moves describes the one pointed at, and is where a new one is decided", () => {
+  const f = fixture({ own: tyranitar() }), move = (key) => MOVES.indexOf(key);
+  f.click("hm-mon-sheet-moves");
+  assert.match(summaryOf(f), /威力 命中 60 100 .*惡 咬住 PP 25 岩石 岩崩 PP 10 地面 地震 PP 10 惡 咬碎 PP 15/);
+  f.hover("hm-mon-move-1");
+  assert.match(summaryOf(f), /威力 命中 75 90 /);
+  const g = fixture({ own: tyranitar({ learn: [move("swords_dance")] }) });
+  assert.match(summaryOf(g), /對戰招式 .*威力 命中 — 必中 .*劍舞 PP 30.*想學 劍舞/, "shown at once, with the new one described");
+  assert.ok(!g.can("hm-mon-move-new"));
+  g.click("hm-mon-a-mv-2");
+  const mon = g.state.own.mons[g.state.own.team[0]];
+  assert.deepEqual([[...mon.moves], [...mon.learn]], [["bite", "rock_slide", "swords_dance", "crunch"].map(move), []]);
+});
+
+test("the summary marks a shiny one, Pokérus and the last level, and an egg has one page", () => {
+  const f = fixture({ own: tyranitar({ shiny: true, level: 100, exp: Growth.expAt("tyranitar", 100), pokerus: { until: NOON + 1 } }) });
+  assert.match(summaryOf(f), /班基拉斯 ★ Lv 100 .*寶可病毒/);
+  f.click("hm-mon-sheet-skills");
+  assert.match(summaryOf(f), /距離升級 已滿級/);
+  assert.equal(f.find("hm-mon-exp").props.w, 0);
+  f.state.now = NOON + 2;
+  assert.match(summaryOf(f), /病毒痊癒/);
+  const egg = fixture({ own: tyranitar({ egg: 4 }) });
+  assert.match(summaryOf(egg), /寶可夢資訊 .*再完成 4 個任務就會孵化/);
+  assert.ok(!egg.can("hm-mon-sheet-next") && !egg.find("hm-mon-chart"));
+});
+
+test("the summary is drawn over the game's pages, and in plain colours by art baked before them", () => {
+  const f = fixture({ own: tyranitar() }), pictures = () => f.ids("art/summary/");
+  assert.deepEqual(pictures(), []);
+  f.X.art.summary = { pages: { info: "summary/info.png", skills: "summary/skills.png", moves: "summary/moves.png" }, types: { rock: "summary/type-rock.png", dark: "summary/type-dark.png", ground: "summary/type-ground.png" } };
+  assert.deepEqual(pictures(), ["info", "type-rock", "type-dark"].map((name) => `art/summary/${name}.png`));
+  f.click("hm-mon-sheet-skills");
+  assert.deepEqual(pictures(), ["art/summary/skills.png"]);
+});
+
+test("the hexagon has a grade at every corner, and its shape reaches a corner with an IV of 31", () => {
+  const f = fixture({ own: tyranitar() }), grade = (stat) => textOf(f.find(`hm-mon-grade-${stat}`));
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(grade), ["HP 最棒 個體 31 · 努力 79", "攻擊 了不起 個體 30 · 努力 126", "防禦↓ 非常好 個體 26 · 努力 100",
+    "速度 相當好 個體 16 · 努力 92", "特攻 一般般 個體 1 · 努力 51", "特防↑ 也許不行 個體 0 · 努力 62"]);
+  assert.deepEqual([29, 25, 15].map(Growth.ivGrade), ["非常好", "相當好", "一般般"]);
+  // The hexagon itself comes first, the IVs last; from the top clockwise, Special Defense is the fifth.
+  const shapes = f.find("hm-mon-chart").kids.map((kid) => kid.props.points).filter((points) => points?.length === 6), [whole, ivs] = [shapes[0], shapes.at(-1)];
+  assert.deepEqual(ivs[0], whole[0]);
+  const middle = [0, 1].map((axis) => (whole[0][axis] + whole[3][axis]) / 2);
+  assert.ok(ivs[4].every((value, axis) => Math.abs(value - middle[axis]) < 1e-9), "0 is the middle");
+  assert.ok(whole[1][0] > middle[0] && whole[1][1] < middle[1], "Attack is at the upper right");
 });
 
 test("Master Balls show beside each foe while you have one, and milestones are collected in the Pokédex", () => {

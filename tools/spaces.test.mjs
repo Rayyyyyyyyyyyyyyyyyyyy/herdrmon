@@ -3642,9 +3642,9 @@ test("Sanctuary model filters, groups, and navigates spatially without changing 
   assert.deepEqual(M.groupSanctuary(herd, "space").map((g) => [g.label, g.people.length]), [["s1", 2], ["s2", 1]]);
   assert.deepEqual(M.groupSanctuary(herd, "town").map((g) => g.label), ["LITTLEROOT", "OLDALE"]);
   // A place of 640 px, 192 px into a map of 1024: the filler around it shows only when the view is larger.
-  assert.deepEqual([200, 500, 900].map((focus) => M.cameraOn(focus, 500, [192, 640], 1024)), [192, 250, 332]);
-  assert.equal(M.cameraOn(200, 800, [192, 640], 1024), 112);
-  assert.equal(M.cameraOn(200, 1200, [192, 640], 1024), -88);
+  assert.deepEqual([200, 500, 900].map((focus) => Field.cameraOn(focus, 500, [192, 640], 1024)), [192, 250, 332]);
+  assert.equal(Field.cameraOn(200, 800, [192, 640], 1024), 112);
+  assert.equal(Field.cameraOn(200, 1200, [192, 640], 1024), -88);
   const spots = { a: { x: 1, y: 1 }, b: { x: 5, y: 1 }, c: { x: 1, y: 5 } };
   assert.equal(M.spatialNeighbor("a", "right", herd, spots), "b");
   assert.equal(M.spatialNeighbor("a", "down", herd, spots), "c");

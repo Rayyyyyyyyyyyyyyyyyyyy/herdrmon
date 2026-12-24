@@ -35,7 +35,7 @@ import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, roamHomes, standingTile, strollAt, strollFoeSpot } from "./field.js";
+import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, roamHomes, standingTile, strollAt, strollFoeSpot } from "./field.js";
 import { ROADS_KEY, dayOf, fieldMapOf, landPool, moveToRoad, outbreakOn, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -1110,8 +1110,7 @@ export default class World {
     const [x, y] = (town.walk ?? []).reduce((best, tile) => !best || distance(tile) < distance(best) ? tile : best, null) ?? [centerX, centerY];
     const z = Number(settings()?.zoom) || 1, vw = this.size.width / z, vh = this.size.height / z;
     const mw = town.w * T, mh = town.h * T;
-    const camX = Math.round(mw <= vw ? (mw - vw) / 2 : Math.max(0, Math.min(mw - vw, x * T - vw / 2)));
-    const camY = Math.round(mh <= vh ? (mh - vh) / 2 : Math.max(0, Math.min(mh - vh, y * T - vh / 2)));
+    const camX = cameraOn(x * T, vw, [ox * T, w * T], mw), camY = cameraOn(y * T, vh, [oy * T, h * T], mh);
     this.evoPeople = [person];
     this.ensureAnimTicker(cx);
     const box = this.evolutionBox(now);
@@ -2020,14 +2019,12 @@ export default class World {
     const facing = !!(target && playerState?.mode === "idle" && !frame && !walkTo && !flyingInAddrs.has(target.address)
       && playerState.face === faceToward(playerState.x, playerState.y, targetSpot.x, targetSpot.y));
 
-    // Camera: on the focused person (or target), else the middle of the town; never past the map's edge.
+    // Camera: on the focused person (or target), else the middle of the town; never past the town's edge.
     const me = target;
     const [ox, oy, tw, th] = town.town;
     const at = frame && playerState?.mode === "run" ? playerState
       : frame?.cameraTile
       ?? walkTo ?? (this.demo && !this.demoSelectedAddr ? { x: 33, y: 20 } : (me && spots[me.address]) ? spots[me.address] : { x: ox + tw / 2, y: oy + th / 2 });
-    const camX = mw <= vw ? Math.round((mw - vw) / 2) : Math.round(Math.max(0, Math.min(mw - vw, at.x * T - vw / 2)));
-    const camY = mh <= vh ? Math.round((mh - vh) / 2) : Math.round(Math.max(0, Math.min(mh - vh, at.y * T - vh / 2)));
     if (this.demo && !frame) {
       this.speechTargets = [];
       if (!this._demoSpeechSeeded) {
@@ -2146,6 +2143,9 @@ export default class World {
     const alreadyAlerting = new Set(emotes.filter(({ mood }) => mood === "exclamation").map(({ p }) => p.address));
     const ixCues = this.syncInteractionCues(ixDrawn, membership, links, alreadyAlerting, now, cx);
 
+    // A box at the bottom covers a few rows: only then may the view go that far past the town.
+    const camX = cameraOn(at.x * T, vw, [ox * T, tw * T], mw);
+    const camY = cameraOn(at.y * T, vh, [oy * T, (th + (msg || dialogue || evolutionBox ? 3 : 0)) * T], mh);
     const mapEl = div().id("hm-map").absolute().left(-camX).top(-camY).w(mw).h(mh)
       .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters, exits }, c)))
       .child(image(`${X.dir}/${town.file}`).absolute().left(0).top(0).w(mw).h(mh))

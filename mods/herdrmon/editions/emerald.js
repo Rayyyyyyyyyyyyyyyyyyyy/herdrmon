@@ -35,17 +35,17 @@ export default {
   // Activity and interaction locations. These are independent of stable space→town assignment.
   locations: [
     { key: "route117", name: "117 號道路 · 培育屋", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
-    // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones.
+    // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones, at least 40 tiles wide: the World shows about 37.
     { key: "route101", name: "101 號道路", layout: "LAYOUT_ROUTE101" },
     { key: "route102", name: "102 號道路", layout: "LAYOUT_ROUTE102" },
     { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 0, 50, 22] },
     { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
     { key: "route110", name: "110 號道路", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
-    { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [8, 38, 32, 22] },
+    { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [0, 38, 40, 22] },
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
     { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [25, 0, 55, 20] },
-    { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [14, 38, 26, 30] },
+    { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [0, 38, 40, 30] },
     { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
     {
       key: "gym",

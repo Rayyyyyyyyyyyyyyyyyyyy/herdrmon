@@ -17,11 +17,11 @@ import { SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying } from "./demo-scenes.js";
 import { DEFAULT_CHOICES, LINES_PER_PAGE, dialogueCols, readyMachinesOf, wrapText } from "./dialogue.js";
 import { colorway } from "./appearance.js";
 import { pickAttack } from "./attacks.js";
-import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, placePastures } from "./field.js";
+import { bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, placePastures } from "./field.js";
 import { fieldSpriteBox } from "./interactions.js";
 import { cast, demoSpaces, shinyOdds, weather, wildFoe } from "./model.js";
 import {
-  SANCTUARY_FILTERS, SANCTUARY_GROUPS, cameraOn, filterSanctuary, groupSanctuary,
+  SANCTUARY_FILTERS, SANCTUARY_GROUPS, filterSanctuary, groupSanctuary,
   normalizeSanctuaryFilter, normalizeSanctuaryGroup, spatialNeighbor,
 } from "./sanctuary-model.js";
 import { extractLastAgentMessage } from "./speech.js";

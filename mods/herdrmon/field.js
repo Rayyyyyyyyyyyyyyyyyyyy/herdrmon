@@ -11,6 +11,15 @@ export const faceToward = (ax, ay, bx, by) => {
   return dy >= 0 ? "down" : "up";
 };
 
+/**
+ * Where the view starts along one axis, all in px: centred on `focus` but inside `area` ([start, length]), the place
+ * itself. The rest of the map is filler trees, seen only when the view is larger than the place.
+ */
+export function cameraOn(focus, view, [start, length], whole) {
+  const at = length <= view ? start + (length - view) / 2 : Math.max(start, Math.min(start + length - view, focus - view / 2));
+  return Math.round(whole <= view ? (whole - view) / 2 : Math.max(0, Math.min(whole - view, at)));
+}
+
 export function bfsPath(walkSet, sx, sy, gx, gy, blocked = null) {
   return cardinalPath(walkSet, sx, sy, gx, gy, blocked);
 }

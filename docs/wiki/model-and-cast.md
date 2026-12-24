@@ -65,6 +65,7 @@ Pokémon belong to the player and sessions only borrow them.
   `X.legends` you haven't caught and that isn't waiting, at level 50. Bar passes the weather: a drought calls Groudon,
   rain Kyogre, anything else one of the rest. It takes `LEGEND_BALLS = 10` throws (`balls` counts down), never makes room for
   others and is left out of 全部丟球. Its ball is the model's, but a Master Ball becomes an Ultra Ball.
+- **Shiny Pokémon:** Any ball catches them (`throwBalls()`), legendaries included, so their card offers no Master Ball.
 - **Master Ball (`items.master_ball`):** Never drops and can't be held. One throw always catches; a full PC spends none.
 - **Pokédex milestones (`MILESTONES`, `claimPrize()`):** Eight fixed prizes from 10 to 386 species caught, collected
   in the 圖鑑 tab. `prizes` holds the ones collected, so older saves can still claim theirs.

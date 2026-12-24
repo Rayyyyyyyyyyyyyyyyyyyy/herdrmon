@@ -294,6 +294,8 @@ test("a foe waits for the player: one ball each, caught ones go to the PC and ne
   const hard = { ...own, wild: [{ ...own.wild[0], species: "mewtwo", ball: "poke" }] };
   const miss = R.throwBalls(hard, [ralts], { at: START, rand16: () => 65535 });
   assert.deepEqual([miss.thrown[0].got, miss.roster.wild, Object.keys(miss.roster.mons), miss.roster.dex.caught.mewtwo], [false, [], ["1"], undefined]);
+  const lucky = R.throwBalls({ ...hard, wild: [{ ...hard.wild[0], shiny: true }] }, [ralts], { at: START, rand16: () => 65535 });
+  assert.ok(lucky.thrown[0].got && lucky.roster.mons[ralts].shiny, "a shiny never gets away");
   assert.deepEqual(R.letGo(own, ralts).wild.map((f) => f.id), [aron]);
   assert.equal(R.letGo(own, "nobody"), own);
   assert.equal(R.throwBalls(own, [ralts, aron], env).roster.wild.length, 0);

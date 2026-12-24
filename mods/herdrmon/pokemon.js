@@ -197,7 +197,7 @@ export default class Pokemon {
     return div().flex().flex_col().gap(10)
       .when(!!swarm, (e) => e.child(swarm))
       .child(div().flex().items_center().justify_between()
-        .child(label(`每隻只能丟一次球，抓到的會放進電腦。最多等你 ${WILD_CAP} 隻，再多時最舊的先離開，異色和傳說的不會走。`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
+        .child(label(`每隻只能丟一次球，抓到的會放進電腦。最多等你 ${WILD_CAP} 隻，再多時最舊的先離開，異色和傳說的不會走。異色必定抓到。`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
         .child(button("hm-mon-throw-all", "全部丟球", (_e, cx) => this.throwAt(ordinary(this.own), cx), { on: ordinary(own).length > 0 && !rolling, active: true, tip: "傳說的寶可夢要一隻一隻丟" })))
       .when(!!this.thrown, (e) => e.child(div().flex().flex_wrap().gap(8).children(this.thrown.list.map(({ foe, got, left }) => {
         const kind = got ? "catch" : "escape", over = now - this.thrown.at >= THROW_MS[kind];
@@ -215,7 +215,7 @@ export default class Pokemon {
         .child(div().flex().gap(4)
           .child(button(`hm-mon-throw-${foe.id}`, "丟球", (_e, cx) => this.throwAt([foe.id], cx), { on: !rolling }))
           .child(button(`hm-mon-letgo-${foe.id}`, "放走", (_e, cx) => this.save(letGo(this.own, foe.id), cx))))
-        .when(own.items.master_ball > 0, (e) => e.child(button(`hm-mon-master-${foe.id}`, `大師球 ×${own.items.master_ball}`, (_e, cx) => this.throwAt([foe.id], cx, true), { on: !rolling, tip: "必定抓到，用掉一顆" })))))
+        .when(own.items.master_ball > 0 && !foe.shiny, (e) => e.child(button(`hm-mon-master-${foe.id}`, `大師球 ×${own.items.master_ball}`, (_e, cx) => this.throwAt([foe.id], cx, true), { on: !rolling, tip: "必定抓到，用掉一顆" })))))
         : label("現在沒有等著你的野生寶可夢。完成任務後，遇到的會出現在這裡。"));
   }
 

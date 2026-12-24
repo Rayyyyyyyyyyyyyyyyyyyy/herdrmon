@@ -320,7 +320,7 @@ export function partnerOfMon(mon) {
 // ---- what the player does -----------------------------------------------------------------------
 
 /** Throw one ball at each waiting foe in `ids`: caught ones go to the PC, the others are gone, except a
- *  legendary with throws left. Foes stay when the PC is full. `master` uses up a Master Ball for each instead of the ball that came
+ *  legendary with throws left. A shiny is always caught. Foes stay when the PC is full. `master` uses up a Master Ball for each instead of the ball that came
  *  with it. `thrown` tells the view what happened. */
 export function throwBalls(roster, ids, { at, rand16, master = false }) {
   const thrown = [];
@@ -328,7 +328,7 @@ export function throwBalls(roster, ids, { at, rand16, master = false }) {
     for (const foe of r.wild.filter(({ id }) => ids.includes(id))) {
       if (Object.keys(r.mons).length >= ROSTER_CAP || (master && !r.items.master_ball)) break;
       if (master) spend(r, "master_ball");
-      const { id, species, level, shiny } = foe, ball = master ? "master" : foe.ball, got = catches(species, ball, rand16);
+      const { id, species, level, shiny } = foe, ball = master ? "master" : foe.ball, got = shiny || catches(species, ball, rand16);
       const left = got ? 0 : (foe.balls ?? 1) - 1;
       if (left) foe.balls = left;
       else r.wild = r.wild.filter((other) => other.id !== id);

@@ -16,6 +16,20 @@ import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagent
 import { shortSubId, subagentsStore } from "./subagents.js";
 import { SPACE_SORTS, collapseRows, gitState, gymBadge, memberKey, nestSpaces, pinKeyOf, placeText, prTip, repoColor, resolveSpaceClick, sortBlocks, toBlocks, whereOf } from "./spaces.js";
 
+// The party menu's own colours: the striped olive ground, its slots in two shades, and the purple button.
+const G = { ground: "#cdd57b", stripe: "#b4b45a", edge: "#8b9c29", slate: "#4a4a62", purple: "#735ab4", dark: "#203048", menu: "#706888" };
+const SLOTS = {
+  mon: { hi: "#3994de", lo: "#83c5de", edge: G.slate }, focus: { hi: "#7bd5ee", lo: "#aceeff", edge: "#ff7331" },
+  out: { hi: "#7bde83", lo: "#b4ffa4", edge: G.slate }, folk: { hi: "#6f7862", lo: "#c4ccb0", edge: G.slate },
+  empty: { hi: "#8b947b", lo: "#8b947b", edge: "#625a00" },
+};
+/** A party slot; its lower `low` px carry the light band. */
+const slotBox = (kind, low) => div().relative().flex_none().overflow_hidden().bg(SLOTS[kind].hi).border(2).border_color(SLOTS[kind].edge).rounded(5)
+  .child(div().absolute().left(0).right(0).bottom(0).h(low).bg(SLOTS[kind].lo));
+/** Lettering for the upper part: dark on the two light slots, white elsewhere. */
+const slotText = (kind) => kind === "focus" || kind === "out" ? { color: G.dark, shadow: SLOTS[kind].lo } : { color: P.paper, shadow: P.line };
+// shortcut: 400 stripes cover 1600 px of height; add more for a taller window.
+const stripes = () => Array.from({ length: 400 }, (_, i) => div().absolute().left(0).right(0).top(i * 4).h(2).bg(G.stripe));
 const stop = (_e, cx) => cx.stop_propagation();
 const cleanTitle = (s) => String(s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
 const small = (s, color = P.shade, size = 12) => div().font_family(uiFont()).text_size(uiSz(size)).text_color(color).truncate().child(String(s ?? ""));
@@ -27,12 +41,15 @@ const miniBtn = (id, label, onClick, { active = false, tip = null, onMouseDown =
   .on_click(onClick)
   .child(div().font_family(uiFont()).text_size(uiSz(10.5)).text_color(active ? P.line : P.paper).child(label));
 const actionBtn = (id, label, onClick, { tip = null, onMouseDown = null } = {}) => div().id(id).flex_none().px(8).py(2)
-  .bg(P.pick).border(2).border_color(P.pickLo).rounded(4).cursor_pointer()
-  .hover((s) => s.bg("#f88830").border_color(P.gold))
+  .bg(G.purple).border(2).border_color("#a890e0").rounded(8).cursor_pointer()
+  .hover((s) => s.bg("#8a70cc").border_color(P.gold))
   .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); onMouseDown?.(e, cx); })
   .when(!!tip, (e) => e.tooltip(tip))
   .on_click(onClick)
-  .child(div().font_family(uiFont()).font_semibold().text_size(uiSz(11.5)).text_color(P.line).child(label));
+  .child(div().font_family(uiFont()).font_semibold().text_size(uiSz(11.5)).text_color(P.paper).child(label));
+
+const ownTip = (mon, out) => mon.egg ? `蛋 · 再完成 ${mon.egg} 個任務孵化`
+  : `${upper(nameOf(mon))}${mon.shiny ? " ★" : ""} Lv ${mon.level} · ${out ? "上場中" : "待命中"}${mon.learn.length ? " · 想學新招式" : ""}`;
 
 export class PartyHead {
   init(pr, X) { this.X = X; this.demo = !!pr.demo; }
@@ -152,8 +169,8 @@ export default class Party {
 
   render(cx) {
     if (checking()) {
-      return div().id("hm-party").size_full().p(6).bg(P.versionLo)
-        .child(div().size_full().flex().flex_col().gap(5).p(6).bg(P.sea)
+      return div().id("hm-party").size_full().p(6).bg(G.edge)
+        .child(div().size_full().flex().flex_col().gap(5).p(6).bg(G.ground)
           .child(this.title("team", "隊伍", "LITTLEROOT", "check fixture", false, "icons/agent.svg"))
           .child(div().id("hm-check-party-agent").px(8).py(5).bg(P.seaHi).border(2).border_color(P.gold).rounded(6)
             .child(txt("TREECKO  Lv 5", { size: 14, color: P.paper, shadow: P.line })))
@@ -227,7 +244,7 @@ export default class Party {
       if (!multiMachine) return mine.map((r) => this.spaceRow(r, map, ps, all, demoData, rowOpts));
       const folded = this.foldedMachines.has(m);
       const head = div().id(`hm-m-${m ?? "local"}`).flex_none().flex().items_center().justify_between().px(6).py(3).mt(2)
-        .bg(P.seaLo).rounded(3).cursor_pointer().hover((s) => s.bg(P.slot))
+        .bg(G.slate).rounded(3).cursor_pointer().hover((s) => s.bg("#62627e"))
         .on_click((_e, cx) => { folded ? this.foldedMachines.delete(m) : this.foldedMachines.add(m); cx.notify(); })
         .child(div().flex().items_center().gap(4).min_w(0)
           .child(chevron(folded, { size: 14, color: "#c8dcf0" }))
@@ -240,9 +257,9 @@ export default class Party {
     const shutFolk = !!this.shutSections.folk;
     const shutSpaces = !!this.shutSections.spaces;
 
-    const wrapGuide = (el) => div().flex_none().ml(9).pl(7).py(1).border_l(2).border_color("#5aa0e6").flex().flex_col().child(el);
-    return div().size_full().pl(6).pt(6).pb(6).bg(P.versionLo)
-      .child(div().id("hm-party").size_full().flex().flex_col().gap(7).p(6).bg(P.sea).overflow_hidden()
+    const wrapGuide = (el) => div().flex_none().ml(9).pl(7).py(1).border_l(2).border_color(G.edge).flex().flex_col().child(el);
+    return div().size_full().pl(6).pt(6).pb(6).bg(G.edge)
+      .child(div().relative().size_full().overflow_hidden().rounded(10).bg(G.ground).children(stripes()).child(div().id("hm-party").relative().size_full().flex().flex_col().gap(7).p(6).overflow_hidden()
         .track_focus(this.focus)
         .on_key_down((e, cx) => {
           if (shutSpaces) return;
@@ -268,38 +285,63 @@ export default class Party {
         })
         .child(div().flex_none().flex().flex_col().gap(4)
           .child(this.title("team", "隊伍", townLabel, shutTeam ? `${teamCount} 個 agent` : "這個空間的 agent", shutTeam, "icons/agent.svg"))
-          .when(!this.demo, (e) => e.child(this.ownTeam()))
+          .when(!this.demo, (e) => e.child(this.ownTeam(shutTeam)))
           .when(!shutTeam, (e) => e.child(wrapGuide(div().id("hm-slots").flex_none().flex().flex_col().gap(4)
             .children(teamGroups.map((g) => (g.length > 1 ? this.tabGroup(g, anim) : this.slot(g[0], anim))))
-            .when(!teamGroups.length, (el) => el.child(div().p(8).bg(P.seaHi).border(1).border_color("#68aaf0").rounded(6).child(small("這個空間還沒有 agent。啟動一個，它的寶可夢就會加入隊伍。", P.paper)).whitespace_normal()))))))
+            .when(!teamGroups.length, (el) => el.child(div().p(8).bg("#297bb4").border(2).border_color(G.slate).rounded(5).child(small("這個空間還沒有 agent。啟動一個，它的寶可夢就會加入隊伍。", P.paper)).whitespace_normal()))))))
         .when(folkGroups.length > 0, (e) => e.child(div().flex_none().flex().flex_col().gap(4)
           .child(this.title("folk", "居民", "", shutFolk ? `${folkCount} 個 shell` : "這個空間的 shell", shutFolk, "icons/shell.svg"))
           .when(!shutFolk, (e) => e.child(wrapGuide(div().flex_none().flex().flex_col().gap(3)
             .children(folkGroups.map((g) => (g.length > 1 ? this.tabGroup(g, anim) : this.townsperson(g[0], anim)))))))))
         .child(div().when(!shutSpaces, (e) => e.flex_1().min_h(0)).when(shutSpaces, (e) => e.flex_none()).flex().flex_col().gap(4)
           .child(this.spacesHeader(all.length, shutSpaces, sortMode))
-          .when(!shutSpaces, (e) => e.child(div().flex_1().min_h(0).ml(9).pl(7).py(1).border_l(2).border_color("#5aa0e6").flex().flex_col().gap(4)
-            .child(div().id("hm-towns").flex_1().min_h(0).pr(4).flex().flex_col().gap(3).overflow_y_scroll().track_scroll(this.scroll)
+          .when(!shutSpaces, (e) => e.child(div().flex_1().min_h(0).flex().flex_col()
+            // The start menu: a white window as tall as its list.
+            .child(div().id("hm-towns").min_h(0).p(4).bg(P.paper).border(4).border_color(G.menu).rounded(5).flex().flex_col().gap(3).overflow_y_scroll().track_scroll(this.scroll)
               .on_mouse_up("left", (_e, cx) => { if (this.pressed) { this.pressed = null; this.over = null; cx.notify(); } })
-              .children(spaceEls.length ? spaceEls : [div().p(8).child(small("還沒有開啟任何空間。", "#c8dcf0", 12))])))))
-        .when(shutSpaces, (e) => e.child(div().flex_1())));
+              .children(spaceEls.length ? spaceEls : [div().p(8).child(small("還沒有開啟任何空間。", P.ink, 12))])))))
+        .when(shutSpaces, (e) => e.child(div().flex_1()))));
   }
 
-  /** Your six, on duty or resting. Opens the full screen (pokemon.js). */
-  ownTeam() {
+  /** Your six as the party menu shows them: the first large on the left, the others beside it. Green: with a session. */
+  partyMenu(own, open) {
+    const box = (i) => {
+      const mon = own.mons[own.team[i]], out = !!mon && onDuty(own, mon.id), kind = !mon || mon.egg ? "empty" : out ? "out" : "mon", lead = i === 0;
+      const el = slotBox(kind, lead ? 52 : 9).id(`hm-own-${i}`).hover((s) => s.border_color(P.gold));
+      if (!mon) return lead ? el.w(104).h_full() : el.h(28);
+      const face = mon.egg ? small("蛋", P.paper, 13) : partnerIcon(this.X, mon, false, `hm-own-i-${i}`, lead ? 1.6 : 0.9);
+      const name = txt(clip(nameOf(mon), lead ? 6 : 7), { size: 14, ...slotText(kind) });
+      const level = (look) => mon.egg ? [] : [txt(`${mon.learn.length ? "!" : ""}Lv${mon.level}`, { size: 13, ...look })];
+      const exp = () => mon.egg ? [] : [div().h(5).p(1).bg(G.slate).rounded(2).child(div().h_full().w(`${Math.round(100 * expRatio(mon))}%`).bg("#41cdff"))];
+      el.tooltip(ownTip(mon, out));
+      return lead
+        ? el.w(104).h_full().flex().flex_col().items_center().justify_between().p(5)
+          .child(div().relative().h(52).overflow_hidden().child(face)).child(div().relative().child(name))
+          .child(div().relative().w_full().flex().flex_col().items_center().gap(6).children(level({ color: G.dark, shadow: P.paper })).children(exp().map((bar) => bar.w_full())))
+        : el.h(28).flex().items_center().gap(5).pl(3).pr(6)
+          .child(div().relative().w(29).h(24).flex_none().overflow_hidden().child(div().mt(mon.egg ? 3 : -3).child(face)))
+          .child(div().relative().flex_1().min_w(0).flex().flex_col().gap(1)
+            .child(div().flex().justify_between().child(name).children(level(slotText(kind)))).children(exp()));
+    };
+    return div().id("hm-own-team").flex_none().h(152).flex().gap(4).cursor_pointer().on_click(open).child(box(0))
+      .child(div().flex_1().min_w(0).flex().flex_col().gap(3).children(Array.from({ length: TEAM_SIZE - 1 }, (_, i) => box(i + 1))));
+  }
+
+  /** Your six, on duty or resting: the party menu, or one row when the section is folded. Opens the full screen (pokemon.js). */
+  ownTeam(compact = false) {
     const own = roster(), open = () => run("herdrmon.pokemon", {});
     if (!hasRoster(own)) {
       return div().id("hm-own-start").flex_none().px(8).py(5).bg(P.pick).border(2).border_color(P.gold).rounded(6).cursor_pointer()
         .on_click(open).child(small("選擇你的第一隻寶可夢 ▸", P.line, 12));
     }
-    const strip = div().id("hm-own-team").flex_none().flex().gap(2).p(3).bg(P.seaLo).border(2).border_color(P.line).rounded(4).cursor_pointer()
-      .hover((s) => s.bg(P.slot)).on_click(open)
+    const strip = !compact ? this.partyMenu(own, open) : div().id("hm-own-team").flex_none().flex().gap(2).p(3).bg(G.slate).border(2).border_color(P.line).rounded(4).cursor_pointer()
+      .hover((s) => s.bg("#62627e")).on_click(open)
       .children(Array.from({ length: TEAM_SIZE }, (_, i) => {
         const mon = own.mons[own.team[i]], cellBox = div().id(`hm-own-${i}`).flex_1().min_w(0).h(44).rounded(3).flex().flex_col().items_center();
         if (!mon) return cellBox.bg(P.slotLo);
         const out = onDuty(own, mon.id);
         return cellBox.bg(out ? P.seaHi : P.slot).overflow_hidden()
-          .tooltip(mon.egg ? `蛋 · 再完成 ${mon.egg} 個任務孵化` : `${upper(nameOf(mon))}${mon.shiny ? " ★" : ""} Lv ${mon.level} · ${out ? "上場中" : "待命中"}${mon.learn.length ? " · 想學新招式" : ""}`)
+          .tooltip(ownTip(mon, out))
           .child(mon.egg ? div().h(28).flex().items_center().child(small("蛋", P.paper, 13)) : div().h(28).overflow_hidden().child(partnerIcon(this.X, mon, false, `hm-own-i-${i}`, 0.9)))
           .when(!mon.egg, (e) => e.child(small(`${mon.learn.length ? "!" : ""}${mon.level}`, out ? P.gold : P.paper, 9.5))
             .child(div().w_full().h(3).bg(P.line).child(div().h_full().w(Math.round(30 * expRatio(mon))).bg("#40c8f8"))));
@@ -307,16 +349,16 @@ export default class Party {
     if (!own.wild.length) return strip;
     const shiny = own.wild.some((foe) => foe.shiny);
     return div().flex_none().flex().flex_col().gap(2).child(strip)
-      .child(div().id("hm-own-wild").px(8).py(2).bg(shiny ? P.pick : P.seaLo).border(2).border_color(shiny ? P.gold : P.line).rounded(4).cursor_pointer()
+      .child(div().id("hm-own-wild").px(8).py(2).bg(shiny ? P.pick : P.paper).border(2).border_color(shiny ? P.gold : G.menu).rounded(4).cursor_pointer()
         .hover((s) => s.border_color(P.gold))
         .on_click(() => openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, tab: "wild" }, kind: "dialog", width: 900, height: 620 }))
-        .child(small(`遇到 ${own.wild.length} 隻野生寶可夢${shiny ? " ★" : ""} ▸`, shiny ? P.line : P.paper, 11)));
+        .child(small(`遇到 ${own.wild.length} 隻野生寶可夢${shiny ? " ★" : ""} ▸`, shiny ? P.line : P.ink, 11)));
   }
 
   spacesHeader(count, shut, sortMode = "manual") {
     const sortLabel = SPACE_SORTS.find((s) => s.key === sortMode)?.label ?? "手動";
-    return div().id("hm-sp-head").flex_none().flex().flex_col().px(8).py(4).bg(P.seaLo).border(2).border_color(P.line).rounded(4)
-      .cursor_pointer().hover((s) => s.bg(P.slot))
+    return div().id("hm-sp-head").flex_none().flex().flex_col().px(8).py(4).bg(G.slate).border(2).border_color(P.line).rounded(5)
+      .cursor_pointer().hover((s) => s.bg("#62627e"))
       .on_click((_e, cx) => this.toggleSection("spaces", cx))
       .child(div().flex().items_center().justify_between().gap(4)
         .child(div().flex().items_center().gap(5)
@@ -329,12 +371,12 @@ export default class Party {
             onMouseDown: () => { if (!this.demo) armOverlayToggle("fly"); },
           }))
           .child(actionBtn("hm-sp-new", "+ 新增", () => { if (!this.demo) run("space.new", {}); }, { tip: "新增空間" }))))
-      .child(small(`${this.X.region} · ${count} 個空間${sortMode !== "manual" ? ` · ${sortLabel}` : ""}`, "#a8c0d8", 11));
+      .child(small(`${this.X.region} · ${count} 個空間${sortMode !== "manual" ? ` · ${sortLabel}` : ""}`, "#d0d0e4", 11));
   }
 
   title(key, left, right, hint, shut = false, iconPath = null) {
-    return div().id(`hm-sec-${key}`).flex_none().flex().flex_col().px(8).py(4).bg(P.seaLo).border(2).border_color(P.line).rounded(4)
-      .cursor_pointer().hover((s) => s.bg(P.slot))
+    return div().id(`hm-sec-${key}`).flex_none().flex().flex_col().px(8).py(4).bg(G.slate).border(2).border_color(P.line).rounded(5)
+      .cursor_pointer().hover((s) => s.bg("#62627e"))
       .on_click((_e, cx) => this.toggleSection(key, cx))
       .child(div().flex().items_center().justify_between().gap(6)
         .child(div().flex().items_center().gap(5)
@@ -342,7 +384,7 @@ export default class Party {
           .when(!!iconPath, (e) => e.child(svg(iconPath).size(13).flex_none().text_color(P.gold)))
           .child(txt(left, { size: 16, color: P.paper, shadow: P.line })))
         .child(txt(clip(right, 20), { size: 12, color: P.gold, shadow: P.line })))
-      .child(small(hint, "#a8c0d8", 11));
+      .child(small(hint, "#d0d0e4", 11));
   }
 
   tabGroup(group, anim) {
@@ -357,15 +399,15 @@ export default class Party {
       return `窗格 ${i + 1} · ${p.program?.name ?? (p.kind === "agent" ? "agent" : "shell")}`;
     };
     return div().id(`hm-tabgrp-${tabId}`).flex_none().flex().flex_col().gap(3).p(4)
-      .bg("#1e4878").border(2).border_color(anyFocused ? P.gold : "#5aa0e6").rounded(6)
+      .bg("#5c5c78").border(2).border_color(anyFocused ? P.gold : G.slate).rounded(6)
       .child(div().id(`hm-tabgrp-head-${tabId}`).flex().items_center().justify_between().gap(4).px(4).py(2).rounded(4).cursor_pointer()
-        .hover((s) => s.bg("#295c94"))
+        .hover((s) => s.bg("#707090"))
         .tooltip(`${tabTitle}\n${group.length} 個分割窗格 · 點擊切到分頁`)
         .on_click(() => { if (!this.demo && tabId) run("tab.select", { id: tabId }); })
         .child(div().flex().items_center().gap(5).min_w(0).flex_1()
           .child(svg(hasAgent ? "icons/agent.svg" : "icons/shell.svg").size(11).flex_none().text_color(anyFocused ? P.gold : "#a8c0d8"))
           .child(small(clip(tabTitle, 22), anyFocused ? P.gold : P.paper, 11.5)))
-        .child(div().flex_none().px(4).py(1).bg(P.seaLo).border(1).border_color("#4a88c8").rounded(3)
+        .child(div().flex_none().px(4).py(1).bg(G.slate).border(1).border_color("#8888a8").rounded(3)
           .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color("#c8dcf0").child(`${group.length} 個窗格`))))
       .children(group.map((p, i) => (p.kind === "agent"
         ? this.slot(p, anim, { title: paneTitleOf(p, i) })
@@ -409,27 +451,27 @@ export default class Party {
       .when(p.status === "idle", (e) => e.child(anim
         ? zzzEl.loop("top", { from: 3, to: -2, period: 1400 }).loop("opacity", { from: 0.45, to: 1, period: 1400 })
         : zzzEl));
-    const card = div().id(`hm-slot-${p.address}`).flex_none().flex().items_center().gap(5).pl(2).pr(8).py(2)
-      .bg(me ? P.pick : P.seaHi).border(2).border_color(me ? P.gold : "#68aaf0").rounded(6).cursor_pointer()
-      .hover((s) => s.bg(me ? P.pick : "#4488c8").border_color(P.gold))
+    const kind = me ? "focus" : "mon";
+    const card = slotBox(kind, 23).id(`hm-slot-${p.address}`).flex().items_center().gap(5).pl(2).pr(8).py(2).cursor_pointer()
+      .hover((s) => s.border_color(P.gold))
       .tooltip(tip)
       .on_click(() => run("agent.focus", { terminal: p.address }))
       .child(spriteBox)
-      .child(div().flex().flex_col().gap(2).flex_1().min_w(0)
+      .child(div().relative().flex().flex_col().gap(5).flex_1().min_w(0)
         .child(div().flex().items_center().justify_between().gap(4).min_w(0)
-          .child(txt(clip(title, 18), { size: 15, color: P.paper, shadow: P.line }))
+          .child(txt(clip(title, 18), { size: 15, ...slotText(kind) }))
           .when(p.subs.length > 0, (e) => e.child(div().flex_none().px(4).bg(P.seaLo).border(1).border_color(P.line).rounded(3)
             .child(small(`+${p.subs.length}`, P.gold, 10)))))
         .child(div().flex().items_center().gap(3).min_w(0)
           // Model ball (Fable master … Haiku poke), always shown so the model reads at a glance.
           .when(!!(p.modelBall && X.art.balls?.[p.modelBall]), (e) => e.child(
             cell(X, X.art.balls[p.modelBall], 16, 16, 3, X.art.ballFrame?.closed ?? 0, `hm-mb-${p.address}`, 1.25)))
-          .when(!!p.shiny, (e) => e.child(div().font_family(uiFont()).text_size(uiSz(11)).text_color(P.gold).flex_none().child("★")))
-          .child(small(`${upper(p.displaySpecies ?? p.species)} Lv ${p.level} · ${p.rental ? "租借 · " : ""}${p.program?.name ?? "agent"}`, P.paper, 11.5))));
+          .when(!!p.shiny, (e) => e.child(div().font_family(uiFont()).text_size(uiSz(11)).text_color("#a06000").flex_none().child("★")))
+          .child(small(`${upper(p.displaySpecies ?? p.species)} Lv ${p.level} · ${p.rental ? "租借 · " : ""}${p.program?.name ?? "agent"}`, G.dark, 11.5))));
     if (!p.subs.length) return card;
     return div().id(`hm-slot-wrap-${p.address}`).flex_none().flex().flex_col().gap(2)
       .child(card)
-      .child(div().flex_none().ml(10).pl(6).border_l(2).border_color("#5aa0e6").flex().flex_col().gap(2)
+      .child(div().flex_none().ml(10).pl(6).border_l(2).border_color(G.edge).flex().flex_col().gap(2)
         .children(p.subs.map((sub) => {
           const isHook = isHookSubagent(sub);
           const sourceLabel = subagentSourceLabel(sub);
@@ -442,7 +484,7 @@ export default class Party {
             isHook ? sourceLabel : "hc run subagent",
           ].filter(Boolean).join("\n");
           return div().id(`hm-sub-${sub.address}`).flex_none().flex().items_center().justify_between().gap(4).px(5).py(2)
-            .bg("#235488").border(1).border_color(sub.status === "working" ? "#68c890" : "#4a88c8").rounded(4)
+            .bg("#23699c").border(1).border_color(sub.status === "working" ? "#7bde83" : G.slate).rounded(4)
             .tooltip(subTip)
             .child(div().flex().items_center().gap(4).min_w(0).flex_1()
               .child(div().id(`hm-sub-box-${sub.address}`).relative().w(32).h(28).flex_none().overflow_hidden()
@@ -451,7 +493,7 @@ export default class Party {
               .child(div().flex().flex_col().min_w(0).flex_1()
                 .child(div().flex().items_center().gap(4).min_w(0)
                   .child(small(clip(label, 12), P.paper, 11))
-                  .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color("#a8c8ea").flex_none().child(shortId)))
+                  .child(div().font_family(uiFont()).text_size(uiSz(9.5)).text_color("#d8ecff").flex_none().child(shortId)))
                 .when(!!sub.task, (e) => e.child(small(clip(sub.task, 24), "#c8dcf0", 9.5)))));
         })));
   }
@@ -477,21 +519,21 @@ export default class Party {
     ].filter(Boolean).join("\n");
     const koMon = ko ? div().id(`hm-fko-m-${p.address}`).absolute().left(1).top(4)
       .child(partnerIcon(this.X, ko, false, `hm-fko-${p.address}`, 1, "left")) : null;
-    return div().id(`hm-folk-${p.address}`).flex_none().flex().items_center().gap(6).pl(4).pr(8).py(3)
-      .bg(me ? P.pick : "#326da8").border(2).border_color(me ? P.gold : ko ? P.blocked : "#5c9ee0").rounded(5).cursor_pointer()
-      .hover((s) => s.bg(me ? P.pick : "#3e7ec0").border_color(P.gold))
+    const kind = me ? "focus" : "folk";
+    return slotBox(kind, 19).id(`hm-folk-${p.address}`).flex().items_center().gap(6).pl(4).pr(8).py(3).cursor_pointer()
+      .when(!!ko && !me, (e) => e.border_color(P.blocked)).hover((s) => s.border_color(P.gold))
       .tooltip(tip)
       .on_click(() => run("pane.focus", { pane: p.pane }))
-      .child(div().h(34).w(26).flex_none().flex().items_center().justify_center()
+      .child(div().relative().h(34).w(26).flex_none().flex().items_center().justify_center()
         .child(walker(this.X, p.trainer, "down", anim && p.status === "working", `hm-fw-${p.address}`, 1)))
       .when(!!ko, (e) => e.child(div().id(`hm-fko-box-${p.address}`).relative().w(34).h(34).flex_none()
         .child(anim ? koMon.loop("opacity", { from: 0.45, to: 0.78, period: 1100 }) : koMon.opacity(0.65))
         .child(div().absolute().left(15).top(1).children(koStars(`hm-fko-st-${p.address}`, anim, 0.8)))
         .child(div().absolute().right(0).bottom(0).px(2).bg(P.blocked).border(1).border_color(P.line).rounded(2)
           .child(div().font_family(uiFont()).text_size(uiSz(8.5)).text_color(P.paper).child("KO")))))
-      .child(div().flex().flex_col().min_w(0).flex_1()
-        .child(small(title, P.paper, 13))
-        .child(small(statusLine, ko ? "#ffc0b4" : "#d4e8fc", 11.5)));
+      .child(div().relative().flex().flex_col().gap(3).min_w(0).flex_1()
+        .child(small(title, slotText(kind).color, 13))
+        .child(small(statusLine, ko ? "#a02010" : G.dark, 11.5)));
   }
 
   spaceRow(r, map, ps, all, demoData = null, { sortMode = "manual", pinnedSet = new Set(), anim = true, shownId = null } = {}) {
@@ -542,9 +584,8 @@ export default class Party {
     const ui = uiFont();
     return div().id(`hm-town-${w.id}`).relative().flex_none().flex().items_center().gap(5)
       .pl(tree ? 8 : 5).pr(6).py(tree ? 3 : 4).rounded(5).cursor_pointer()
-      .bg(active ? "#24578c" : keySelected ? P.slot : tree ? "#1d466f" : "#235785")
-      .border(2).border_color(active ? P.gold : keySelected ? "#78a8d8" : tree ? "#00000000" : "#4a88c8")
-      .hover((e) => e.bg(active ? "#2b6598" : "#2d679b").border_color(active ? P.gold : "#68aaf0"))
+      .bg(active ? "#dcecf8" : P.paper).border(2).border_color(keySelected ? "#ff7331" : active ? "#dcecf8" : P.paper)
+      .hover((e) => e.bg("#e8e8f4"))
       .when(this.pressed === w.id && this.over !== w.id, (e) => e.opacity(0.5))
       .when(isDropTarget, (e) => e.child(div().absolute().left(0).right(0).bottom(-1).h(2).bg(P.gold)))
       .when(!!tip, (e) => e.tooltip(tip))
@@ -590,24 +631,25 @@ export default class Party {
         cx.notify();
       })
       .on_mouse_down("right", (e) => this.openMenu(r, e, pr, pinned))
-      .when(!!tree, (e) => e.child(div().flex_none().font_family(ui).text_size(uiSz(11)).text_color(color).child(tree)))
+      .child(div().w(9).flex_none().child(active ? txt("▶", { size: 11, color: "#d54a39", shadow: null }) : div())) // the menu cursor
+      .when(!!tree, (e) => e.child(div().flex_none().font_family(ui).text_size(uiSz(11)).text_color(P.ink).child(tree)))
       .when(!tree, (e) => e.child(div().w(3).h(22).rounded(2).flex_none().bg(color).opacity(r.ghost ? 0.5 : 1)))
       .when(!tree && (collapsible || r.shut), (e) => e.child(div().id(`hm-fold-${w.id}`).flex_none().flex().items_center().justify_center().p(2).rounded(3).cursor_pointer()
-        .hover((s) => s.bg(P.slot))
+        .hover((s) => s.bg(P.shade))
         .on_mouse_down("left", stop)
         .on_click((_e, cx) => { this.toggleShut(memberKey(r), r.shut); cx.notify(); })
         .tooltip(r.shut ? `展開 ${r.hidden} 個 worktree` : `收合 ${r.kids} 個 worktree`)
-        .child(chevron(r.shut, { size: 15, color: r.shut ? P.gold : "#c8dcf0" }))))
+        .child(chevron(r.shut, { size: 15, color: r.shut ? "#d54a39" : P.ink }))))
       .child(div().flex().flex_col().flex_1().min_w(0)
         .child(div().flex().items_center().gap(4).min_w(0)
           .when(pinned, (e) => e.child(div().id(`hm-pin-${w.id}`).flex_none().p(1).rounded(3).cursor_pointer()
-            .hover((s) => s.bg(P.slot))
+            .hover((s) => s.bg(P.shade))
             .tooltip("已釘選 — 點擊取消")
             .on_mouse_down("left", stop)
             .on_click((_e, cx) => { cx.stop_propagation(); if (!this.demo) this.togglePin(pinKey); })
-            .child(svg("mods/herdrmon/icons/pin.svg").size(11).text_color(P.gold))))
-          .child(div().flex_1().min_w(0).truncate().child(small(w.name, r.ghost ? "#c8dcf0" : P.paper, tree ? 12 : 13))))
-        .child(small(subText, "#a8c0d8", 11)))
+            .child(svg("mods/herdrmon/icons/pin.svg").size(11).text_color("#a06000"))))
+          .child(div().flex_1().min_w(0).truncate().child(small(w.name, r.ghost ? "#6a6a6a" : P.ink, tree ? 12 : 13))))
+        .child(small(subText, "#6a6a6a", 11)))
       .child(div().flex_none().flex().items_center().gap(4)
         .when(!!gb, (e) => e.child(div().id(`hm-pr-${w.id}`).flex_none().px(4).py(1).rounded(3).bg(P.line)
           .border(1).border_color(prToneColor[gb.tone] ?? "#4a88c8").cursor_pointer()

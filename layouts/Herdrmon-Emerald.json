@@ -113,6 +113,7 @@
                     "props": {
                       "role": "frame",
                       "edition": "emerald",
+                      "battle": true,
                       "side": "top"
                     }
                   }
@@ -133,6 +134,7 @@
                         "props": {
                           "role": "frame",
                           "edition": "emerald",
+                          "battle": true,
                           "side": "left"
                         }
                       }
@@ -142,8 +144,8 @@
                       "type": "block",
                       "background": {
                         "gradient": [
-                          "#1b4478",
-                          "#102c54"
+                          "#1f484e",
+                          "#16363c"
                         ],
                         "angle": 180
                       },
@@ -169,7 +171,7 @@
                           },
                           "focus": {
                             "width": 2,
-                            "color": "#f87050"
+                            "color": "#d54a39"
                           },
                           "radius": 0,
                           "gap": 6,
@@ -202,6 +204,7 @@
                         "props": {
                           "role": "frame",
                           "edition": "emerald",
+                          "battle": true,
                           "side": "right"
                         }
                       }
@@ -219,6 +222,7 @@
                     "props": {
                       "role": "frame",
                       "edition": "emerald",
+                      "battle": true,
                       "side": "bottom"
                     }
                   }
@@ -307,13 +311,7 @@
         "color": "#30303000",
         "hover": "#f87050"
       },
-      "background": {
-        "gradient": [
-          "#2a6098",
-          "#183c68"
-        ],
-        "angle": 180
-      }
+      "background": "#4a4152"
     }
   ],
   "font_size": 16

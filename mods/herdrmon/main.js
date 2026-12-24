@@ -35,13 +35,20 @@ import Emulator, { EmuBar } from "./emu.js";
 import Bag from "./bag.js";
 import BattleView from "./battle-view.js";
 
+/** The battle screen's message box: a red frame, thick at the sides, around the terminal's green. */
+const battleBox = (t, fill) => [
+  div().absolute().left(0).right(0).top(0).bottom(0).bg("#4a4152"),
+  div().absolute().left(2).right(2).top(2).bottom(2).rounded(14).bg("#d54a39"),
+  div().absolute().left(t - 2).right(t - 2).top(6).bottom(6).rounded(11).bg(fill).border(2).border_color("#838b8b"),
+];
+
 class Frame {
-  init(pr, X) { this.X = X; this.side = pr.side ?? "top"; }
+  init(pr, X) { this.X = X; this.side = pr.side ?? "top"; this.battle = !!pr.battle; }
   // A side shows its part of the whole frame: the frame is drawn at the side's size plus the
   // corners, and the box crops it.
   render() {
     const t = frameT(), side = this.side, X = this.X;
-    const whole = div().absolute().children(frame(X, X.frameN(), { fill: false }));
+    const whole = div().absolute().children(this.battle ? battleBox(t, side === "bottom" ? "#16363c" : "#1f484e") : frame(X, X.frameN(), { fill: false }));
     const placed = side === "top" ? whole.left(0).right(0).top(0).h(4 * t)
       : side === "bottom" ? whole.left(0).right(0).bottom(0).h(4 * t)
         : side === "left" ? whole.left(0).w(4 * t).top(-t).bottom(-t)

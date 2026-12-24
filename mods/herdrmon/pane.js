@@ -9,9 +9,10 @@ import { cast } from "./model.js";
 import * as emu from "./emu.js";
 import { battleScreenOn } from "./battle-view.js";
 
-const LIGHT = { color: P.paper, shadow: P.line }; // the bar shares the terminal's blue
+/** The battle screen's name box. */
+const plate = (el) => div().h(26).flex_none().overflow_hidden().flex().items_center().px(7).bg(P.cream).border(2).border_color(P.line).rounded(6).child(el);
 const button = (id, label, cmd, args) => div().id(id).flex_none().px(5).rounded(3).cursor_pointer()
-  .hover((s) => s.bg(P.seaHi)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd, args))
+  .hover((s) => s.bg("#3a7880")).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd, args))
   .child(txt(label, { size: 13, color: "#c8dcf0", shadow: null }));
 
 export default class PaneHead {
@@ -48,25 +49,25 @@ export default class PaneHead {
     syncEvolutionWake(this, cx, who ? [who] : [], now, { coarse: true, demo, visible: () => this.paneVisible(pane) });
     const dir = demo ? "herdrmon" : (info?.cwd ? info.cwd.split("/").filter(Boolean).pop() : "");
     const anim = animOn();
-    const lead = !who ? txt(upper(info?.title ?? ""), { size: 14, ...LIGHT })
+    const lead = !who ? txt(upper(info?.title ?? ""), { size: 14 })
       : who.kind === "agent"
         ? div().flex().items_center().gap(6)
-          .child(div().h(28).w(32).overflow_hidden().child(div().mt(who.customFile ? -2 : -6).child(partnerIcon(X, who, shouldHop(who, anim), `hm-ph-${pane}`, 1))))
-          .when(!!who.shiny, (e) => e.child(div().font_family(uiFont()).text_size(uiSz(12)).text_color(P.gold).child("★")))
-          .child(txt(upper(who.displaySpecies ?? who.species), { size: 15, ...LIGHT })).child(txt(`Lv${who.level}`, { size: 13, ...LIGHT }))
-          .child(div().px(6).py(1).bg(P.line).rounded(3).child(stateWord(who.status)))
+          .child(div().h(22).w(32).overflow_hidden().child(div().mt(who.customFile ? -5 : -9).child(partnerIcon(X, who, shouldHop(who, anim), `hm-ph-${pane}`, 1))))
+          .when(!!who.shiny, (e) => e.child(div().font_family(uiFont()).text_size(uiSz(12)).text_color("#a06000").child("★")))
+          .child(txt(upper(who.displaySpecies ?? who.species), { size: 15 })).child(txt(`Lv${who.level}`, { size: 13 }))
+          .child(div().px(6).bg(P.line).rounded(3).child(stateWord(who.status)))
         : div().flex().items_center().gap(6)
-          .child(div().h(28).w(18).overflow_hidden().child(div().mt(-7).ml(1).child(walker(X, who.trainer, "down", false, `hm-pw-${pane}`, 1))))
+          .child(div().h(22).w(18).overflow_hidden().child(div().mt(-9).ml(1).child(walker(X, who.trainer, "down", false, `hm-pw-${pane}`, 1))))
           .when(!!who.ko, (e) => e.child(div().flex().items_center().gap(4)
-            .child(div().h(28).w(28).overflow_hidden().opacity(0.65).child(div().mt(-4).child(partnerIcon(X, who.ko, false, `hm-pko-${pane}`, 1))))
+            .child(div().h(22).w(28).overflow_hidden().opacity(0.65).child(div().mt(-4).child(partnerIcon(X, who.ko, false, `hm-pko-${pane}`, 1))))
             .child(div().px(4).py(1).bg(P.blocked).border(1).border_color(P.line).rounded(3).child(txt("KO", { size: 10, color: P.paper, shadow: null })))))
-          .child(txt(upper(who.program?.name ?? "SHELL"), { size: 15, ...LIGHT }));
+          .child(txt(upper(who.program?.name ?? "SHELL"), { size: 15 }));
     return div().id("hm-pane").size_full().flex().items_center().gap(8).px(8)
-      .bg(isFocused ? "#183c68" : "#102c54").border_b(1).border_color(P.seaHi)
+      .bg(isFocused ? "#1f484e" : "#16363c").border_b(1).border_color("#6aa4a4")
       // narrow panes: lead and tab/folder text clip instead of running under or past the buttons
-      .child(div().flex().min_w(0).overflow_hidden().child(lead))
+      .child(div().flex().min_w(0).overflow_hidden().when(!isFocused, (e) => e.opacity(0.7)).child(plate(lead)))
       // the battle screen floats in the right corner: the buttons stay beside the title, clear of it
-      .child(div().when(!battleScreenOn(), (e) => e.flex_1()).min_w(0).overflow_hidden().child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#a8c0d8", shadow: P.line })))
+      .child(div().when(!battleScreenOn(), (e) => e.flex_1()).min_w(0).overflow_hidden().child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#c0dcd8", shadow: P.line })))
       .child(button(`hm-split-r-${pane}`, "▸", "pane.split", { pane, direction: "right" }))
       .child(button(`hm-split-d-${pane}`, "▾", "pane.split", { pane, direction: "down" }))
       .child(button(`hm-zoom-${pane}`, info?.zoomed ? "▫" : "□", "pane.zoom", { pane }))

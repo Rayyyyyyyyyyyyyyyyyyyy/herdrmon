@@ -3966,7 +3966,7 @@ test("Herdrmon settings and keys expose concise, meaningful groups", async () =>
   assert.match(optionsSource, /text_color\(active \? P\.line : P\.paper\)/);
   assert.match(partySource, /actionBtn\("hm-sp-fly"/);
   assert.match(partySource, /actionBtn\("hm-sp-new"/);
-  assert.match(partySource, /actionBtn[\s\S]*text_color\(P\.line\)/);
+  assert.match(partySource, /const actionBtn[\s\S]*?bg\(G\.purple\)[\s\S]*?text_color\(P\.paper\)/);
 });
 
 test("parseRevParse detects main checkout vs linked worktree", () => {

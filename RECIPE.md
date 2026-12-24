@@ -23,18 +23,20 @@ Top to bottom:
 1. **Left column** (`party`, 340 px, 240–460), spanning full window height on the selected Game color:
    - **Header** (`party-head`, 40 px, `window_drag`, `pl: 84` for the traffic lights): `HOENN`,
      `Fly` button (Town Map), and `+` button (`space.new` overlay).
-   - **Party screen** (`party`, `#286098`, 6 px outer Game-color margin, 6 px padding):
-     - a `TEAM` title card (`#183c68`, 2 px `#303030` border, radius 4) with the town name in gold
+   - **Party screen** (`party`), as the game's party menu: `#cdd57b` ground with `#b4b45a` stripes (2 px every 4),
+     6 px `#8b9c29` margin, 6 px padding. Your six stand under the `TEAM` card: the first large on the left, five beside it,
+     green while with a session; one row when the section is folded:
+     - a `TEAM` title card (`#4a4a62`, 2 px `#303030` border, radius 5) with the town name in gold
        `#f8d038` and "agents in this space";
-     - one **card per agent** of the shown space (`#2a5890`, the focused one `#f87050` with a
-       `#a83820` border, gold border on hover): the partner's party icon (64 px), then the tab name
+     - one **card per agent** of the shown space (two shades, `#3994de` over `#83c5de`; the focused one `#7bd5ee`
+       over `#aceeff` with a `#ff7331` border, gold border on hover): the partner's party icon (64 px), then the tab name
        (16 px, cut at 20), `COMBUSKEN  Lv 17  ·  Claude Code` (JetBrains Mono, 10 px UI base), a status chip (8 px dot and
        word: Working `#58d080`, Needs you! `#f85838`, Done `#f8d038`, Idle `#9098b0`) and
        `+3 sub-agents` in gold. No agent: "No agent in this space yet. Start one and its Pokémon
        joins the team.";
      - `TOWNSFOLK` and one row per shell: its townsperson sprite, the tab name, `running cargo` or
        `idle shell`;
-     - `SPACES` (toolbar with larger orange `Fly` and `+ New` actions): workspaces grouped by repository (left-side `▸` / `▾` disclosure arrows for collapsible
+     - `SPACES` (a white `#706888`-framed menu with a red `▶` at the active space; toolbar with purple `#735ab4` `Fly` and `+ New` actions): workspaces grouped by repository (left-side `▸` / `▾` disclosure arrows for collapsible
        linked worktrees under their main checkout or a ghost repo row), repo colour stripes,
        semantic Git chips (green `✓`, sky-blue `↑n`, amber `●n` / `↓n`, red `!n`) with
        staged/modified/untracked/conflict/upstream details on hover, optional Gym PR badge
@@ -56,11 +58,11 @@ Top to bottom:
        pulsing 0.55–1 every 900 ms) when agents wait, `N working` (JetBrains Mono UI), the clock `HH:MM`
        (16 px), a `Herdrmon ▾` settings button, and `Settings` for Herdr's own preferences.
    - **Middle row**, 6 px padding:
-     - **Terminal**, inside the text window frame: four 16 px blocks draw the frame's sides around
-       the tab block. Panes: 2 px `#303030` border, `#f87050` when focused, radius 0, gap 6. Each
-       pane header (30 px, `#183c68` focused, `#102c54` otherwise, 1 px bottom border) is the battle
-       name box: for an agent, its partner's icon, `TORCHIC` (15 px), `Lv8` and the status chip; for
-       a shell, its townsperson and the program (`ZSH`); then `tab · folder` (13 px `#a8c0d8`, cut at
+     - **Terminal**, inside the battle message box: four 16 px blocks (`frame` with `battle: true`) draw its red
+       `#d54a39` frame around the tab block, `#1f484e` to `#16363c`. Panes: 2 px `#303030` border, `#d54a39` when focused, radius 0, gap 6. Each
+       pane header (30 px, `#1f484e` focused, `#16363c` otherwise, 1 px bottom border) holds the battle
+       name box (`#f8f8d8`, 2 px border, radius 6): for an agent, its partner's icon, `TORCHIC` (15 px), `Lv8` and the status chip; for
+       a shell, its townsperson and the program (`ZSH`); then `tab · folder` (13 px `#c0dcd8`, cut at
        48) and four plain buttons ▸ ▾ □ ✕.
      - **Utility panel** (`utility-panel`, hidden initially, 368 px, 280–900): a stack containing
        Herdr's `files` and `changes` mods. Opening from `Hidden` panes restores `Split`; the

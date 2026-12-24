@@ -582,24 +582,23 @@ function bakeBoxes(dir) {
 }
 const keyIndex = (img) => { for (let i = 0; i < img.w * img.h; i++) if (!img.index[i]) img.data[i * 4 + 3] = 0; return img; };
 
-/** The Badges' pictures, fetched once into .cache/, or null when they can't be: the next bake tries again. */
-async function fetchBadges({ url, files }) {
-  const dir = join(REPO, ".cache", "badges");
-  mkdirSync(dir, { recursive: true });
+/** The pictures the game doesn't have, by name, fetched once into .cache/; null when they can't be: the next bake tries again. */
+async function fetchSprites({ url, badges, items }) {
   try {
-    return await Promise.all(files.map(async (n) => {
-      const file = join(dir, `${n}.png`);
+    return Object.fromEntries(await Promise.all([...badges, ...Object.values(items).map(([name]) => name)].map(async (name) => {
+      const file = join(REPO, ".cache", "sprites", `${name}.png`);
       if (!existsSync(file)) {
-        const response = await fetch(`${url}/${n}.png`, { signal: AbortSignal.timeout(20_000) });
-        if (!response.ok) throw new Error(`${response.status} for ${n}.png`);
+        const response = await fetch(`${url}/${name}.png`, { signal: AbortSignal.timeout(20_000) });
+        if (!response.ok) throw new Error(`${response.status} for ${name}.png`);
         const bytes = Buffer.from(await response.arrayBuffer());
         decode(bytes);
+        mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, bytes);
       }
-      return decode(readFileSync(file));
-    }));
+      return [name, decode(readFileSync(file))];
+    })));
   } catch (error) {
-    progress.info(`no Badge case behind the terminals: ${error.message}`);
+    progress.info(`no Badges and no Linking Cord: ${error.message}`);
     return null;
   }
 }
@@ -644,7 +643,7 @@ function bakeBadgeCase(badges) {
 
 // ---- main --------------------------------------------------------------------------------------
 
-function bake(source, badges) {
+function bake(source, sprites) {
   const layouts = JSON.parse(text("data/layouts/layouts.json")).layouts.filter((l) => l.id);
   const waterWild = ed.surfVariants
     ? editionModule.readWaterWild(JSON.parse(text(ed.surfVariants.encounters))) : null;
@@ -666,7 +665,13 @@ function bake(source, badges) {
     manifest.trainers = Object.fromEntries(Object.entries(ed.battle.trainers).map(([key, name]) => [key, save(`battle/trainers/${key}.png`, scale(keyIndex(png(`graphics/trainers/front_pics/${name}.png`)), K))]));
     manifest.battle = Object.fromEntries(Object.entries(ed.battle.scenes).map(([key, from]) => [key, bakeBattleScene(ed.battle.dir, key, from)]));
   }
-  if (badges) { bakeBadgeCase(badges); manifest.caseVer = 1; }
+  if (sprites) {
+    bakeBadgeCase(ed.sprites.badges.map((name) => sprites[name]));
+    for (const [key, [name, x, y, size]] of Object.entries(ed.sprites.items)) manifest.items[key] = save(`items/${key}.png`, crop(sprites[name], x, y, size, size));
+    // In the order of the League, whose first eight have one.
+    manifest.badges = Object.fromEntries(Object.keys(ed.battle.trainers).slice(0, ed.sprites.badges.length).map((key, n) => [key, save(`badges/${key}.png`, sprites[ed.sprites.badges[n]])]));
+    manifest.caseVer = 2;
+  }
   if (ed.balls) {
     manifest.ballVer = 2;
     manifest.ballFrame = ed.ballFrame;
@@ -748,14 +753,14 @@ function bake(source, badges) {
   writeFileSync(join(bakeDir, "manifest.js"), `export default ${JSON.stringify(manifest)};\n`);
 }
 
-const source = fetchDecomp(), badges = ed.badges ? await fetchBadges(ed.badges) : null;
+const source = fetchDecomp(), sprites = ed.sprites ? await fetchSprites(ed.sprites) : null;
 mkdirSync(dirname(OUT), { recursive: true });
 const stage = mkdtempSync(`${OUT}.build-`), previous = join(stage, "previous");
 bakeDir = join(stage, "art");
 let keepPrevious = false;
 try {
   // Read and validate all inputs before replacing a usable bake, including trusted sparse overrides.
-  bake(source, badges);
+  bake(source, sprites);
   if (existsSync(OUT)) renameSync(OUT, previous);
   try {
     renameSync(bakeDir, OUT);

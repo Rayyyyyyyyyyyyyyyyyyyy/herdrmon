@@ -53,6 +53,8 @@ const button = (id, text, onClick, { on = true, active = false, danger = false, 
   .when(on, (e) => e.cursor_pointer().hover((s) => s.border_color(P.gold)).on_mouse_down("left", stop).on_click(onClick))
   .child(label(text, { size: 11.5 }));
 
+/** A picture of the art, or its room while there is none. */
+const picture = (X, file, size) => (file ? image(`${X.dir}/${file}`) : div()).w(size).h(size).flex_none();
 const dateOf = (at) => { const d = new Date(at); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
 /** A move's tooltip for `species`: what the battles here use, then the game's own description. */
 function moveTip(move, species) {
@@ -532,10 +534,12 @@ export default class Pokemon {
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
           rest: "隊伍在休息，完成任一個任務後才能再挑戰" }[block] ?? (again ? `已打贏 · ${dateOf(own.gym.badges[leader.key])}，再戰只給經驗值` : `獎勵：${itemsText(leader.items)}`);
         return div().id(`hm-mon-gym-${leader.key}`).flex().items_center().gap(8).p(6).rounded(5).bg(won ? P.seaHi : P.seaLo).border(2).border_color(won ? P.gold : P.line)
-          .child(div().w(190).flex_none().child(label(leader.name)).child(label(`${leader.town} · ${badge ? `第 ${i + 1} 枚徽章` : i === LEAGUE.length - 1 ? "冠軍" : "四天王"}`, { size: 10, color: "#d4e8fc" })))
+          .child(picture(this.X, this.X.art.trainers?.[leader.key], 48))
+          .child(div().w(134).flex_none().child(label(leader.name)).child(label(`${leader.town} · ${badge ? `第 ${i + 1} 枚徽章` : i === LEAGUE.length - 1 ? "冠軍" : "四天王"}`, { size: 10, color: "#d4e8fc" })))
           .child(div().flex().flex_1().min_w(0).children(leader.party.map((mon, slot) => div().w(48).flex_none().flex().flex_col().items_center()
             .child(icon(this.X, mon.species, false, `hm-mon-gym-${leader.key}-${slot}`, 1)).child(label(`Lv ${mon.level}`, { size: 9.5 })))))
-          .child(div().w(190).flex_none().flex().flex_col().gap(4).child(label(status, { size: 10.5, color: "#d4e8fc" }).whitespace_normal())
+          .when(badge, (e) => e.child(picture(this.X, this.X.art.badges?.[leader.key], 30).opacity(won ? 1 : 0.25)))
+          .child(div().w(badge ? 152 : 190).flex_none().flex().flex_col().gap(4).child(label(status, { size: 10.5, color: "#d4e8fc" }).whitespace_normal())
             .when(!block || block === "rest", (e) => e.child(button(`hm-mon-challenge-${leader.key}`, again ? "再戰" : "挑戰", (_e, cx) => this.takeOn(leader, cx), { on: !block, active: !block }))));
       }));
   }
@@ -553,6 +557,7 @@ export default class Pokemon {
       .child(label(`完成任務時會撿到道具。點「給牠」就用在右邊的 ${mon ? nameOf(mon) : "寶可夢"} 身上，「對戰用」的留到道館對戰時用。`, { size: 11, color: "#d4e8fc" }))
       .when(!mine.length, (e) => e.child(label("還沒有道具。")))
       .children(mine.map((key) => div().id(`hm-mon-it-${key}`).flex().items_center().gap(8).px(8).py(5).bg(P.seaHi).border(2).border_color(P.line).rounded(4)
+        .child(picture(this.X, this.X.art.items?.[key], 32))
         .child(div().flex_1().min_w(0).child(label(`${ITEMS[key].name} × ${own.items[key]}`)).child(label(`${ITEMS[key].kind} · ${ITEMS[key].text}`, { size: 10.5, color: "#d4e8fc" })))
         .when(forMon(key), (e) => e.child(button(`hm-mon-use-${key}`, "給牠", (_e, cx) => {
           const { roster: next, evolved } = applyItem(this.own, mon.id, key, { at: Date.now(), hour: new Date().getHours() });
@@ -652,7 +657,7 @@ export default class Pokemon {
       .child(row(["能力", "數值", "個體值", "努力值"], P.gold))
       .children(STAT_LABELS.map((name, i) => row([`${name}${nature?.up === i ? "↑" : nature?.down === i ? "↓" : ""}`, stats[i], mon.ivs[i], mon.evs[i]])))
       .child(line(`努力值合計 ${effort} / 510 · 親密度 ${mon.friendship} / 255 · 美麗 ${mon.beauty}`))
-      .child(div().flex().items_center().gap(6).child(line(`攜帶：${mon.item ? itemName(mon.item) : "無"}`)).when(!!mon.item, (e) => e.child(act("take", "取下", takeItem))))
+      .child(div().flex().items_center().gap(6).child(line(`攜帶：${mon.item ? itemName(mon.item) : "無"}`)).when(!!mon.item, (e) => e.child(picture(this.X, this.X.art.items?.[mon.item], 24)).child(act("take", "取下", takeItem))))
       .when(mon.learn.length > 0, (e) => e.child(div().p(6).bg(P.pickLo).rounded(4).flex().flex_col().gap(4)
         .child(div().id("hm-mon-learn").tooltip(moveTip(mon.learn[0], mon.species)).child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
         .child(act("skip", "放棄學習", (r, id) => decideMove(r, id, null)))))

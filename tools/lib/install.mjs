@@ -76,7 +76,11 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
     if (!text.includes('"pcVer":1') || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
   if (edition.egg && (!text.includes('"mons/egg-icon.png"') || !hasAsset("mons/egg-icon.png"))) return false;
-  if (edition.badges && (!text.includes('"caseVer":1') || [...edition.badges.files.keys(), 8].some((n) => !hasAsset(`case/${n}.png`)))) return false;
+  if (edition.sprites) {
+    const files = [...[...edition.sprites.badges.keys(), 8].map((n) => `case/${n}.png`), ...Object.keys(edition.sprites.items).map((key) => `items/${key}.png`),
+      ...Object.keys(edition.battle.trainers).slice(0, edition.sprites.badges.length).map((key) => `badges/${key}.png`)];
+    if (!text.includes('"caseVer":2') || files.some((file) => !hasAsset(file))) return false;
+  }
   if (edition.battle) {
     const files = [...Object.keys(edition.battle.scenes), "hp", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`);
     if (!text.includes('"battleVer":3') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;

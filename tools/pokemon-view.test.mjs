@@ -392,6 +392,9 @@ test("Master Balls show beside each foe while you have one, and milestones are c
   assert.ok(!f.can("hm-mon-prize"));
   f.click("hm-mon-tab-items");
   assert.match(f.text(), /大師球 × 1/);
+  assert.ok(!f.find("emerald/items/master_ball.png"), "no picture before the art has one");
+  Object.assign(f.X, { dir: "emerald" }).art.items = { master_ball: "items/master_ball.png" };
+  assert.ok(f.find("emerald/items/master_ball.png"));
   assert.ok(!f.can("hm-mon-use-master_ball") && f.can("hm-mon-use-exp_share"));
   f.click("hm-mon-tab-wild");
   f.click("hm-mon-master-9");
@@ -424,6 +427,12 @@ test("a Gym battle is played turn by turn, saved once decided, shown the way the
   f.click("hm-mon-tab-gym");
   assert.match(f.text(), /徽章 0 \/ 8.*杜娟 卡那茲市 · 第 1 枚徽章.*要先打贏 杜娟.*米可利 彩幽市 · 冠軍/);
   assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
+  const keys = League.LEAGUE.map(({ key }) => key), files = (dir, some) => Object.fromEntries(some.map((key) => [key, `${dir}/${key}.png`]));
+  Object.assign(f.X, { dir: "emerald" }).art.badges = files("badges", keys.slice(0, 8));
+  f.X.art.trainers = files("trainers", keys);
+  assert.deepEqual([f.ids("emerald/trainers/").length, f.ids("emerald/badges/").length], [13, 8]);
+  const shine = (key) => f.find(`emerald/badges/${key}.png`).props.opacity;
+  assert.ok(shine("roxanne") < 1, "not won yet");
   f.click("hm-mon-challenge-roxanne");
   assert.match(f.text(), /館主 杜娟 要求對戰！/);
   assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-hp-mine") && !f.find("hm-mon-gym-roxanne"));
@@ -436,6 +445,7 @@ test("a Gym battle is played turn by turn, saved once decided, shown the way the
   assert.ok(f.state.sounds.some((sound) => sound.startsWith("move_")), "a move is heard");
   for (const line of ["派出了 小拳石！", "去吧！巨沼怪！", "巨沼怪 使出了 ", "對手的 小拳石 倒下了！", "打贏了 館主 杜娟！"]) assert.ok(said.includes(line), line);
   assert.match(f.text(), /打贏了 杜娟！得到.*徽章 1 \/ 8.*已取得徽章/);
+  assert.ok(shine("roxanne") === 1 && shine("brawly") < 1);
   const saved = f.state.own;
   f.click("hm-mon-challenge-brawly");
   f.click("hm-mon-skip");

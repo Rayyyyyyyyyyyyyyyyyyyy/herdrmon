@@ -559,12 +559,14 @@ export default class Pokemon {
     if (beat) return this.replay(beat);
     if (this.fight && this.fight.won == null) return this.command();
     const next = nextLeader(own);
+    // Who you can battle comes first: the next one, then rematches, then the others in the League's order.
+    const place = (leader) => leader === next ? 0 : isRematch(own, leader.key) ? 1 : 2;
     return div().flex().flex_col().gap(6)
       .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
-      .children(LEAGUE.map((leader, i) => {
-        const block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
+      .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {
+        const i = LEAGUE.indexOf(leader), block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
           rest: "隊伍在休息，完成任一個任務後才能再挑戰" }[block] ?? (again ? `已打贏 · ${dateOf(own.gym.badges[leader.key])}，再戰只給經驗值` : `獎勵：${itemsText(leader.items)}`);
         return div().id(`hm-mon-gym-${leader.key}`).flex().items_center().gap(8).p(6).rounded(5).bg(won ? P.seaHi : P.seaLo).border(2).border_color(won ? P.gold : P.line)

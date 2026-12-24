@@ -568,6 +568,18 @@ test("a Gym battle is played turn by turn, saved once decided, shown the way the
   assert.notEqual(f.state.own, saved);
 });
 
+test("the 道館 tab lists the next one to challenge first, then rematches, then the rest", () => {
+  const order = (won) => {
+    const own = fixture().state.own, f = fixture({ tab: "gym", own: { ...own, gym: { ...own.gym, badges: Object.fromEntries(League.LEAGUE.slice(0, won).map(({ key }) => [key, NOON])) } } });
+    return f.ids("hm-mon-gym-").map((id) => id.slice(11)).filter((id) => League.LEAGUE.some(({ key }) => key === id));
+  };
+  const keys = League.LEAGUE.map(({ key }) => key);
+  assert.deepEqual(order(0), keys);
+  assert.deepEqual(order(2), [keys[2], ...keys.slice(0, 2), ...keys.slice(3)]);
+  assert.deepEqual(order(12), [keys[12], ...keys.slice(8, 12), ...keys.slice(0, 8)], "the Champion, the Elite Four, the Gyms");
+  assert.deepEqual(order(13), [...keys.slice(8), ...keys.slice(0, 8)]);
+});
+
 test("without animations a battle tells each turn, and a loss says when to come back", () => {
   const f = fixture({ own: strong(5) });
   f.click("hm-mon-tab-gym");

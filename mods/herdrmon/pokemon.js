@@ -1,23 +1,25 @@
-// "My Pokémon": the starter choice, then your party, bag, Pokédex, items and Day Care with one
+// "My Pokémon": the starter choice, then your party, bag, waiting wild Pokémon, Pokédex, items and Day Care with one
 // Pokémon's full summary beside them. Opened from the party strip, Options or herdrmon.pokemon.
 // All rules live in roster.js and growth.js; this role only draws them and saves the result.
 import { div } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, props } from "herdr";
-import { P, front, icon, txt, uiFont, uiSz, upper } from "./kit.js";
+import { P, animPref, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
+import { THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds } from "./model.js";
 import { monLabel } from "./editions/pokedex.js";
 import {
-  ITEMS, ROSTER_CAP, TEAM_SIZE, applyItem, bagOf, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, midTask, moveUp, nameOf,
-  onDuty, readRoster, release, swapIn, takeEgg, takeItem, toBag, toDaycare, toTeam,
+  ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, bagOf, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, letGo, midTask, moveUp, nameOf,
+  onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
   natureEffect, natureOf, statsOf,
 } from "./growth.js";
 
-const TABS = [["team", "隊伍"], ["bag", "電腦"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
+const TABS = [["team", "隊伍"], ["bag", "電腦"], ["wild", "野生"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
 const MET = { starter: "最初的夥伴", wild: "野外捕捉", egg: "從蛋孵化" };
+const BALLS = { poke: "精靈球", great: "超級球", ultra: "高級球", master: "大師球" };
 const PAGE = { bag: 30, dex: 40 };
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx.stop_propagation();
@@ -37,13 +39,13 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X;
     this.live = !pr.demo && !checking();
-    this.tab = "team"; this.sel = null; this.page = 0; this.item = null; this.releasing = null; this.note = null;
+    this.tab = pr.tab ?? "team"; this.thrown = null; this.sel = null; this.page = 0; this.item = null; this.releasing = null; this.note = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
   }
 
-  close() { this.scroll?.release(); }
+  close() { this.closed = true; this.scroll?.release(); }
 
   save(next, cx, { evolved = [], refused = "現在不能這麼做。" } = {}) {
     if (!this.live) return;
@@ -59,10 +61,10 @@ export default class Pokemon {
     if (this.sel && !own.mons[this.sel]) this.sel = null;
     if (!hasRoster(own)) return this.shell(this.starters());
     const mon = own.mons[this.sel] ?? own.mons[own.team[0]];
-    const view = { team: () => this.team(own, mon), bag: () => this.bag(own, mon), dex: () => this.dex(own), items: () => this.items(own, mon), daycare: () => this.daycare(own, mon) }[this.tab]();
+    const view = { team: () => this.team(own, mon), bag: () => this.bag(own, mon), wild: () => this.wild(own), dex: () => this.dex(own), items: () => this.items(own, mon), daycare: () => this.daycare(own, mon) }[this.tab]();
     return this.shell(div().flex_1().min_h(0).flex()
       .child(div().id("hm-mon-list").flex_1().min_w(0).h_full().p(10).overflow_y_scroll().track_scroll(this.scroll).child(view))
-      .when(!!mon && this.tab !== "dex", (e) => e.child(this.summary(own, mon))), own);
+      .when(!!mon && this.tab !== "dex" && this.tab !== "wild", (e) => e.child(this.summary(own, mon))), own);
   }
 
   shell(body, own) {
@@ -71,7 +73,7 @@ export default class Pokemon {
       .child(div().flex_none().flex().items_center().justify_between().px(12).py(7).bg(P.versionLo).border_b(2).border_color(P.line)
         .child(txt("我的寶可夢", { size: 16, color: P.paper, shadow: P.line }))
         .child(div().flex().gap(5)
-          .children(own ? TABS.map(([key, name]) => button(`hm-mon-tab-${key}`, name, (_e, cx) => { this.tab = key; this.page = 0; this.note = null; cx.notify(); }, { active: this.tab === key })) : [])
+          .children(own ? TABS.map(([key, name]) => button(`hm-mon-tab-${key}`, key === "wild" && own.wild.length ? `${name} ${own.wild.length}` : name, (_e, cx) => { this.tab = key; this.page = 0; this.thrown = null; this.note = null; cx.notify(); }, { active: this.tab === key })) : [])
           .child(button("hm-mon-close", "關閉", () => closeOverlay(props()?.overlay)))))
       .when(!!this.note, (e) => e.child(div().flex_none().px(12).py(4).bg(P.pickLo).child(label(this.note))))
       .child(body);
@@ -125,7 +127,46 @@ export default class Pokemon {
       .child(div().flex().items_center().justify_between()
         .child(label(`Subagent 會從這裡派出 · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" })).child(pager))
       .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `hm-mon-b-${mon.id}`, mon.id === sel?.id)))
-        : label("電腦還是空的。完成任務時有機會抓到野生寶可夢；隊伍滿 6 隻後，新的會放進這裡。").whitespace_normal());
+        : label("電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。").whitespace_normal());
+  }
+
+  throwAt(ids, cx) {
+    const { roster: next, thrown } = throwBalls(this.own, ids, { at: Date.now(), rand16 });
+    this.save(next, cx, { refused: "電腦已經滿了，先野放幾隻再丟球。" });
+    if (!thrown.length || !this.live) return;
+    const mine = this.thrown = { at: animPref() ? Date.now() : 0, list: thrown };
+    const tick = (c) => {
+      if (this.closed || this.thrown !== mine) return;
+      c.notify();
+      if (Date.now() - mine.at < THROW_MS.catch) c.timer.after(40, tick);
+    };
+    cx.timer.after(40, tick);
+  }
+
+  wild(own) {
+    const now = Date.now(), rolling = !!this.thrown && now - this.thrown.at < THROW_MS.catch;
+    const name = (foe) => `${monLabel(foe.species)}${foe.shiny ? " ★" : ""}`;
+    const card = (id) => div().id(id).w(132).flex_none().p(6).flex().flex_col().items_center().gap(3).rounded(5).bg(P.seaHi).border(2);
+    return div().flex().flex_col().gap(10)
+      .child(div().flex().items_center().justify_between()
+        .child(label(`每隻只能丟一次球，抓到的會放進電腦。最多等你 ${WILD_CAP} 隻，再多時最舊的先離開，異色的不會走。`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
+        .child(button("hm-mon-throw-all", "全部丟球", (_e, cx) => this.throwAt(this.own.wild.map((foe) => foe.id), cx), { on: own.wild.length > 0 && !rolling, active: true })))
+      .when(!!this.thrown, (e) => e.child(div().flex().flex_wrap().gap(8).children(this.thrown.list.map(({ foe, got }) => {
+        const kind = got ? "catch" : "escape", over = now - this.thrown.at >= THROW_MS[kind];
+        return card(`hm-mon-thrown-${foe.id}`).border_color(over && got ? P.gold : P.line)
+          .child(div().relative().w(96).h(76).overflow_hidden()
+            .child(renderBallFx(this.X, { actor: { id: foe.id, who: foe }, spot: { x: 1, y: 1 }, ball: foe.ball, at: this.thrown.at, kind }, now, "hm-mon")))
+          .child(label(name(foe), { size: 11 }))
+          .child(label(!over ? "……" : got ? "抓到了！" : "掙脫跑掉了", { size: 11, color: over && got ? P.gold : P.paper }));
+      }))))
+      .child(own.wild.length ? div().flex().flex_wrap().gap(8).children(own.wild.map((foe) => card(`hm-mon-w-${foe.id}`).border_color(foe.shiny ? P.gold : "#5c9ee0")
+        .child(icon(this.X, foe.species, false, `hm-mon-wi-${foe.id}`, 1.5, foe.shiny))
+        .child(label(`${name(foe)} Lv ${foe.level}`, { size: 11 }))
+        .child(label(`${own.dex.caught[foe.species] != null ? "已抓過" : "還沒抓過"} · ${BALLS[foe.ball]}`, { size: 10, color: "#d4e8fc" }))
+        .child(div().flex().gap(4)
+          .child(button(`hm-mon-throw-${foe.id}`, "丟球", (_e, cx) => this.throwAt([foe.id], cx), { on: !rolling }))
+          .child(button(`hm-mon-letgo-${foe.id}`, "放走", (_e, cx) => this.save(letGo(this.own, foe.id), cx))))))
+        : label("現在沒有等著你的野生寶可夢。完成任務後，遇到的會出現在這裡。"));
   }
 
   dex(own) {

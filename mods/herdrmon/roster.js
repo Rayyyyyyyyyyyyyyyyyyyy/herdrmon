@@ -8,6 +8,7 @@ import { monLabel } from "./editions/pokedex.js";
 export const ROSTER_KEY = "herdrmon.trainer";
 export const TEAM_SIZE = 6;
 export const ROSTER_CAP = 420; // Emerald's 14 Boxes of 30
+export const WILD_CAP = 10;
 const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
 
 const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具";
@@ -42,7 +43,7 @@ export function readRoster(raw) {
     team: (raw.team ?? []).filter(known).slice(0, TEAM_SIZE),
     daycare: { ids: (raw.daycare?.ids ?? []).filter(known), egg: raw.daycare?.egg ?? null },
     duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
-    log: raw.log ?? [], logged: raw.logged ?? 0,
+    wild: raw.wild ?? [], log: raw.log ?? [], logged: raw.logged ?? 0,
   };
 }
 export const hasRoster = (roster) => Object.keys(roster.mons).length > 0;
@@ -59,11 +60,11 @@ export const nameOf = (mon) => mon.egg ? "蛋" : monLabel(mon.species);
 const edit = (roster, change) => { const next = JSON.parse(JSON.stringify(roster)); return change(next) === false ? roster : next; };
 const say = (r, text, at) => { r.log = [...r.log, { n: ++r.logged, text, at }].slice(-LOG_SIZE); };
 const caught = (r, species, at) => { r.dex.seen[species] ??= at; r.dex.caught[species] ??= at; };
+/** A new party member; callers make sure there is room. */
 function add(r, mon, at) {
   r.mons[mon.id] = mon;
   if (!mon.egg) caught(r, mon.species, at);
-  if (r.team.length < TEAM_SIZE) { r.team.push(mon.id); return "隊伍"; }
-  return "電腦";
+  r.team.push(mon.id);
 }
 
 export function chooseStarter(roster, species, { at, rand16, shiny = false }) {
@@ -116,11 +117,12 @@ function battle(r, mon, foe, env, ctx) {
     const others = r.team.includes(mon.id) ? r.team.map((id) => r.mons[id]).filter((m) => m !== mon && !m.egg) : [];
     for (const m of others) share(m, m.item === "exp_share" ? exp : Math.floor(exp / 2));
   }
-  // A species you already have is only worth a ball now and then, so the bag doesn't fill with Zigzagoon.
-  const wanted = foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0;
-  if (wanted && Object.keys(r.mons).length < ROSTER_CAP && catches(foe.species, foe.ball, env.rand16)) {
-    const got = makeMon({ id: String(r.nextId++), species: foe.species, level: wildLevel, shiny: foe.shiny, how: "wild", at: env.at }, env.rand16);
-    say(r, `抓到 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} 了！放進${add(r, got, env.at)}。`, env.at);
+  // A species you already have only waits now and then, so the list doesn't fill with Zigzagoon.
+  if (foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0) {
+    r.wild.push({ id: String(r.nextId++), species: foe.species, level: wildLevel, shiny: !!foe.shiny, ball: foe.ball, at: env.at });
+    const oldest = r.wild.findIndex((other) => !other.shiny);
+    if (r.wild.length > WILD_CAP && oldest >= 0) r.wild.splice(oldest, 1);
+    say(r, `遇到野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""}！到「我的寶可夢」決定要不要抓。`, env.at);
   }
   if (env.rand16() % 4 === 0) {
     let roll = env.rand16() % DROP_TOTAL;
@@ -225,6 +227,30 @@ export function partnerOfMon(mon) {
 }
 
 // ---- what the player does -----------------------------------------------------------------------
+
+/** Throw one ball at each waiting foe in `ids`: caught ones go to the PC, the others are gone.
+ *  Foes stay when the PC is full. `thrown` tells the view what happened. */
+export function throwBalls(roster, ids, { at, rand16 }) {
+  const thrown = [];
+  const next = edit(roster, (r) => {
+    for (const foe of r.wild.filter(({ id }) => ids.includes(id))) {
+      if (Object.keys(r.mons).length >= ROSTER_CAP) break;
+      const { id, species, level, shiny, ball } = foe, got = catches(species, ball, rand16);
+      r.wild = r.wild.filter((other) => other.id !== id);
+      if (got) {
+        r.mons[id] = makeMon({ id, species, level, shiny, how: "wild", at }, rand16);
+        caught(r, species, at);
+      }
+      thrown.push({ foe, got });
+    }
+    return thrown.length > 0;
+  });
+  return { roster: next, thrown };
+}
+export const letGo = (roster, id) => edit(roster, (r) => {
+  if (!r.wild.some((foe) => foe.id === id)) return false;
+  r.wild = r.wild.filter((foe) => foe.id !== id);
+});
 
 const movable = (r, id) => record(r.mons[id]) && !onDuty(r, id);
 export const toBag = (roster, id) => edit(roster, (r) => {

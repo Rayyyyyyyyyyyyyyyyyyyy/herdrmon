@@ -128,6 +128,8 @@ test("a year of tasks raises the starter to its last stage and keeps every invar
       own = result.roster;
       evolutions.push(...result.evolved);
     }
+    own = R.throwBalls(own, own.wild.map((f) => f.id), env).roster;
+    for (const m of R.bagOf(own)) own = R.toTeam(own, m.id);
   }
   const lead = own.mons[1];
   assert.equal(lead.species, "charizard");
@@ -268,6 +270,39 @@ test("the Day Care breeds the mother's family, passes three IVs, and the egg hat
   assert.equal(own.mons[egg.id].egg, undefined);
   assert.equal(own.mons[egg.id].level, 5);
   assert.ok(own.dex.caught.bulbasaur);
+});
+
+test("a foe waits for the player: one ball each, caught ones go to the PC and never join the party", () => {
+  const meet = (own, species, extra = {}) => finish(own, [actor("a:t1", "done", { foe: () => ({ species, shiny: false, ball: "master", level: 12, ...extra }) })]);
+  let own = meet(meet(starter(), "ralts"), "aron", { shiny: true });
+  assert.deepEqual(own.wild.map((f) => [f.species, f.level, f.shiny]), [["ralts", 12, false], ["aron", 12, true]]);
+  assert.equal(Object.keys(own.mons).length, 1, "nothing is caught by itself");
+  assert.deepEqual(R.readRoster(JSON.parse(JSON.stringify(own))), own);
+  const [ralts, aron] = own.wild.map((f) => f.id), env = { at: START, rand16: lcg(4) };
+  const hit = R.throwBalls(own, [aron], env);
+  assert.deepEqual(hit.thrown.map(({ foe, got }) => [foe.species, got]), [["aron", true]]);
+  assert.deepEqual(R.bagOf(hit.roster).map((m) => [m.species, m.level, m.shiny]), [["aron", 12, true]]);
+  assert.deepEqual([hit.roster.team, hit.roster.wild.map((f) => f.id)], [["1"], [ralts]]);
+  assert.ok(hit.roster.dex.caught.aron);
+  assert.equal(R.throwBalls(hit.roster, [aron], env).roster, hit.roster, "no second ball");
+  const hard = { ...own, wild: [{ ...own.wild[0], species: "mewtwo", ball: "poke" }] };
+  const miss = R.throwBalls(hard, [ralts], { at: START, rand16: () => 65535 });
+  assert.deepEqual([miss.thrown[0].got, miss.roster.wild, Object.keys(miss.roster.mons), miss.roster.dex.caught.mewtwo], [false, [], ["1"], undefined]);
+  assert.deepEqual(R.letGo(own, ralts).wild.map((f) => f.id), [aron]);
+  assert.equal(R.letGo(own, "nobody"), own);
+  assert.equal(R.throwBalls(own, [ralts, aron], env).roster.wild.length, 0);
+  const full = { ...own, mons: Object.fromEntries(Array.from({ length: R.ROSTER_CAP }, (_, i) => [i + 1, { ...own.mons[1], id: String(i + 1) }])) };
+  assert.equal(R.throwBalls(full, [ralts], env).roster, full, "a full PC keeps the foe waiting");
+});
+
+test("ten foes wait at most, the oldest leaves first and a shiny never does", () => {
+  const species = ["ralts", "aron", "numel", "zubat", "abra", "bagon", "onix", "eevee", "ditto", "snorunt", "absol", "feebas"];
+  let own = starter();
+  for (const [i, name] of species.entries()) own = finish(own, [actor("a:t1", "done", { foe: () => ({ species: name, shiny: i === 0, ball: "poke", level: 5 }) })]);
+  assert.deepEqual(own.wild.map((f) => f.species), ["ralts", ...species.slice(3)]);
+  own = { ...own, wild: own.wild.map((f) => ({ ...f, shiny: true })) };
+  own = finish(own, [actor("a:t1", "done", { foe: () => ({ species: "larvitar", shiny: true, ball: "poke", level: 5 }) })]);
+  assert.equal(own.wild.length, 11);
 });
 
 test("catching follows the catch rate and a Master Ball never fails", () => {

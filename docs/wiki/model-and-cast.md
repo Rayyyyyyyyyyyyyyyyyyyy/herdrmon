@@ -55,8 +55,12 @@ Pokémon belong to the player and sessions only borrow them.
   two on duty trade sessions. It is refused while either is working (the task pays whoever started it),
   or when the bag mon is itself on duty. The summary of a party member on duty lists who can go out instead.
 - `working → done | idle` pays once (the flag is saved, so a reload can't repeat it): EXP and effort
-  from the encounter in `rolls.wild`, one catch attempt with the model's ball (1 in 8 for a species
+  from the encounter in `rolls.wild`, the foe joins `wild` (1 in 8 for a species
   already caught), 1 in 4 for an item, and 256 steps for friendship, eggs, Day Care and Pokérus.
+- Nothing is caught by itself. `wild` holds up to `WILD_CAP = 10` foes with the ball of the agent's model
+  (`poke` when unknown); beyond that the oldest non-shiny one leaves. The 野生 tab throws one ball at one or
+  all of them (`throwBalls()`: caught ones go to the PC, never the party) or lets them go (`letGo()`). The
+  outcome is saved on click; `ballFxFrame("catch" | "escape")` only replays it. TEAM shows how many wait.
 - A party member's battle also gives every other party member half its EXP and all its effort (all the EXP
   with an EXP Share). A sub-agent's battle only trains the mon that fought.
 - `growth.js` follows Emerald: six EXP curves, base stats, IVs, EVs (255/510), natures, gender,
@@ -66,7 +70,7 @@ Pokémon belong to the player and sessions only borrow them.
   **Stop (B)** restores the old species until the next level instead of writing `herdrmon.everstone`.
 - Differences from the games: trades use a Link Cable item, the clock is the computer's, there are no
   TMs, contests or battles that use the stats, and an Everstone does not pass on a nature.
-- The foe on screen is the one paid out and caught: `wildEncounter()` derives its level from the PID and
+- The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which
   settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.
   Limit: a foe on water that no view has drawn is settled from the land pool.

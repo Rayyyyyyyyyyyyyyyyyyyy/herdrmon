@@ -291,7 +291,7 @@ export default class Party {
       return div().id("hm-own-start").flex_none().px(8).py(5).bg(P.pick).border(2).border_color(P.gold).rounded(6).cursor_pointer()
         .on_click(open).child(small("選擇你的第一隻寶可夢 ▸", P.line, 12));
     }
-    return div().id("hm-own-team").flex_none().flex().gap(2).p(3).bg(P.seaLo).border(2).border_color(P.line).rounded(4).cursor_pointer()
+    const strip = div().id("hm-own-team").flex_none().flex().gap(2).p(3).bg(P.seaLo).border(2).border_color(P.line).rounded(4).cursor_pointer()
       .hover((s) => s.bg(P.slot)).on_click(open)
       .children(Array.from({ length: TEAM_SIZE }, (_, i) => {
         const mon = own.mons[own.team[i]], cellBox = div().id(`hm-own-${i}`).flex_1().min_w(0).h(44).rounded(3).flex().flex_col().items_center();
@@ -303,6 +303,13 @@ export default class Party {
           .when(!mon.egg, (e) => e.child(small(`${mon.learn.length ? "!" : ""}${mon.level}`, out ? P.gold : P.paper, 9.5))
             .child(div().w_full().h(3).bg(P.line).child(div().h_full().w(Math.round(30 * expRatio(mon))).bg("#40c8f8"))));
       }));
+    if (!own.wild.length) return strip;
+    const shiny = own.wild.some((foe) => foe.shiny);
+    return div().flex_none().flex().flex_col().gap(2).child(strip)
+      .child(div().id("hm-own-wild").px(8).py(2).bg(shiny ? P.pick : P.seaLo).border(2).border_color(shiny ? P.gold : P.line).rounded(4).cursor_pointer()
+        .hover((s) => s.border_color(P.gold))
+        .on_click(() => openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, tab: "wild" }, kind: "dialog", width: 900, height: 620 }))
+        .child(small(`遇到 ${own.wild.length} 隻野生寶可夢${shiny ? " ★" : ""} ▸`, shiny ? P.line : P.paper, 11)));
   }
 
   spacesHeader(count, shut, sortMode = "manual") {

@@ -13,6 +13,8 @@ const buckets = Object.entries(BALL_WEIGHTS);
 export const BALL_IN_MS = 500;
 export const BALL_OUT_MS = 500;
 export const BALL_WAIT_MS = 320;
+/** A thrown ball: in, then three shakes when it holds or two when the foe breaks out. */
+export const THROW_MS = Object.freeze({ catch: 1800, escape: 1480 });
 export const FIELD_KEY = "herdrmon.fieldPresence";
 
 export function ballFromDraw16(draw16) {
@@ -269,6 +271,18 @@ export function ballFxFrame(kind, ms) {
     }
     const u = (t - 420) / 80;
     return { ...f, white: 1 - u, sprite: u };
+  }
+  if (THROW_MS[kind]) {
+    if (t < 200) {
+      const u = t / 200;
+      return { ...f, ball: "closed", sprite: 1, x: -18 * (1 - u), y: -16 * (1 - u) - 48 * u * (1 - u) };
+    }
+    if (t < 250) return { ...f, ball: "open", sprite: 1, flash: 1 - 0.6 * (t - 200) / 50 };
+    if (t < 420) return { ...f, ball: "open", white: 1, size: 1 - 0.9 * (t - 250) / 170 };
+    if (t >= THROW_MS[kind]) return kind === "catch" ? { ...f, ball: "closed" } : { ...f, sprite: 1 };
+    if (kind === "escape" && t >= 1400) return { ...f, ball: "open", white: 1, size: 0.1 + 0.9 * (t - 1400) / 80 };
+    const shake = (t - 600) % 400;
+    return { ...f, ball: "closed", x: t >= 600 && shake < 240 ? Math.sin(shake / 240 * Math.PI * 2) * 3 : 0 };
   }
   if (kind !== "out" || t >= BALL_OUT_MS) return f;
   if (t < 120) {

@@ -356,7 +356,14 @@ test("legacy and PID-only entries derive a namespaced ball independently of shin
 });
 
 test("send-out and recall animate the closed, half-open, and open frames on the exact timeline", () => {
-  const { ballFxFrame: f, BALL_IN_MS, BALL_OUT_MS } = Balls;
+  const { ballFxFrame: f, BALL_IN_MS, BALL_OUT_MS, THROW_MS } = Balls;
+  for (const kind of ["catch", "escape"]) {
+    assert.deepEqual([f(kind, 0).sprite, f(kind, 0).ball], [1, "closed"], "the ball flies at a foe still standing");
+    assert.deepEqual([f(kind, 500).sprite, f(kind, 500).white, f(kind, 500).ball], [0, 0, "closed"], "then it is inside");
+    assert.notEqual(f(kind, 660).x, 0, "and the ball shakes");
+  }
+  assert.deepEqual([f("catch", THROW_MS.catch).ball, f("catch", THROW_MS.catch).sprite], ["closed", 0]);
+  assert.deepEqual([f("escape", THROW_MS.escape).ball, f("escape", THROW_MS.escape).sprite], [null, 1]);
   assert.equal(BALL_IN_MS, 500);
   assert.equal(BALL_OUT_MS, 500);
   const inPhases = [[0, "closed"], [159, "closed"], [160, "half"], [199, "half"], [200, "open"],
@@ -2388,10 +2395,11 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   assert.equal(saves.length, 2);
   const own = store.get(Roster.ROSTER_KEY);
   assert.deepEqual([own.duty["a:t1"].mon, own.duty["h:t1:x"].mon], ["1", null]);
-  assert.ok(own.mons[1].exp > 135 && own.dex.caught.ralts, "the model's ball caught it");
+  assert.ok(own.mons[1].exp > 135);
+  assert.deepEqual(own.wild.map((foe) => [foe.species, foe.ball]), [["ralts", "master"]], "it waits, with the model's ball");
   person.subs = [];
 
-  // A foe met on water is the one caught, even when the minute turns for the others as the task ends.
+  // A foe met on water is the one that waits, even when the minute turns for the others as the task ends.
   people.push({ kind: "agent", address: "t2", rollKey: "a:t2", status: "working", spaceKey: "s1" });
   Object.assign(person, { rawStatus: "working", status: "working", level: 40 });
   bar.reconcileRolls();
@@ -2402,8 +2410,8 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   now = (Math.floor(now / 60000) + 1) * 60000;
   Object.assign(person, { rawStatus: "done", status: "idle" });
   bar.reconcileRolls();
-  const caught = Object.values(store.get(Roster.ROSTER_KEY).mons).find((mon) => mon.species === "marill");
-  assert.equal(caught?.level, foe.level, "caught at the level the field showed");
+  const waiting = store.get(Roster.ROSTER_KEY).wild.find((met) => met.species === "marill");
+  assert.equal(waiting?.level, foe.level, "at the level the field showed");
   people.length = 1;
 
   const timersBefore = timerCalls, writesBefore = writes.length;

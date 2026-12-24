@@ -11,6 +11,7 @@ import * as Evo from "../mods/herdrmon/evolution.js";
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Pasture from "../mods/herdrmon/sanctuary-model.js";
 import * as PcModel from "../mods/herdrmon/pc-model.js";
+import * as Roster from "../mods/herdrmon/roster.js";
 
 const source = (name) => readFileSync(new URL(`../mods/herdrmon/${name}.js`, import.meta.url), "utf8");
 const role = (name, globals) => runInNewContext(source(name)
@@ -61,7 +62,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     x: p.x ?? 2 + i * 3, y: p.y ?? 7, trainerSpot: { x: 2 + i * 3, y: 8 },
     subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set() });
   const globals = {
-    ...Balls, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
+    ...Balls, ...Roster, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
     div, image: (file) => div().child(file), txt: (value) => div().child(value), effect: (_x, _key, id) => div().id(id),
     cell: (_x, file, _w, _h, _n, col, id) => div().id(id).child(`${file}:${col}`),
@@ -83,7 +84,9 @@ function fieldFixture({ demo = false, check = false } = {}) {
     cast: () => state.cast, placeCast: spots, placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
     demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0] }), demoTown: () => X.towns[0],
     ROLLS_KEY: "rolls", readRolls: noop, shinyOdds: () => 0, colorway: () => ({ key: "green" }),
-    normalizeDemoScene: noop, run: noop, SOOTOPOLIS_DEMO_KEY: "sootopolis", Date: { now: () => state.now },
+    normalizeDemoScene: noop, run: noop, monLabel: (species) => species, foePlate: (label) => div().id("foe-plate").child(label), pickAttack: () => null,
+    roster: () => state.roster ?? Roster.readRoster(null), saveRoster: (next) => { state.roster = next; }, wildFoe: () => null,
+    Math: Object.assign(Object.create(Math), { random: () => state.random ?? 0.5 }), waterRipple: () => div(), SOOTOPOLIS_DEMO_KEY: "sootopolis", Date: class extends Date { static now() { return state.now; } },
   };
   const kit = source("kit");
   globals.renderBallFx = runInNewContext(kit.slice(kit.indexOf("export function silhouette"), kit.indexOf("/** Render declarative type attack"))
@@ -101,7 +104,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     return view;
   };
   let nodes = [];
-  return { state, sharedState, cx, make, walk(set) { walkSet = set; }, render(view, at = state.now) {
+  return { state, sharedState, cx, make, X, walk(set) { walkSet = set; }, render(view, at = state.now) {
     state.now = at;
     nodes = flatten(view.render(cx));
   }, id: (id) => nodes.find((n) => n.props.id === id), paint: (color) => nodes.some((n) => n.props.bg === color),
@@ -435,3 +438,36 @@ test("a press on the ground sends the player there; the Pokémon left behind str
   assert.equal(world.walkTo, null, "switching agents calls the player too");
 });
 
+test("walking through grass meets a wild Pokémon: the player stops, a free Pokémon fights, and the result is saved once", () => {
+  const f = fieldFixture(), world = f.make("world"), field = map();
+  delete world.syncPlayer;
+  field.walk = field.walk.map(([x, y]) => [x, y, x === 5 ? 1 : 0]);
+  f.X.art.towns.town = field;
+  f.X.wild = ["zigzagoon"];
+  f.walk(Field.walkSetOf(field));
+  f.state.roster = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
+  f.state.cast = [person("a", { status: "idle", focused: true, monId: f.state.roster.team[0] })];
+  const press = (x, y) => f.id("hm-map").props.on_mouse_down(
+    { local_position: { x: (x + 0.5) * 10, y: (y + 0.5) * 10 }, bounds: { width: 120, height: 120 } }, f.cx);
+  f.render(world, 0);
+  f.state.random = 0.5; // 32768 % 9 is not 0: nothing jumps out
+  press(8, 8);
+  assert.equal(world.walkTo.met, null);
+  f.render(world, 1);
+  f.render(world, 9000);
+  assert.equal(f.state.roster.wild.length, 0);
+  f.state.random = 0;
+  press(2, 8);
+  assert.deepEqual([world.walkTo.x, world.walkTo.y], [5, 8], "stops on the grass");
+  f.render(world, 9001);
+  assert.equal(f.state.roster.wild.length, 0, "not before the player gets there");
+  f.render(world, 12000);
+  assert.ok(f.has("hm-grass-mon") && f.has("hm-grass-wild") && f.has("foe-plate"));
+  assert.ok(!f.has("hm-a-p"), "the one that fights isn't drawn twice");
+  assert.match(world.messageAt(12000).text, /zigzagoon.*跳出來了/);
+  f.render(world, 13000);
+  assert.equal(f.state.roster.wild.length, 1, "paid once");
+  f.render(world, 15600);
+  assert.ok(!f.has("hm-grass-mon") && f.has("hm-a-p"));
+  assert.match(world.messageAt(15600).text, /要不要抓/);
+});

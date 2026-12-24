@@ -28,11 +28,11 @@ import {
 } from "./evolution.js";
 import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.js";
 import { monLabel } from "./editions/pokedex.js";
-import { cancelMonEvolution } from "./roster.js";
+import { battleInGrass, cancelMonEvolution, midTask, partnerOfMon, wildInGrass } from "./roster.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, strollAt } from "./field.js";
+import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, strollAt } from "./field.js";
 import { fieldMapOf, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -55,6 +55,9 @@ const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
 
+const GRASS_ODDS = 9;      // Emerald: a rate of 20 in tall grass is 1 step in 9
+const GRASS_BATTLE_MS = 3600;
+const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx?.stop_propagation?.();
 const faceX = (ax, bx, fallbackX = ax) => (bx > ax ? "right" : bx < ax ? "left" : (fallbackX > ax ? "right" : "left"));
 const monFaceAt = (p, s, player, encounters) => {
@@ -184,7 +187,7 @@ export default class World {
     this.prevShell = {}; // address -> { status, focused }
     this.shellOutcome = {}; // address -> { kind: "success" | "failure", at, fromSentAt, autoClearAt }
     this.hasWorkingShell = false;
-    this.walkTo = null;  // where the player was sent by a click: { spaceId, mapKey, address, x, y, face }
+    this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight? }
     this.strollUntil = Infinity;
     this.hasDotsEmote = false;
     this.selectedSub = null; // { parent, address }
@@ -1330,21 +1333,61 @@ export default class World {
   }
 
   /** A press on open ground sends the player there. Sprites stop their own presses first. */
-  walkPlayer({ local_position: at, bounds }, { spaceId, mapKey, town, walkSet, entityTiles, target }, cx) {
+  walkPlayer({ local_position: at, bounds }, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters }, cx) {
     if (!at || !(bounds?.width > 0) || !this.player || this.player.mode === "fly") return;
     // The map's drawn width gives the tile size at any interface zoom.
     const tile = bounds.width / town.w;
-    const to = nearestWalkable(town, at.x / tile - 0.5, at.y / tile - 0.5, entityTiles);
+    let to = nearestWalkable(town, at.x / tile - 0.5, at.y / tile - 0.5, entityTiles);
     if (!to) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
     const path = bfsPath(walkSet, x, y, to.x, to.y, entityTiles) ?? bfsPath(walkSet, x, y, to.x, to.y);
-    const [px, py] = path?.at(-2) ?? [x, y];
+    const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, entityTiles, target) : null;
+    if (met) to = { x: path[met.step][0], y: path[met.step][1] };
+    const [px, py] = (met ? path[met.step - 1] : path?.at(-2)) ?? [x, y];
     this.greet.pending = null;
     this.talkIntent = null;
     this.closeDialogue(null, { now: Date.now() });
     this.selectedSub = null;
-    this.walkTo = { spaceId, mapKey, address: target.address, ...to, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) };
+    this.walkTo = { spaceId, mapKey, address: target.address, ...to, met, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) };
     cx?.notify?.();
+  }
+
+  /** The first grass step on the way where a wild Pokémon jumps out, or null. */
+  meetOnPath(path, town, walkSet, entityTiles, target) {
+    const grass = new Set(town.walk.filter(([, , g]) => g === 1).map(([x, y]) => `${x},${y}`));
+    for (let step = 1; step < path.length; step++) {
+      const [x, y] = path[step];
+      if (!grass.has(`${x},${y}`) || rand16() % GRASS_ODDS) continue;
+      const spots = battleSpots(walkSet, { x, y }, entityTiles);
+      const met = spots && wildInGrass(roster(), this.X.wild, { rand16, odds: shinyOdds(), ball: target.modelBall });
+      if (met) return { ...met, spots, step };
+    }
+    return null;
+  }
+
+  /** The player reached the wild Pokémon: save the result now, show the battle, then tell how it went. */
+  startGrassBattle(walkTo, now, cx) {
+    const { met } = walkTo, own = roster(), mon = own.mons[met.by];
+    walkTo.met = null;
+    if (!mon || midTask(own, mon.id)) return;
+    const { roster: next, evolved } = battleInGrass(own, met, { at: now, hour: new Date(now).getHours(), rand16 });
+    saveRoster(next, evolved, now);
+    const until = now + GRASS_BATTLE_MS, foe = { ...met.foe, label: `野生的 ${monLabel(met.foe.species)}${met.foe.shiny ? " ★" : ""} Lv ${met.foe.level}` };
+    walkTo.fight = { mon, foe, spots: met.spots, until };
+    walkTo.face = this.player.face = this.player.endFace = faceToward(walkTo.x, walkTo.y, met.spots.mon.x, met.spots.mon.y);
+    this.say(`${foe.label} 跳出來了！去吧，${monLabel(mon.species)}！`, now, { until });
+    this.say(next.log.filter(({ n }) => n > own.logged).slice(-3).map(({ text }) => text).join("\n"), until);
+    cx.timer.after(GRASS_BATTLE_MS, (c) => c.notify());
+  }
+
+  renderGrassBattle({ mon, foe, spots }, anim, look) {
+    const who = { ...partnerOfMon(mon), address: `grass-${mon.id}`, species: mon.species, visualSpecies: mon.species, shiny: mon.shiny, moves: mon.moves, turn: 0 };
+    const { left, top } = fieldSpriteBox(spots.mon, { tile: T, scale: D, presentation: "land" });
+    const face = spots.foe.x < spots.mon.x ? "left" : "right";
+    return div().absolute().left(0).top(0)
+      .child(div().id("hm-grass-mon").absolute().left(left).top(top).child(fieldPartner(this.X, who, spots.mon, face, { id: "hm-grass-mon-i", anim, hop: anim ? "fast" : false, look })))
+      .children(this.renderWildAttack(who, spots.mon, spots.foe, anim, "hm-grass", null, foe))
+      .child(foePlate(foe.label, spots.mon, spots.foe, T));
   }
 
   playerPos(now) {
@@ -1765,9 +1808,14 @@ export default class World {
       ? []
       : this.syncTownsfolkFlies(`${spaceId}:${mapKey}`, list, spots, rayAnim, now, cx);
     const groundedPlayer = playerState && playerState.mode !== "fly" ? playerState : null;
+    if (walkTo?.met && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
+      this.startGrassBattle(walkTo, now, cx);
+      playerState.face = walkTo.face;
+    }
+    const fight = walkTo?.fight && now < walkTo.fight.until ? walkTo.fight : null;
     this.strollUntil = Infinity;
     if (fxOn && !frame) {
-      const homes = Object.values(spots), blocked = new Set([...entityTiles, ...(walkTo ? [`${walkTo.x},${walkTo.y}`] : [])]);
+      const homes = Object.values(spots), blocked = new Set([...entityTiles, ...(walkTo ? [walkTo, ...Object.values(fight?.spots ?? {})].map(({ x, y }) => `${x},${y}`) : [])]);
       for (const p of list) {
         const home = spots[p.address];
         // The Pokémon you stand beside waits with you; it strolls once you walk off.
@@ -1883,10 +1931,12 @@ export default class World {
         .map((sceneActor) => ({ kind: "scene-actor", y: sceneActor.anchor.y, sceneActor }))
       : list
         .filter((p) => p.kind !== "shell" || p.ko || !townsfolkArriving.has(p.address))
+        .filter((p) => !fight || p.monId !== fight.mon.id) // it came to fight beside you
         .map((p) => ({ kind: p.kind, y: drawSpots[p.address].y, p }));
     if (playerState && target && playerState.mode !== "fly" && !frame?.playerHidden) {
       drawList.push({ kind: "player", y: playerState.y, p: target, ps: greetFace ? { ...playerState, face: greetFace } : playerState, look });
     }
+    if (fight) drawList.push({ kind: "grass-battle", y: fight.spots.mon.y, fight });
     for (const fx of this.ballState.fx.values()) drawList.push({ kind: "ball-fx", y: fx.spot.y, fx });
     drawList.sort((a, b) => a.y - b.y);
     const emotes = drawList.flatMap(({ kind, p }) => {
@@ -1908,7 +1958,7 @@ export default class World {
 
     const walkable = playerState && target && targetSpot && !frame && !this.demo;
     const mapEl = div().id("hm-map").absolute().left(-camX).top(-camY).w(mw).h(mh)
-      .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, entityTiles, target }, c)))
+      .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters }, c)))
       .child(image(`${X.dir}/${town.file}`).absolute().left(0).top(0).w(mw).h(mh))
       .children(this.renderInteractionLinks(links, ixDrawn))
       .children(drawList.map((item) => item.kind === "player"
@@ -1916,6 +1966,7 @@ export default class World {
         : item.kind === "scene-actor"
           ? this.renderSceneActor(scenePartner(item.sceneActor)
             ? { ...item.sceneActor, person: showPartner(item.sceneActor.person) } : item.sceneActor, anim)
+          : item.kind === "grass-battle" ? this.renderGrassBattle(item.fight, anim, look)
           : item.kind === "ball-fx"
             ? renderBallFx(X, item.fx, now, "hm")
             : this.person(showPartner(item.p), drawSpots[item.p.address], anim, target?.address === item.p.address && facing, groundedPlayer,
@@ -2475,9 +2526,8 @@ export default class World {
     return out;
   }
 
-  renderWildAttack(attacker, from, target, anim, id, encounters) {
+  renderWildAttack(attacker, from, target, anim, id, encounters, encounter = wildFoe(this.X, target, attacker, encounters, this.demo)) {
     const X = this.X;
-    const encounter = wildFoe(X, target, attacker, encounters, this.demo);
     if (!encounter) return [];
     const { species: wild, shiny: wildShiny } = encounter;
     const wx = target.x * T + (T - 32 * D) / 2;

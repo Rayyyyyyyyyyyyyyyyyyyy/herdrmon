@@ -32,6 +32,10 @@ These core rules govern the overworld and are kept consistent across enhancement
   and moves the camera there. `walkTo` lives in the view and only replaces the trainer spot given to `syncPlayer()`; no
   terminal gains focus. Clicking a Pokémon or townsperson, switching agents or changing map or scene calls the player
   back. Sprites stop their own presses, so they never count as ground. Off in demos and scripted scenes.
+- **Wild Pokémon in the grass (`meetOnPath()`, `startGrassBattle()`):** Each grass step of such a walk has Emerald's 1 in 9
+  chance of an encounter, which ends the walk there. The first party member not in the middle of a task fights
+  (`wildInGrass()` in `roster.js`), even if it rests with a session. `battleInGrass()` saves the usual EXP and items on
+  arrival, the foe always joins `wild`, and the 3.6 s battle only shows it. Eggs and Day Care don't advance.
 - **Townsfolk arrivals (`syncTownsfolkFlies()`, `renderTownspersonFly()`):** Dry shells still use the `1650 ms` Gen 3 Fly sequence; wet shells fade with `water_surfacing` for `480 ms`. Both gate greetings until arrival, or complete immediately with reduced motion. Space switches baseline pre-existing residents.
 
 ## Pokémon, Wild, Crashed KO & Sub-agent Rendering

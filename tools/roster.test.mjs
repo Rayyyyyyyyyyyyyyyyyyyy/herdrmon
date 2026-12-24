@@ -311,3 +311,21 @@ test("catching follows the catch rate and a Master Ball never fails", () => {
   const [hard, easy, easier] = [rate("larvitar", "poke"), rate("zigzagoon", "poke"), rate("larvitar", "ultra")];
   assert.ok(hard > 0.08 && hard < 0.2 && easy > 0.7 && easier > hard, `${hard} ${easy} ${easier}`);
 });
+
+test("a wild Pokémon in the grass needs no task: a free party member fights, earns EXP, and the foe waits", () => {
+  const rand16 = lcg(11), own = step(starter(), [actor("a:t1", "working")]), pool = ["zigzagoon"];
+  assert.equal(R.wildInGrass(R.readRoster(null), pool, { rand16, odds: 0 }), null, "not before a starter");
+  assert.equal(R.wildInGrass(own, pool, { rand16, odds: 0 }), null, "a Pokémon in the middle of a task stays there");
+  const rested = step(own, [actor("a:t1", "done")]), lead = rested.mons[rested.team[0]];
+  const known = { ...rested, wild: [], dex: { ...rested.dex, caught: { ...rested.dex.caught, zigzagoon: START } } };
+  const met = R.wildInGrass(known, pool, { rand16, odds: 1, ball: "great" });
+  assert.deepEqual([met.by, met.foe.species, met.foe.shiny, met.foe.ball], [lead.id, "zigzagoon", true, "great"]);
+  const plain = { ...met, foe: { ...met.foe, shiny: false } };
+  for (let i = 0; i < 20; i++) {
+    const { roster } = R.battleInGrass(known, plain, envAt(START + i));
+    assert.equal(roster.wild.length, 1, "always waits, also when you have one");
+    assert.ok(roster.mons[lead.id].exp > lead.exp);
+    assert.deepEqual(roster.duty, known.duty);
+  }
+  assert.equal(R.battleInGrass(known, { ...plain, by: "gone" }, envAt()).roster, known);
+});

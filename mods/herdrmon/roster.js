@@ -118,7 +118,7 @@ function battle(r, mon, foe, env, ctx) {
     for (const m of others) share(m, m.item === "exp_share" ? exp : Math.floor(exp / 2));
   }
   // A species you already have only waits now and then, so the list doesn't fill with Zigzagoon.
-  if (foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0) {
+  if (foe.stays || foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0) {
     r.wild.push({ id: String(r.nextId++), species: foe.species, level: wildLevel, shiny: !!foe.shiny, ball: foe.ball, at: env.at });
     const oldest = r.wild.findIndex((other) => !other.shiny);
     if (r.wild.length > WILD_CAP && oldest >= 0) r.wild.splice(oldest, 1);
@@ -213,6 +213,21 @@ export function settle(roster, actors, env) {
       }
     }
   });
+  return { roster: next, evolved: ctx.evolved };
+}
+
+// ---- wild Pokémon in the grass, no task needed ---------------------------------------------------
+
+/** Who jumps out at the player, and which party member answers: the first one not in the middle of a task. */
+export function wildInGrass(roster, pool, { rand16, odds, ball = "poke" }) {
+  const mon = roster.team.map((id) => roster.mons[id]).find(({ id, egg }) => !egg && !midTask(roster, id));
+  if (!mon || !pool?.length) return null;
+  return { by: mon.id, foe: { species: pool[rand16() % pool.length], level: foeLevel(mon.level, rand16()), shiny: odds > 0 && rand16() % odds === 0, ball, stays: true } };
+}
+/** Pay out that battle like a finished task's, but without the 256 steps. The foe always waits in 野生. */
+export function battleInGrass(roster, { by, foe }, env) {
+  const ctx = { evolved: [] };
+  const next = edit(roster, (r) => r.mons[by] ? battle(r, r.mons[by], foe, env, ctx) : false);
   return { roster: next, evolved: ctx.evolved };
 }
 

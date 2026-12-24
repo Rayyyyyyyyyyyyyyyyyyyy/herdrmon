@@ -101,6 +101,19 @@ function choose(user, target) {
   return best;
 }
 
+/** The foe's move against you: its best, or, when that can't make yours faint now, half the time a status move that
+ *  would do something and that it hasn't used. */
+function foeMove({ mine, foe }, rand16) {
+  const user = up(foe), target = up(mine), best = choose(user, target), [bestType, bestPower] = MOVE_STATS[best] ?? STRUGGLE;
+  if (damageOf(user, target, bestType, bestPower, 100) >= target.hp) return best;
+  const tricks = user.mon.moves.filter((move, i) => {
+    const [type, power, , pp, effect] = MOVE_STATS[move];
+    // A foe only leaves the field when it faints, so one with all its PP is one it hasn't used.
+    return !power && user.pp[i] === pp && supports(user.mon.species, move) && !stops(EFFECTS[effect], type, user, target);
+  });
+  return tricks.length && rand16() & 1 ? tricks[rand16() % tricks.length] : best;
+}
+
 // ---- a battle, turn by turn ----------------------------------------------------------------------
 
 const up = ({ team, out }) => team[out];
@@ -153,14 +166,14 @@ export const opening = ({ mine, foe }) => [sent("foe", up(foe)), sent("mine", up
 
 /**
  * One turn, which changes `battle`: yours uses `move` (null for Struggle), or `to`, a place in your team, comes in, which
- * takes your turn unless the last one fainted, or you use `item` on `to`, one it helps. The foe uses its best move, and its next one comes in when one faints.
+ * takes your turn unless the last one fainted, or you use `item` on `to`, one it helps. The foe does as `foesTurn` says, and its next one comes in when one faints.
  * Returns the rounds, in order: { by: "mine" | "foe", species, slot, move, damage, effect, missed, target, targetSlot,
  * hp, maxHp, fainted } for an attack, hp the target's after the hit; { by, species, slot, move, missed, failed } for a
  * status move; { sent: true, by, mon, hp, maxHp, status } for one that comes in; and { what, on, … }, a key of SAYS or of
  * an ailment and whom it happens to, for everything else, `hp` what it has then. `by`, `slot` and `fainted` are there
  * whatever makes one faint: who was out against it.
  */
-export function takeTurn(battle, { move = null, to = null, item = null }, rand16) {
+export function takeTurn(battle, { move = null, to = null, item = null }, rand16, foesTurn = foeMove) {
   const { mine, foe } = battle, rounds = [];
   const send = (by, at) => {
     const last = up(battle[by]);
@@ -229,7 +242,7 @@ export function takeTurn(battle, { move = null, to = null, item = null }, rand16
     if (does.clear) { user.stages.fill(0); target.stages.fill(0); tell("clear", on); }
     if (does.copy) { user.stages = [...target.stages]; tell("copy", on); }
   };
-  const theirs = () => act("foe", choose(up(foe), up(mine)));
+  const theirs = () => act("foe", foesTurn(battle, rand16));
   const treat = () => {
     const who = mine.team[to], { heal, cure, revive, pp } = ITEMS[item], before = who.hp;
     if (heal || revive) who.hp = Math.min(who.stats[0], who.hp + (heal ?? part(who, 2)));
@@ -258,14 +271,14 @@ export function takeTurn(battle, { move = null, to = null, item = null }, rand16
   return rounds;
 }
 
-/** A whole battle at once, both sides with their best move, in order and without running out of PP: { won, rounds },
+/** A whole battle at once, both sides with their best attack, in order and without running out of PP: { won, rounds },
  *  the attacks alone. */
 export function fight(mine, foes, rand16) {
-  const battle = openBattle(mine, foes), rounds = [];
+  const battle = openBattle(mine, foes), rounds = [], attack = () => choose(up(battle.foe), up(battle.mine));
   for (const { pp } of [...battle.mine.team, ...battle.foe.team]) pp.fill(Infinity);
   for (let turn = 0; turn < TURN_CAP && wonBattle(battle) == null; turn++) {
     if (mustSwitch(battle)) takeTurn(battle, { to: nextOf(battle.mine) }, rand16);
-    rounds.push(...takeTurn(battle, { move: choose(up(battle.mine), up(battle.foe)) }, rand16).filter((round) => !round.sent));
+    rounds.push(...takeTurn(battle, { move: choose(up(battle.mine), up(battle.foe)) }, rand16, attack).filter((round) => !round.sent));
   }
   return { won: wonBattle(battle) === true, rounds };
 }

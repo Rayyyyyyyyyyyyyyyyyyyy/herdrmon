@@ -237,11 +237,11 @@ test("a Gym battle plays in the game's order, and its HP and result are the batt
   const battle = B.openBattle([mon("swampert", 14, ["water_gun"])], L.LEAGUE[0].party);
   const turns = playOut(battle, (b) => ({ move: B.movesOf(b)[0] }), lcg(5)), plays = turns.map((turn) => B.beatsOf(turn, "館主 Roxanne", () => 1000));
   assert.deepEqual(plays[0].map(({ kind, by }) => [kind, by]), [["intro", undefined], ["send", "foe"], ["send", "mine"]]);
-  const beats = plays.flat(), attacks = turns.flatMap(({ rounds }) => rounds).filter(({ sent }) => !sent), count = (key) => beats.filter(({ kind }) => kind === key).length;
+  const beats = plays.flat(), attacks = turns.flatMap(({ rounds }) => rounds).filter(({ move }) => move !== undefined), count = (key) => beats.filter(({ kind }) => kind === key).length;
   assert.deepEqual([count("intro"), count("move"), count("faint"), count("end")], [1, attacks.length, attacks.filter(({ fainted }) => fainted).length, 1]);
   for (const play of plays) play.forEach((beat, i) => assert.equal(beat.at, i ? play[i - 1].at + play[i - 1].len : 0));
   const hits = beats.filter(({ kind }) => kind === "hit"), hurt = (b) => b[b.by === "mine" ? "foe" : "mine"];
-  assert.deepEqual(hits.map((b) => hurt(b).hp), attacks.filter(({ missed }) => !missed).map(({ hp }) => hp));
+  assert.deepEqual(hits.map((b) => hurt(b).hp), attacks.filter(({ missed, damage }) => !missed && damage != null).map(({ hp }) => hp));
   assert.ok(hits.every((b) => hurt(b).was >= hurt(b).hp));
   assert.ok(beats.at(-1).kind === "end" && beats.at(-1).text.includes(turns.at(-1).won ? "打贏了" : "沒有能戰鬥"));
 });
@@ -508,6 +508,57 @@ test("whatever makes a foe faint pays the one who was out, and both may faint in
   const last = both(two().slice(1), two().slice(1));
   B.takeTurn(last, { move: id("tackle") }, miss);
   assert.notEqual(B.wonBattle(last), null, "decided by who fainted first");
+});
+
+test("the foe may use a status move it hasn't, but only one that does something, and not when it can win at once", () => {
+  const picks = (foeMoves, prepare = () => {}) => { const seen = new Set(); for (let seed = 1; seed < 60; seed++) { const d = duel(["splash"], { foeMoves }); d.it.stages[3] = 6; prepare(d); d.me.pp.fill(0);
+    seen.add(MOVES[d.turn(null, lcg(seed)).find(({ by, move }) => by === "foe" && move !== undefined).move]); } return [...seen].sort(); };
+  assert.deepEqual(picks(["tackle", "growl", "toxic", "disable"]), ["growl", "tackle", "toxic"], "never one not supported here");
+  assert.deepEqual(picks(["tackle", "toxic"], ({ me }) => ail(me, "burn")), ["tackle"]);
+  assert.deepEqual(picks(["tackle", "recover"]), ["tackle"], "nothing to heal");
+  assert.deepEqual(picks(["tackle", "recover"], ({ it }) => { it.hp = 90; }), ["recover", "tackle"]);
+  assert.deepEqual(picks(["tackle", "growl"], ({ me }) => { me.hp = 1; }), ["tackle"], "it can win now");
+  const d = duel(["growl"], { foeMoves: ["tackle", "swords_dance"], level: 100 }), used = [];
+  for (let i = 0, rand16 = lcg(4); i < 25; i++) { d.me.hp = d.me.stats[0]; d.me.pp.fill(9); used.push(...d.turn("growl", rand16).filter(({ by }) => by === "foe").map(({ move }) => MOVES[move])); }
+  assert.equal(used.filter((move) => move === "swords_dance").length, 1, "once while it is out");
+});
+
+test("67 status moves are supported, and random battles with all of them end with everything in range", () => {
+  const status = MOVES.filter((_, i) => !MOVE_STATS[i][1] && B.supports("snorlax", i));
+  assert.deepEqual([...Object.values(STAGES).flatMap(Object.keys), "haze", "psych_up", ...Object.values(AILING).flat(), ...HEALING].sort(), [...status].sort());
+  assert.equal(status.length, 67);
+  const items = Object.keys(R.ITEMS).filter(R.forBattle), attacks = MOVES.filter((_, i) => MOVE_STATS[i][1]), used = new Set(), told = new Set();
+  for (let seed = 1; seed <= 250; seed++) {
+    const rand16 = lcg(seed), any = (list) => list[rand16() % list.length];
+    const party = (n) => Array.from({ length: n }, () => mon(any(POKEDEX), 5 + rand16() % 60, [...new Set([any(attacks), any(status), any(status), any(status)])]));
+    const battle = B.openBattle(party(3), party(3)), before = JSON.stringify([battle.mine, battle.foe].map(({ team }) => team.map(({ mon: one }) => one))), stock = Object.fromEntries(items.map((item) => [item, 2]));
+    let turns = 0;
+    for (; B.wonBattle(battle) == null; turns++) {
+      assert.ok(turns < 3000, `seed ${seed} never ends`);
+      const { team, out } = battle.mine, bench = team.flatMap(({ hp }, at) => hp && at !== out ? [at] : []), forced = B.mustSwitch(battle), roll = rand16() % 10;
+      const cures = items.flatMap((item) => stock[item] ? team.flatMap((_, to) => B.helps(battle, item, to) ? [{ item, to }] : []) : []);
+      const action = forced || (roll === 0 && bench.length) ? { to: any(bench) } : roll === 1 && cures.length ? any(cures) : { move: any(B.movesOf(battle)) };
+      if (action.item) stock[action.item]--;
+      const field = B.onField(battle), rounds = B.takeTurn(battle, action, rand16);
+      for (const { move } of rounds) if (move != null) used.add(MOVES[move]);
+      for (const { what, ailment } of rounds) if (what) told.add([what, ailment].filter(Boolean).join(" "));
+      for (const { text, mine, foe } of B.beatsOf({ rounds, won: B.wonBattle(battle), out: field }, "館主", () => 900)) {
+        assert.match(text, /[\u4e00-\u9fff].*[！…？]$/); assert.doesNotMatch(text, /undefined|null|NaN/);
+        for (const who of [mine, foe]) assert.ok(!who || (who.hp >= 0 && who.hp <= who.maxHp));
+      }
+      const shown = B.onField(battle);
+      for (const { hp, stats: [full], pp, mon: one, stages, status: ill, confused } of [...battle.mine.team, ...battle.foe.team]) {
+        assert.ok(Number.isInteger(hp) && hp >= 0 && hp <= full && (hp || !ill) && confused >= 0 && confused <= 5);
+        pp.forEach((left, i) => assert.ok(Number.isInteger(left) && left >= 0 && left <= MOVE_STATS[one.moves[i]][3]));
+        assert.ok(stages.every((n) => Number.isInteger(n) && Math.abs(n) <= 6));
+      }
+      assert.ok(shown.foe || B.wonBattle(battle) != null, "a foe is out until it is over");
+    }
+    assert.equal(JSON.stringify([battle.mine, battle.foe].map(({ team }) => team.map(({ mon: one }) => one))), before);
+  }
+  assert.deepEqual(status.filter((move) => !used.has(move)), [], "each was played");
+  assert.deepEqual([...told].sort(), ["clear", "copy", "cost", "ends confusion", "ends sleep", "heals", "hurts burn", "hurts confusion", "hurts poison", "hurts toxic", "item", "lingers confusion", "stage",
+    "starts burn", "starts confusion", "starts paralysis", "starts poison", "starts sleep", "starts toxic", "stops paralysis", "stops sleep"]);
 });
 
 test("a challenge settles on the roster as it is by then", () => {

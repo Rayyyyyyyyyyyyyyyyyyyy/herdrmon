@@ -1,7 +1,7 @@
 // Extracts Emerald's growth data (base stats, EXP curves, yields, abilities, breeding, level-up
 // and machine moves and evolutions) for all 386 Pokémon from pret/pokeemerald, at the revision the art uses,
-// into mods/herdrmon/editions/growth-data.js, and its battle data (moves, type chart, Gym and League
-// parties, land Pokémon of each road) into battle-data.js. Both are committed; rerun only to regenerate:
+// into mods/herdrmon/editions/growth-data.js, and its battle data (moves, type chart, Gym, League and
+// story parties, land Pokémon of each road) into battle-data.js. Both are committed; rerun only to regenerate:
 //   node tools/build-growth.mjs
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -84,17 +84,26 @@ const one = (pattern, text, what) => {
   if (!m) throw new Error(`no ${what}`);
   return m[1];
 };
-const leaders = LEADERS.map((name) => {
+/** The game's GiveBoxMonInitialMoveset(): the last four moves learned by `level`. */
+const learnedBy = (species, level) => {
+  const { learn } = growth[species];
+  let known = [];
+  for (let i = 0; i < learn.length; i += 2) if (learn[i] <= level && !known.includes(learn[i + 1])) known = [...known, learn[i + 1]].slice(-4);
+  return known;
+};
+const partyOf = (name) => {
   const body = one(new RegExp(`sParty_${name}\\[\\] = \\{([\\s\\S]*?)\\n\\};`), partiesH, `party of ${name}`);
   // Without their Berries, which these battles don't have.
-  const party = [...body.matchAll(/\.iv = (\d+),\s*\.lvl = (\d+),\s*\.species = SPECIES_(\w+),\s*(?:\.heldItem = ITEM_(\w+),\s*)?\.moves = \{([^}]*)\}/g)].map((m) => ({
-    species: m[3].toLowerCase(), level: Number(m[2]), iv: Math.floor(Number(m[1]) * 31 / 255),
-    ...(m[4] && !/^NONE$|_BERRY$/.test(m[4]) ? { item: m[4].toLowerCase() } : {}),
-    moves: m[5].split(",").map((x) => low(x, "MOVE_")).filter((x) => x !== "none").map(moveId), // new ones go last: saves hold indexes
-  }));
+  const party = [...body.matchAll(/\.iv = (\d+),\s*\.lvl = (\d+),\s*\.species = SPECIES_(\w+),\s*(?:\.heldItem = ITEM_(\w+),\s*)?(?:\.moves = \{([^}]*)\})?/g)].map((m) => {
+    const species = m[3].toLowerCase(), level = Number(m[2]);
+    return { species, level, iv: Math.floor(Number(m[1]) * 31 / 255),
+      ...(m[4] && !/^NONE$|_BERRY$/.test(m[4]) ? { item: m[4].toLowerCase() } : {}),
+      moves: m[5]?.split(",").map((x) => low(x, "MOVE_")).filter((x) => x !== "none").map(moveId) ?? learnedBy(species, level) }; // new ones go last: saves hold indexes
+  });
   if (!party.length || party.some(({ species }) => !growth[species])) throw new Error(`unreadable party of ${name}`);
-  return { key: name.replace(/1$/, "").replace(/(?<=[a-z])(?=[A-Z])/g, "_").toLowerCase(), party };
-});
+  return party;
+};
+const leaders = LEADERS.map((name) => ({ key: name.replace(/1$/, "").replace(/(?<=[a-z])(?=[A-Z])/g, "_").toLowerCase(), party: partyOf(name) }));
 
 // After the leaders' moves: saves hold indexes, so new ones go last.
 const machines = new Map([...machinesH.matchAll(/\[SPECIES_(\w+)\]\s*=\s*\{([\s\S]*?)(?=\n {4}\[SPECIES_|\n\};)/g)]
@@ -103,6 +112,9 @@ for (const species of POKEDEX) {
   if (!machines.has(species)) throw new Error(`no machine moves for ${species}`);
   growth[species].tm = machines.get(species).map(moveId);
 }
+
+// Whom you battle in the story: [event, party]. Last again, for new moves.
+const storyParties = [["3-2", "WallyMauville"], ["4", "MaxieMtChimney"], ["8-1", "Archie"], ["final-1", "WallyVR1"]].map(([key, name]) => ({ key, party: partyOf(name) }));
 
 // Two turns for one hit, a useless turn after it, or the user faints: worth half in a one-hit-a-turn battle.
 const HALF = new Set(["RAZOR_WIND", "SKULL_BASH", "SKY_ATTACK", "SOLAR_BEAM", "SEMI_INVULNERABLE", "FOCUS_PUNCH", "SPIT_UP", "RECHARGE", "EXPLOSION"]);
@@ -170,6 +182,11 @@ ${entries(typeChart)}
 // The eight Gym Leaders, the Elite Four and the Champion, in the order they are challenged.
 export const LEADERS = [
 ${lines(leaders)}
+];
+
+// Whom you battle in the story, by the event's id.
+export const STORY_PARTIES = [
+${lines(storyParties)}
 ];
 
 // The land Pokémon of each road, most common first.

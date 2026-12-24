@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { GROWTH, MOVES } from "../mods/herdrmon/editions/growth-data.js";
-import { LEADERS, MOVE_STATS, ROAD_WILD, TYPE_CHART, WEIGHTS } from "../mods/herdrmon/editions/battle-data.js";
+import { LEADERS, MOVE_STATS, ROAD_WILD, STORY_PARTIES, TYPE_CHART, WEIGHTS } from "../mods/herdrmon/editions/battle-data.js";
 import { monTypes, POKEDEX } from "../mods/herdrmon/editions/pokedex.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import { ABILITY_NAMES } from "../mods/herdrmon/editions/names.js";
@@ -20,7 +20,7 @@ const stats = (move) => MOVE_STATS[MOVES.indexOf(move)];
 
 test("battle data matches Emerald, and saved move indexes still name the same moves", () => {
   assert.equal(MOVE_STATS.length, MOVES.length);
-  assert.equal(createHash("sha1").update(MOVES.slice(0, 334).join()).digest("hex"), "8304d1559aded3f50bf5f29418d53cfb689b0bac", "saves hold these indexes: only append");
+  assert.equal(createHash("sha1").update(MOVES.slice(0, 347).join()).digest("hex"), "2730ca4e8bc75ca8aa8170e7559d5c61c98a917b", "saves hold these indexes: only append");
   assert.deepEqual(stats("flamethrower"), ["fire", 95, 100, 15, "burn_hit", 10, 0, "PRT"]);
   assert.deepEqual(stats("will_o_wisp"), ["fire", 0, 75, 15, "will_o_wisp", 0, 0, "PMRT"]);
   assert.ok(MOVE_STATS.every(([, , , pp, effect, chance, priority]) => pp > 0 && /^[a-z0-9_]+$/.test(effect) && chance >= 0 && chance <= 100 && Math.abs(priority) <= 6));
@@ -40,6 +40,16 @@ test("battle data matches Emerald, and saved move indexes still name the same mo
   for (const { party } of LEADERS) for (const { species, moves } of party) assert.ok(GROWTH[species] && moves.length && moves.every((move) => MOVES[move]), species);
   assert.deepEqual(Object.keys(ROAD_WILD).sort(), emerald.towns.map(({ route }) => route).sort());
   assert.deepEqual(ROAD_WILD.route101, ["wurmple", "poochyena", "zigzagoon"]);
+});
+
+test("the four battles of the story have Emerald's parties, with the last four moves of their level where the game names none", () => {
+  const said = (party) => party.map(({ species, level, iv, moves }) => [species, level, iv, moves.map((move) => MOVES[move]).join(" ")]);
+  assert.deepEqual(STORY_PARTIES.map(({ key, party }) => [key, said(party)]), [
+    ["3-2", [["ralts", 16, 3, "growl confusion double_team teleport"]]],
+    ["4", [["mightyena", 24, 18, "sand_attack bite odor_sleuth roar"], ["zubat", 24, 18, "supersonic astonish bite wing_attack"], ["camerupt", 25, 18, "tackle ember magnitude focus_energy"]]],
+    ["8-1", [["mightyena", 41, 18, "roar swagger scary_face take_down"], ["crobat", 41, 18, "bite wing_attack confuse_ray air_cutter"], ["sharpedo", 43, 18, "screech slash taunt swagger"]]],
+    ["final-1", [["altaria", 44, 18, "aerial_ace safeguard dragon_breath dragon_dance"], ["delcatty", 43, 18, "sing assist charm faint_attack"], ["roselia", 44, 18, "magical_leaf leech_seed giga_drain toxic"],
+      ["magneton", 41, 18, "supersonic thunderbolt tri_attack screech"], ["gardevoir", 45, 30, "double_team calm_mind psychic future_sight"]]]]);
 });
 
 const mon = (species, level, moves, extra = {}) => ({ species, level, moves: moves.map((move) => MOVES.indexOf(move)), pid: 0, ivs: Array(6).fill(31), evs: Array(6).fill(0), ...extra });

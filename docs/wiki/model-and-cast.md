@@ -146,7 +146,7 @@ Pokémon belong to the player and sessions only borrow them.
   end. `nextStory()` gives the next one once you have a starter and have beaten `after` (a `LEAGUE` key), and `finishStory()`
   moves on only from that one. Nothing depends on it: Gyms open as before, and an old save starts at the prologue.
   The 道館 tab says whom to look for or whom to beat first. The speakers stand on the [road](overworld-and-weather.md).
-- `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `ROAD_WILD`).
+- `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `STORY_PARTIES`, `ROAD_WILD`).
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which
   settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.

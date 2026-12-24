@@ -238,14 +238,18 @@ export const toTeam = (roster, id) => edit(roster, (r) => {
   r.team.push(id);
 });
 export const midTask = (roster, id) => Object.values(roster.duty).some((duty) => duty.mon === id && duty.working);
-/** Put `id` from the bag in `outId`'s place, session included. Between tasks only: a task pays whoever started it. */
+/** `id`, from the bag or the party, trades places with party member `outId`, sessions included.
+ *  Between tasks only: a task pays whoever started it. */
 export const swapIn = (roster, id, outId) => edit(roster, (r) => {
-  const slot = r.team.indexOf(outId);
-  if (slot < 0 || !movable(r, id) || r.team.includes(id) || r.daycare.ids.includes(id) || midTask(r, outId)) return false;
+  const slot = r.team.indexOf(outId), from = r.team.indexOf(id);
+  if (slot < 0 || id === outId || !record(r.mons[id]) || r.daycare.ids.includes(id) || midTask(r, outId) || midTask(r, id)) return false;
+  // A bag mon on duty is with a sub-agent; two party members only trade when a session changes hands.
+  if (from < 0 ? onDuty(r, id) : !onDuty(r, outId)) return false;
   // An egg can't take over a session, nor the place of the last Pokémon that can fight.
   if (r.mons[id].egg && (onDuty(r, outId) || !r.team.some((other) => other !== outId && !r.mons[other].egg))) return false;
   r.team[slot] = id;
-  for (const duty of Object.values(r.duty)) if (duty.mon === outId) duty.mon = id;
+  if (from >= 0) r.team[from] = outId;
+  for (const duty of Object.values(r.duty)) duty.mon = duty.mon === outId ? id : duty.mon === id ? outId : duty.mon;
 });
 export const moveUp = (roster, id) => edit(roster, (r) => {
   const i = r.team.indexOf(id);

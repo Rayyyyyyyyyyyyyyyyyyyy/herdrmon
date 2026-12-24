@@ -191,6 +191,23 @@ test("a bag Pokémon takes a party member's place and session, but never in the 
   assert.equal(R.swapIn(boarded, "2", "1"), boarded);
 });
 
+test("a waiting party member takes over a session, and two on duty trade theirs", () => {
+  const base = starter();
+  const own = { ...base, mons: { ...base.mons, 2: mon("ralts", 5, { id: "2" }), 3: mon("zubat", 5, { id: "3", egg: 4 }) }, team: ["1", "2", "3"] };
+  assert.equal(R.swapIn(own, "2", "1"), own, "nobody is out, so there is nothing to hand over");
+  const one = step(own, [actor("a:t1", "idle")]), swapped = R.swapIn(one, "2", "1");
+  assert.equal(R.dutyMon(swapped, "a:t1").id, "2");
+  assert.ok(!R.onDuty(swapped, "1"));
+  assert.deepEqual(swapped.team, ["2", "1", "3"]);
+  assert.equal(R.swapIn(one, "3", "1"), one, "an egg can't take a session");
+  assert.equal(R.swapIn(one, "1", "1"), one);
+  const both = R.swapIn(step(own, [actor("a:t1", "idle"), actor("a:t2", "idle")]), "2", "1");
+  assert.deepEqual(["a:t1", "a:t2"].map((key) => R.dutyMon(both, key).id), ["2", "1"]);
+  const busy = step(own, [actor("a:t1", "idle"), actor("a:t2", "working")]);
+  assert.equal(R.swapIn(busy, "2", "1"), busy, "the other one is in the middle of a task");
+  assert.equal(R.swapIn(busy, "1", "2"), busy);
+});
+
 test("items: stones, candy, vitamins, held items, and nothing is spent without effect", () => {
   const at = { at: START, hour: 15 };
   let own = { ...starter(), nextId: 4, items: { rare_candy: 1, protein: 11, water_stone: 1, link_cable: 1, metal_coat: 1, everstone: 1 } };

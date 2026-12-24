@@ -32,6 +32,7 @@ import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { extractLastAgentMessage, extractShellCommandResult, formatSpeechSnippet } from "../mods/herdrmon/speech.js";
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Evo from "../mods/herdrmon/evolution.js";
+import { LEADERS } from "../mods/herdrmon/editions/battle-data.js";
 import * as Roster from "../mods/herdrmon/roster.js";
 import { isWaterMon, monLabel, TYPES } from "../mods/herdrmon/editions/pokedex.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
@@ -2325,7 +2326,7 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
     blockShown: () => windowShown, window: () => ({ visible: true }),
     notify: (value) => toasts.push(value),
     shared: (key) => store.get(key), setShared: (key, value) => { store.set(key, JSON.parse(JSON.stringify(value))); writes.push(key); },
-    cast: () => people, weather: () => ({ working: 0, blocked: 0, kind: "clear" }),
+    cast: () => people, weather: () => ({ working: 0, blocked: 0, kind: "drought" }),
     gitStore: { subscribe() {}, snapshot() {} }, subagentsStore: { subscribe() {}, talk: () => [] }, syncAgentPolicy() {}, emu: {},
     createRng: () => createRng({ now: () => now }),
     crypto: { getRandomValues: (buffer) => { cryptoCalls++; return buffer.fill(0); } },
@@ -2423,6 +2424,17 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   const waiting = store.get(Roster.ROSTER_KEY).wild.find((met) => met.species === "marill");
   assert.equal(waiting?.level, foe.level, "at the level the field showed");
   people.length = 1;
+
+  // With all eight Badges, the weather over the region decides which legendary may come.
+  const badges = Object.fromEntries(LEADERS.slice(0, 8).map(({ key }) => [key, 1])), legendary = () => store.get(Roster.ROSTER_KEY).wild.find(({ balls }) => balls);
+  store.set(Roster.ROSTER_KEY, { ...store.get(Roster.ROSTER_KEY), gym: { badges, rest: false } });
+  X.legends = ["mew", "groudon"];
+  for (let i = 0; i < 1000 && !legendary(); i++) {
+    now += 1000;
+    Object.assign(person, i % 2 ? { rawStatus: "done", status: "idle" } : { rawStatus: "working", status: "working" });
+    bar.reconcileRolls();
+  }
+  assert.deepEqual([legendary().species, legendary().ball], ["groudon", "ultra"]);
 
   const timersBefore = timerCalls, writesBefore = writes.length;
   for (const [demo, check] of [[true, false], [false, true]]) {

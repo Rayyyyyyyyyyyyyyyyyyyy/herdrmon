@@ -81,7 +81,7 @@ test("leaders come one after another, each badge is won once, and pays EXP and a
   assert.equal(L.challenge(start, "brawly", env()).roster, start);
   const { roster, battle } = L.challenge(start, "roxanne", env());
   assert.ok(battle.won && battle.rounds.length >= 3);
-  assert.deepEqual([roster.gym, L.badgeCount(roster), roster.items], [{ badges: { roxanne: START }, rest: false }, 1, L.LEAGUE[0].items]);
+  assert.deepEqual([roster.gym, R.badgeCount(roster), roster.items], [{ badges: { roxanne: START }, rest: false }, 1, L.LEAGUE[0].items]);
   const gained = L.LEAGUE[0].party.reduce((n, { species, level }) => n + Math.floor(Math.floor(GROWTH[species].exp * level / 7) * 1.5), 0);
   assert.equal(roster.mons[1].exp - start.mons[1].exp, gained, "half as much again as in the wild");
   assert.equal(L.challenge(roster, "roxanne", env()).roster, roster, "once");

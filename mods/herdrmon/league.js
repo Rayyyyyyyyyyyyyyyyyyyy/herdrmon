@@ -3,7 +3,7 @@
 import { fight } from "./battle.js";
 import { battleExp } from "./growth.js";
 import { LEADERS } from "./editions/battle-data.js";
-import { edit, gain, itemsText, reward, say } from "./roster.js";
+import { BADGES, edit, gain, itemsText, reward, say } from "./roster.js";
 
 const place = (name, town, items) => ({ name, town, items });
 const HALL = "EVER GRANDE CITY";
@@ -22,12 +22,10 @@ const PLACES = {
   drake: place("Drake", HALL, { rare_candy: 3, dragon_scale: 1 }),
   wallace: place("Wallace", HALL, { master_ball: 1, rare_candy: 5, lucky_egg: 1 }),
 };
-export const BADGES = 8;
 /** Everyone in order: { key, name, town, items, party: mons for battle.js }. */
 export const LEAGUE = Object.freeze(LEADERS.map(({ key, party }) => ({ key, ...PLACES[key],
   party: party.map(({ species, level, iv, moves }) => ({ species, level, moves, pid: 0, ivs: Array(6).fill(iv), evs: Array(6).fill(0) })) })));
 
-export const badgeCount = (roster) => LEAGUE.slice(0, BADGES).filter(({ key }) => roster.gym.badges[key]).length;
 /** Who to challenge next; undefined once the Champion is beaten. */
 export const nextLeader = (roster) => LEAGUE.find(({ key }) => !roster.gym.badges[key]);
 /** Why `key` can't be challenged now: "won", "locked" or "rest"; null when you can. */

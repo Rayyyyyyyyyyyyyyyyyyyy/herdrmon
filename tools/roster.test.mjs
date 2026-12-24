@@ -428,3 +428,51 @@ test("each Pokédex milestone pays once, also for species caught before mileston
   for (const { need } of R.MILESTONES) all = R.claimPrize(R.readRoster(JSON.parse(JSON.stringify(all))), need, START);
   assert.deepEqual([R.MILESTONES.map(({ need }) => need), all.items.master_ball, R.nextMilestone(all)], [[10, 25, 50, 100, 150, 200, 300, 386], 7, null]);
 });
+
+const allBadges = { badges: Object.fromEntries(["roxanne", "brawly", "wattson", "flannery", "norman", "winona", "tate_and_liza", "juan"].map((key) => [key, 1])), rest: false };
+const legendsOf = (own) => own.wild.filter((f) => f.balls);
+/** Finish tasks until a legendary shows up; also returns how many it took. */
+const callLegend = (own, extra = {}, limit = 3000, rand16 = lcg(21)) => {
+  let tasks = 0;
+  const before = legendsOf(own).length, ball = extra.ball ?? "great";
+  while (legendsOf(own).length === before && tasks < limit) {
+    own = finish(own, [actor("a:t1", "done", { foe: () => ({ species: "zigzagoon", shiny: false, ball }) })], envAt(START, { rand16, legends: emerald.legends, weather: "clear", ...extra }));
+    tasks++;
+  }
+  return { own, tasks };
+};
+
+test("with eight Badges a task now and then draws a legendary you don't have, by the weather", () => {
+  const { gym, ...old } = starter(), seven = { ...allBadges.badges };
+  delete seven.juan;
+  assert.equal(legendsOf(callLegend(R.readRoster({ ...old, gym: { badges: seven } }), {}, 400).own).length, 0, "not with seven");
+  const own = { ...starter(), gym: allBadges };
+  const times = Array.from({ length: 60 }, (_, i) => callLegend(own, {}, 3000, lcg(i * 31 + 1)).tasks), mean = times.reduce((a, b) => a + b) / times.length;
+  assert.ok(mean > 25 && mean < 60, `about 1 in 40 tasks: ${mean}`);
+  const [foe] = legendsOf(callLegend(own, { weather: "drought" }).own);
+  assert.deepEqual([foe.species, foe.level, foe.balls, foe.ball], ["groudon", 50, 10, "great"]);
+  const wet = callLegend(own, { weather: "rain", ball: "master" }).own;
+  assert.deepEqual(legendsOf(wet).map((f) => [f.species, f.ball]), [["kyogre", "ultra"]], "never a free Master Ball");
+  assert.ok(wet.dex.seen.kyogre && !wet.dex.caught.kyogre);
+  let all = own;
+  for (const _ of emerald.legends) all = callLegend(all, { weather: "drought" }).own;
+  assert.deepEqual([legendsOf(all).map((f) => f.species).sort(), legendsOf(all)[0].species, legendsOf(all).at(-1).species], [[...emerald.legends].sort(), "groudon", "kyogre"],
+    "each waits once; Kyogre comes without rain only when no other is left");
+  assert.ok(all.wild.filter((f) => !f.balls).length > 0, "ordinary foes still come");
+  assert.equal(legendsOf(callLegend(all, {}, 300).own).length, emerald.legends.length);
+  const caught = { ...own, dex: { seen: {}, caught: Object.fromEntries(emerald.legends.map((species) => [species, 1])) } };
+  assert.equal(legendsOf(callLegend(caught, {}, 300).own).length, 0);
+});
+
+test("a legendary takes ten throws, isn't pushed out, and then it is gone", () => {
+  let own = { ...starter(), gym: allBadges, wild: [{ id: "90", species: "mewtwo", level: 50, shiny: false, ball: "ultra", at: START, balls: 10 }], nextId: 100, items: { master_ball: 1 } };
+  for (const name of ["ralts", "aron", "numel", "zubat", "abra", "bagon", "onix", "eevee", "ditto", "snorunt", "absol", "feebas"]) own = finish(own, [actor("a:t1", "done", { foe: () => ({ species: name, shiny: false, ball: "poke", level: 5 }) })]);
+  assert.deepEqual([own.wild.length, own.wild[0].species], [11, "mewtwo"], "it doesn't take one of the ten places");
+  const env = { at: START, rand16: () => 65535 };
+  let left = own;
+  for (let i = 9; i >= 0; i--) { const { roster, thrown } = R.throwBalls(left, ["90"], env); left = roster; assert.deepEqual([thrown[0].got, thrown[0].left], [false, i]); }
+  assert.ok(!left.wild.some((f) => f.id === "90") && !left.mons[90]);
+  const got = R.throwBalls(own, ["90"], { ...env, rand16: () => 0 });
+  assert.deepEqual([got.roster.mons[90].species, got.roster.mons[90].level, legendsOf(got.roster).length], ["mewtwo", 50, 0]);
+  assert.ok(R.throwBalls(own, ["90"], { ...env, master: true }).roster.mons[90]);
+});

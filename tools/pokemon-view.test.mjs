@@ -169,3 +169,19 @@ test("without animations a Gym battle shows its result at once, and a loss says 
   demo.click("hm-mon-challenge-roxanne");
   assert.deepEqual(demo.state.own.gym.badges, {});
 });
+
+test("throwing at everyone leaves a legendary alone; it can be tried again until its throws run out", () => {
+  const foe = (id, species, extra) => ({ id, species, level: 50, shiny: false, ball: "poke", at: 0, ...extra });
+  const f = fixture({ own: { ...withBox([]), wild: [foe("8", "zigzagoon"), foe("9", "mewtwo", { balls: 2 })] } });
+  f.state.random = 0.99999;
+  f.click("hm-mon-tab-wild");
+  f.click("hm-mon-throw-all");
+  assert.deepEqual(f.state.own.wild.map(({ id }) => id), ["9"]);
+  assert.match(f.text(), /傳說 · 還能丟 2 次/);
+  assert.ok(!f.can("hm-mon-throw-all"));
+  f.click("hm-mon-throw-9");
+  assert.match(f.text(), /掙脫了，還能丟 1 次/);
+  f.click("hm-mon-throw-9");
+  assert.match(f.text(), /掙脫跑掉了/);
+  assert.equal(f.state.own.wild.length, 0);
+});

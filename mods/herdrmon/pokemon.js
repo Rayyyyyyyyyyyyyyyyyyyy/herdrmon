@@ -10,11 +10,11 @@ import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
 import { monLabel } from "./editions/pokedex.js";
 import {
-  ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
+  BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
 import { sceneAt } from "./battle.js";
-import { BADGES, LEAGUE, badgeCount, challenge, leaderBlock, nextLeader } from "./league.js";
+import { LEAGUE, challenge, leaderBlock, nextLeader } from "./league.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
   natureEffect, natureOf, statsOf,
@@ -36,6 +36,8 @@ const button = (id, text, onClick, { on = true, active = false, danger = false, 
   .when(!on, (e) => e.opacity(0.4)).when(!!tip, (e) => e.tooltip(tip))
   .when(on, (e) => e.cursor_pointer().hover((s) => s.border_color(P.gold)).on_mouse_down("left", stop).on_click(onClick))
   .child(label(text, { size: 11.5 }));
+
+const ordinary = (own) => own.wild.filter((foe) => !foe.balls).map((foe) => foe.id);
 
 function sample() {
   let n = 7;
@@ -190,20 +192,21 @@ export default class Pokemon {
     return div().flex().flex_col().gap(10)
       .when(!!swarm, (e) => e.child(swarm))
       .child(div().flex().items_center().justify_between()
-        .child(label(`每隻只能丟一次球，抓到的會放進電腦。最多等你 ${WILD_CAP} 隻，再多時最舊的先離開，異色的不會走。`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
-        .child(button("hm-mon-throw-all", "全部丟球", (_e, cx) => this.throwAt(this.own.wild.map((foe) => foe.id), cx), { on: own.wild.length > 0 && !rolling, active: true })))
-      .when(!!this.thrown, (e) => e.child(div().flex().flex_wrap().gap(8).children(this.thrown.list.map(({ foe, got }) => {
+        .child(label(`每隻只能丟一次球，抓到的會放進電腦。最多等你 ${WILD_CAP} 隻，再多時最舊的先離開，異色和傳說的不會走。`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
+        .child(button("hm-mon-throw-all", "全部丟球", (_e, cx) => this.throwAt(ordinary(this.own), cx), { on: ordinary(own).length > 0 && !rolling, active: true, tip: "傳說的寶可夢要一隻一隻丟" })))
+      .when(!!this.thrown, (e) => e.child(div().flex().flex_wrap().gap(8).children(this.thrown.list.map(({ foe, got, left }) => {
         const kind = got ? "catch" : "escape", over = now - this.thrown.at >= THROW_MS[kind];
         return card(`hm-mon-thrown-${foe.id}`).border_color(over && got ? P.gold : P.line)
           .child(div().relative().w(96).h(76).overflow_hidden()
             .child(renderBallFx(this.X, { actor: { id: foe.id, who: foe }, spot: { x: 1, y: 1 }, ball: foe.ball, at: this.thrown.at, kind }, now, "hm-mon")))
           .child(label(name(foe), { size: 11 }))
-          .child(label(!over ? "……" : got ? "抓到了！" : "掙脫跑掉了", { size: 11, color: over && got ? P.gold : P.paper }));
+          .child(label(!over ? "……" : got ? "抓到了！" : left ? `掙脫了，還能丟 ${left} 次` : "掙脫跑掉了", { size: 11, color: over && got ? P.gold : P.paper }));
       }))))
-      .child(own.wild.length ? div().flex().flex_wrap().gap(8).children(own.wild.map((foe) => card(`hm-mon-w-${foe.id}`).border_color(foe.shiny ? P.gold : "#5c9ee0")
+      .child(own.wild.length ? div().flex().flex_wrap().gap(8).children(own.wild.map((foe) => card(`hm-mon-w-${foe.id}`).border_color(foe.shiny || foe.balls ? P.gold : "#5c9ee0")
         .child(icon(this.X, foe.species, false, `hm-mon-wi-${foe.id}`, 1.5, foe.shiny))
         .child(label(`${name(foe)} Lv ${foe.level}`, { size: 11 }))
         .child(label(`${own.dex.caught[foe.species] != null ? "已抓過" : "還沒抓過"} · ${BALLS[foe.ball]}`, { size: 10, color: "#d4e8fc" }))
+        .when(!!foe.balls, (e) => e.child(label(`傳說 · 還能丟 ${foe.balls} 次`, { size: 10, color: P.gold })))
         .child(div().flex().gap(4)
           .child(button(`hm-mon-throw-${foe.id}`, "丟球", (_e, cx) => this.throwAt([foe.id], cx), { on: !rolling }))
           .child(button(`hm-mon-letgo-${foe.id}`, "放走", (_e, cx) => this.save(letGo(this.own, foe.id), cx))))

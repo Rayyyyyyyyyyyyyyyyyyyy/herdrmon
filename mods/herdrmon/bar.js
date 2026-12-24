@@ -152,7 +152,7 @@ export default class Bar {
     for (const p of people) if (p.rollKey && (p.kind === "agent" || p.ko)) actors.push(actor(p, "main"));
     for (const p of people) for (const sub of p.subs ?? []) if (sub.rollKey) actors.push(actor(sub, "sub", p));
     const { roster: settled, evolved } = settle(cur, actors, {
-      at: now, hour: new Date(now).getHours(), rand16, shiny: () => odds > 0 && rand16() % odds === 0,
+      at: now, hour: new Date(now).getHours(), rand16, shiny: () => odds > 0 && rand16() % odds === 0, weather: weather(people).kind, legends: this.X.legends,
       reachable: (key) => {
         const id = key.slice(2).split(":")[0], slash = id.indexOf("/");
         return !unavailable.has(slash < 0 ? null : id.slice(0, slash));

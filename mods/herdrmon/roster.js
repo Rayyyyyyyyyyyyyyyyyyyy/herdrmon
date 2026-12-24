@@ -4,12 +4,16 @@
 // Bar runs settle(); dialogs run the player's own edits. Host calls live in the callers.
 import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, foeLevel, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, MAX_LEVEL, expAt } from "./growth.js";
 import { POKEDEX, monLabel, monTypes } from "./editions/pokedex.js";
+import { LEADERS } from "./editions/battle-data.js";
 
 export const ROSTER_KEY = "herdrmon.trainer";
 export const TEAM_SIZE = 6;
 export const ROSTER_CAP = 420; // Emerald's 14 Boxes of 30
 export const WILD_CAP = 10;
 export const STROLL_BATTLE_GAP_MS = 5 * 60000;
+export const BADGES = 8;
+export const LEGEND_BALLS = 10; // throws before a legendary leaves
+const LEGEND_LEVEL = 50, LEGEND_ODDS = 40;
 const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
 
 const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具", BALL = "捕捉道具";
@@ -62,6 +66,7 @@ export function readRoster(raw) {
     prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false },
   };
 }
+export const badgeCount = (roster) => LEADERS.slice(0, BADGES).filter(({ key }) => roster.gym.badges[key]).length;
 export const hasRoster = (roster) => Object.keys(roster.mons).length > 0;
 export const bagOf = (roster) => Object.values(roster.mons)
   .filter((mon) => !roster.team.includes(mon.id) && !roster.daycare.ids.includes(mon.id));
@@ -153,8 +158,8 @@ function battle(r, mon, foe, env, ctx) {
   // A species you already have only waits now and then, so the list doesn't fill with Zigzagoon.
   if (foe.stays || foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0) {
     r.wild.push({ id: String(r.nextId++), species: foe.species, level: wildLevel, shiny: !!foe.shiny, ball: foe.ball, at: env.at });
-    const oldest = r.wild.findIndex((other) => !other.shiny);
-    if (r.wild.length > WILD_CAP && oldest >= 0) r.wild.splice(oldest, 1);
+    const oldest = r.wild.findIndex((other) => !other.shiny && !other.balls);
+    if (r.wild.filter((other) => !other.balls).length > WILD_CAP && oldest >= 0) r.wild.splice(oldest, 1);
     say(r, `遇到野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""}！到「我的寶可夢」決定要不要抓。`, env.at);
   }
   if (env.rand16() % 4 === 0) {
@@ -163,6 +168,20 @@ function battle(r, mon, foe, env, ctx) {
     r.items[key] = (r.items[key] ?? 0) + 1;
     say(r, `撿到 ${itemName(key)}！`, env.at);
   }
+}
+
+/** With all eight Badges a finished task may also draw a legendary you don't have: Groudon in a drought,
+ *  Kyogre in the rain, else one of the others. It waits beside the ordinary foes, with `balls` throws left. */
+function meetLegend(r, ball, env) {
+  if (!env.legends?.length || badgeCount(r) < BADGES || env.rand16() % LEGEND_ODDS) return;
+  const left = env.legends.filter((species) => !r.dex.caught[species] && !r.wild.some((foe) => foe.species === species));
+  if (!left.length) return;
+  const weather = { drought: "groudon", rain: "kyogre" }, others = left.filter((species) => !Object.values(weather).includes(species));
+  const pool = others.length ? others : left, called = weather[env.weather];
+  const species = left.includes(called) ? called : pool[env.rand16() % pool.length];
+  r.dex.seen[species] ??= env.at;
+  r.wild.push({ id: String(r.nextId++), species, level: LEGEND_LEVEL, shiny: env.shiny(), ball: ball === "master" ? "ultra" : ball, at: env.at, balls: LEGEND_BALLS });
+  say(r, `傳說的 ${monLabel(species)} 出現了！到「我的寶可夢」丟球，最多 ${LEGEND_BALLS} 次。`, env.at);
 }
 
 function walk(r, env) {
@@ -197,7 +216,7 @@ function walk(r, env) {
  * Bring `duty` in line with who is working, and pay out finished tasks. Runs every Bar tick and
  * returns the same object when nothing happened.
  *   actors: [{ key, role: "main" | "sub", status, fainted, foe: () => { species, shiny, ball, level? } }]
- *   env:    { at, hour, rand16, shiny(), reachable(key) }
+ *   env:    { at, hour, rand16, shiny(), reachable(key), weather?, legends?: species }
  * A task counts on working → done | idle. `working` lives in the state, so a reload or a second
  * copy of the bar can't pay twice.
  */
@@ -241,8 +260,10 @@ export function settle(roster, actors, env) {
       const finished = duty.working && !fainted && (status === "done" || status === "idle");
       duty.working = working;
       if (finished) {
-        battle(r, r.mons[duty.mon] ?? null, actor.foe(), env, ctx);
+        const foe = actor.foe();
+        battle(r, r.mons[duty.mon] ?? null, foe, env, ctx);
         walk(r, env);
+        meetLegend(r, foe.ball, env);
         r.gym.rest = false;
       }
     }
@@ -290,8 +311,8 @@ export function partnerOfMon(mon) {
 
 // ---- what the player does -----------------------------------------------------------------------
 
-/** Throw one ball at each waiting foe in `ids`: caught ones go to the PC, the others are gone.
- *  Foes stay when the PC is full. `master` uses up a Master Ball for each instead of the ball that came
+/** Throw one ball at each waiting foe in `ids`: caught ones go to the PC, the others are gone, except a
+ *  legendary with throws left. Foes stay when the PC is full. `master` uses up a Master Ball for each instead of the ball that came
  *  with it. `thrown` tells the view what happened. */
 export function throwBalls(roster, ids, { at, rand16, master = false }) {
   const thrown = [];
@@ -300,12 +321,14 @@ export function throwBalls(roster, ids, { at, rand16, master = false }) {
       if (Object.keys(r.mons).length >= ROSTER_CAP || (master && !r.items.master_ball)) break;
       if (master) spend(r, "master_ball");
       const { id, species, level, shiny } = foe, ball = master ? "master" : foe.ball, got = catches(species, ball, rand16);
-      r.wild = r.wild.filter((other) => other.id !== id);
+      const left = got ? 0 : (foe.balls ?? 1) - 1;
+      if (left) foe.balls = left;
+      else r.wild = r.wild.filter((other) => other.id !== id);
       if (got) {
         r.mons[id] = makeMon({ id, species, level, shiny, how: "wild", at }, rand16);
         caught(r, species, at);
       }
-      thrown.push({ foe: { ...foe, ball }, got });
+      thrown.push({ foe: { ...foe, ball }, got, left });
     }
     return thrown.length > 0;
   });

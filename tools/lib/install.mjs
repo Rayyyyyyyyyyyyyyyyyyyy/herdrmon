@@ -81,6 +81,10 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
     const files = [...Object.keys(edition.battle.scenes), "hp", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`);
     if (!text.includes('"battleVer":3') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }
+  if (edition.rayScene) {
+    const frames = text.match(/"rayVer":1,"rayScene":\{[^{}]*"frames":\[([\d,]+)\]/)?.[1].split(",");
+    if (!frames || frames.some((n) => !hasAsset(`ray-scene/${n}.png`))) return false;
+  }
   if (edition.surfVariants) {
     let art;
     try { art = JSON.parse(text.trim().replace(/^export default\s+/, "").replace(/;$/, "")); } catch { return false; }

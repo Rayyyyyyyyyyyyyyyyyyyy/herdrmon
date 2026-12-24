@@ -8,10 +8,12 @@
 // cut, recoloured with the game's own palettes and scaled ×4 (nearest neighbour) so Herdr can draw
 // it at ×2 and stay sharp on Retina screens. It writes a manifest.json the mod reads.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decode, encode, blank, crop, scale, flipX, keyOut, whiten, blit, readPal, recolor, walkerSheet } from "./lib/png.mjs";
+import { decode, encode, encodeIndexed, blank, crop, scale, flipX, keyOut, whiten, blit, readPal, recolor, walkerSheet } from "./lib/png.mjs";
+import { VIEW, drawScene, rgbOf } from "./lib/ray-scene.mjs";
 import { compileSceneGeometry } from "../mods/herdrmon/scene-choreography.js";
 import { createProgress, shouldReport } from "./lib/progress.mjs";
 
@@ -570,6 +572,26 @@ function bakeFilms(dir, { pics, backs, looks, films }) {
   return "battle/films";
 }
 
+/** Rayquaza's cutscene as tools/ray-scene recorded it, without the short fight that opens it in the game (scene 0): every
+ *  different picture once, and which one is on at every step. At ×2, as a World keeps hundreds of them in memory. */
+function bakeRayScene(record) {
+  const known = new Map(), frames = [], K = 2, w = VIEW.w * K, h = VIEW.h * K;
+  mkdirSync(join(bakeDir, "ray-scene"), { recursive: true });
+  for (let scene = 1; scene < record.scenes.length; scene++) for (const view of drawScene(record, scene, read)) {
+    const key = createHash("sha1").update(view).digest("hex");
+    if (!known.has(key)) {
+      const colors = [...new Set(view)], at = new Map(colors.map((color, i) => [color, i]));
+      if (colors.length > 256) throw new Error("a picture of the cutscene has more than 256 colours");
+      const index = Uint8Array.from({ length: w * h }, (_, i) => at.get(view[Math.floor(i / w / K) * VIEW.w + Math.floor(i % w / K)]));
+      writeFileSync(join(bakeDir, `ray-scene/${known.size}.png`), encodeIndexed({ w, h, index, palette: colors.map(rgbOf) }));
+      known.set(key, known.size);
+    }
+    frames.push(known.get(key));
+  }
+  progress.step("pictures of Rayquaza's cutscene", known.size);
+  return { dir: "ray-scene", w: VIEW.w, h: VIEW.h, frames };
+}
+
 /** The boxes with a Pokémon's name and HP, without the marker the game draws its bar over; and the word HP. */
 function bakeBoxes(dir) {
   const box = (name, h, last) => {
@@ -667,6 +689,10 @@ function bake(source, badges) {
     manifest.battle = Object.fromEntries(Object.entries(ed.battle.scenes).map(([key, from]) => [key, bakeBattleScene(ed.battle.dir, key, from)]));
   }
   if (badges) { bakeBadgeCase(badges); manifest.caseVer = 1; }
+  if (ed.rayScene) {
+    manifest.rayVer = 1;
+    manifest.rayScene = bakeRayScene(ed.rayScene());
+  }
   if (ed.balls) {
     manifest.ballVer = 2;
     manifest.ballFrame = ed.ballFrame;

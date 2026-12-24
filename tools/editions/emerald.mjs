@@ -147,7 +147,7 @@ export default {
       "/graphics/text_window/", "/graphics/field_effects/pics/", "/graphics/balls/", "/graphics/battle_anims/sprites/particles.png",
       "/graphics/bag/bag_male.png", "/graphics/bag/bag.pal", "/graphics/items/icons/", "/graphics/items/icon_palettes/",
       "/graphics/pokemon_storage/wallpapers/", "!/graphics/pokemon_storage/wallpapers/icons/",
-      "/graphics/pokemon_storage/hand_cursor.png",
+      "/graphics/pokemon_storage/hand_cursor.png", "/graphics/rayquaza_scene/",
       ...new Set(Object.values(SCENES).map(([dir]) => `/graphics/battle_environment/${dir}/`)),
       ...new Set([...Object.values(films.pics).flat(2), ...films.backs.flat()].filter(Boolean).map((file) => posix.normalize(`/${ANIMS}/${file}`))),
       ...Object.values(LEAGUE_ART).map((name) => `/graphics/trainers/front_pics/${name}.png`),
@@ -192,6 +192,7 @@ export default {
   // The Badge case behind the terminals: Hoenn's eight Badges, which the game itself has only in grey, 16 px wide.
   badges: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/badges", files: [17, 18, 19, 20, 21, 22, 23, 24] },
   battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
+  rayScene: readRayScene,
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
   // [frame, bg] tile counts are graphics_file_rules.mk's -num_tiles (null keeps the whole sheet).
   pc: {

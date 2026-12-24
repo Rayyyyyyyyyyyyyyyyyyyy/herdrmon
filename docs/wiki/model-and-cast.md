@@ -39,7 +39,7 @@ Finishing a turn changes the emote and possibly the level, not field presence.
 is different from turn `status: "done"`. Recalled entries remain available in TEAM and inspectors.
 Hook children have their own background/finish signals, including a `finishedAt` on error.
 
-## Your Own Pokémon (`roster.js`, `growth.js`, `pokemon.js`)
+## Your Own Pokémon (`roster.js`, `growth.js`, `league.js`, `battle.js`, `pokemon.js`)
 
 Until a starter is chosen, everything below under *Levels & Evolutions* applies as before. Afterwards
 Pokémon belong to the player and sessions only borrow them.
@@ -61,6 +61,14 @@ Pokémon belong to the player and sessions only borrow them.
   (`poke` when unknown); beyond that the oldest non-shiny one leaves. The 野生 tab throws one ball at one or
   all of them (`throwBalls()`: caught ones go to the PC, never the party) or lets them go (`letGo()`). The
   outcome is saved on click; `ballFxFrame("catch" | "escape")` only replays it. TEAM shows how many wait.
+- **Legendaries (`meetLegend()`):** With all eight Badges each finished task has a 1 in 40 chance to add one of
+  `X.legends` you haven't caught and that isn't waiting, at level 50. Bar passes the weather: a drought calls Groudon,
+  rain Kyogre, anything else one of the rest. It takes `LEGEND_BALLS = 10` throws (`balls` counts down), never makes room for
+  others and is left out of 全部丟球. Its ball is the model's, but a Master Ball becomes an Ultra Ball.
+- **Master Ball (`items.master_ball`):** Never drops and can't be held. One throw always catches; a full PC spends none.
+- **Pokédex milestones (`MILESTONES`, `claimPrize()`):** Eight fixed prizes from 10 to 386 species caught, collected
+  in the 圖鑑 tab. `prizes` holds the ones collected, so older saves can still claim theirs.
+- **The 電腦 and 培育屋 lists** sort and filter through `boxList()`; the choice lives in the view only.
 - A party member's battle also gives every other party member half its EXP and all its effort (all the EXP
   with an EXP Share). A sub-agent's battle only trains the mon that fought.
 - `growth.js` follows Emerald: six EXP curves, base stats, IVs, EVs (255/510), natures, gender,
@@ -69,7 +77,23 @@ Pokémon belong to the player and sessions only borrow them.
 - Evolution reuses `evolution.js`: `partnerOfMon()` spans the last step as `[from, level, to]`.
   **Stop (B)** restores the old species until the next level instead of writing `herdrmon.everstone`.
 - Differences from the games: trades use a Link Cable item, the clock is the computer's, there are no
-  TMs, contests or battles that use the stats, and an Everstone does not pass on a nature.
+  TMs or contests, and an Everstone does not pass on a nature.
+
+### Trainer battles
+
+- `fight(mine, foes, rand16)` (`battle.js`) works out a whole battle at once with Gen 3's damage formula: `statsOf()`,
+  physical or special by type, same-type bonus, both of the target's types, the 85–100% roll and accuracy. Each side uses the
+  move with the highest expected damage, or Struggle. It returns `{ won, rounds }` and changes nobody. There are no
+  stat changes, status, abilities, weather or held items. `TURN_CAP` turns without a winner is a loss.
+- `league.js` holds the 道館 tab's rules. `LEAGUE` is the eight Gym Leaders, the Elite Four and Wallace, in order,
+  with their Emerald parties from `editions/battle-data.js`. `challenge()` sends the whole party. A win pays 1.5× EXP for each foe
+  through the usual sharing (`reward()`), the Badge and a fixed prize, once. After a loss the party rests (`gym.rest`) until any task is done.
+- The result is saved on the press. The tab then plays `rounds` back at 500 ms each (`sceneAt()`), can skip, and goes straight
+  to the result without animations.
+- `node tools/battle-balance.mjs` prints how often a fair party beats each leader. At Roxanne's levels it wins about 68%, five
+  levels lower 6%, fifteen higher 100%.
+- Trainers on the road use the same `fight()`; see [Overworld & Weather](overworld-and-weather.md).
+- `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `ROAD_WILD`).
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which
   settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.

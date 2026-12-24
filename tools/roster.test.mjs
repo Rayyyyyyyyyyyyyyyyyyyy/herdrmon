@@ -260,6 +260,15 @@ test("the Day Care breeds the mother's family, passes three IVs, and the egg hat
   assert.equal(G.compatibility(father, { ...father }), 0);
   assert.equal(G.compatibility(mon("ditto", 5), mon("magnemite", 5)), 20);
   assert.equal(G.compatibility(mon("ditto", 5), mon("mewtwo", 5)), 0);
+  const she = { pid: 0 }, he = { pid: 255 };
+  for (const [a, b, chance, why] of [
+    [mon("ralts", 5, she), mon("ralts", 5, he), 50, null], [mon("ralts", 5, she), mon("ditto", 5), 20, null],
+    [mon("ralts", 5, she), mon("ralts", 5, she), 0, "gender"], [mon("ralts", 5, she), mon("zubat", 5, she), 0, "groups"],
+    [mon("magnemite", 5), mon("magnemite", 5), 0, "genderless"], [mon("ditto", 5), mon("ditto", 5), 0, "dittos"], [mon("pichu", 5, she), mon("ditto", 5), 0, "no_eggs"],
+  ]) {
+    assert.deepEqual(G.pairing(a, b), { chance, why });
+    assert.deepEqual(G.pairing(b, a), { chance, why });
+  }
   assert.deepEqual(["raichu", "marill", "wobbuffet"].map(G.babyOf), ["pichu", "marill", "wobbuffet"]);
   let own = starter();
   own = { ...own, mons: { ...own.mons, 2: father, 3: mother }, nextId: 4 };

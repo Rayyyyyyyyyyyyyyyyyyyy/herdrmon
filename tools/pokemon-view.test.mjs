@@ -41,15 +41,15 @@ function div() {
 const flatten = (node) => !node?.kids ? [] : [node, ...node.kids.flatMap(flatten)];
 const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join(" ");
 
-function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, tab } = {}) {
+function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, tab } = {}) {
   const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), sounds: [], town: emerald.towns[0] };
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species), clip: (v) => v, front: (_X, species) => div().child(species),
-    renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
+    effect: (_X, key, id) => div().id(id).child(key), renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
     roster: () => state.own, saveRoster: (next) => { state.own = next; }, shinyOdds: () => 0,
     music: { loadIndex: async () => null, sfx: (name) => state.sounds.push(name) },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [state.now])); } static now() { return state.now; } },
@@ -245,6 +245,111 @@ test("a party member in the middle of a task only says why it can't be swapped",
   assert.ok(!busy.find("hm-mon-a-out-2") && !busy.find("hm-mon-a-pick"));
   assert.doesNotMatch(free.text(), /任務進行中/);
   assert.ok(free.can("hm-mon-a-out-2") && free.can("hm-mon-a-pick"));
+});
+
+/** The Day Care with `guests` boarded and `list` after them in the PC: [species, level, extra], ids from 2. `pid` 0 is female, 255 male. */
+const care = (guests, list = [], daycare = {}, opts = {}) => {
+  const own = withBox([...guests, ...list]);
+  return fixture({ tab: "daycare", ...opts, own: { ...own, ...opts.own, mons: { ...own.mons, ...opts.own?.mons }, daycare: { ids: guests.map((_, i) => String(i + 2)), egg: null, ...daycare } } });
+};
+const F = { pid: 0 }, M = { pid: 255 };
+
+test("two guests who get along stand in the yard with a heart, and their cards say how they do", () => {
+  const guests = [["ralts", 20, { ...F, shiny: true }], ["ralts", 100, M]], f = care(guests);
+  assert.match(f.text(), /每個任務有 50% 機會發現蛋 每完成一個任務各得 256 經驗值；升級學新招時會忘掉最舊的招式。/);
+  const spot = (id) => { const { left, top } = f.find(id).props; return [left, top]; };
+  assert.deepEqual([spot("hm-mon-c-2"), spot("hm-mon-c-3")], [[224, 100], [320, 100]]);
+  assert.ok(f.find("hm-mon-heart") && !f.find("hm-mon-found") && !f.find("hm-mon-box"), "no Box while both places are taken");
+  const left = Growth.expAt("ralts", 21) - Growth.expAt("ralts", 20);
+  assert.match(textOf(f.find("hm-mon-care-2")), new RegExp(`^拉魯拉絲 ★ ♀ Lv 20 +距離升級還差 ${left} 送回電腦$`));
+  assert.match(textOf(f.find("hm-mon-care-3")), /♂ Lv 100 +已滿級 送回電腦$/);
+  assert.match(textOf(f.find("hm-mon-summary")), /Lv 20 ♀/, "the first guest until you pick one");
+  f.click("hm-mon-c-3");
+  assert.match(textOf(f.find("hm-mon-summary")), /Lv 100 ♂/);
+  f.click("hm-mon-back-3");
+  assert.equal(f.state.own.daycare.ids.join(), "2");
+  assert.ok(f.find("hm-mon-cp-3") && !f.find("hm-mon-heart"));
+  assert.match(f.text(), /空位/);
+});
+
+test("the yard uses Route 117's picture, does without it, and only moves with animations on", () => {
+  const guests = [["ralts", 20, F], ["ralts", 21, M]], moves = (opts) => care(guests, [], {}, opts).find("hm-mon-ci-2").props.hop;
+  assert.equal(moves({ animate: true }), true);
+  assert.equal(moves({ animate: false }), false);
+  for (const still of [{ demo: true }, { checking: true }]) {
+    const f = care(guests, [], {}, { animate: true, ...still });
+    assert.ok(f.find("hm-mon-yard") && !flatten(f.find("hm-mon-yard")).some((n) => n.props.hop));
+  }
+  const f = care(guests);
+  assert.ok(f.find("hm-mon-yard").props.bg);
+  f.X.art.locations.route117 = { file: "locations/route117.png", w: 84, h: 32 };
+  const { left, top, w, h } = f.find("art/locations/route117.png").props;
+  assert.deepEqual([left, top, w, h], [-1600, -192, 2688, 1024]);
+  f.X.art.locations = undefined;
+  assert.ok(f.find("hm-mon-c-2"));
+});
+
+test("the Day Care says why two guests have no eggs", () => {
+  for (const [a, b, why] of [
+    [["ralts", 5, F], ["ralts", 5, F], /性別相同/], [["magnemite", 5], ["ralts", 5, F], /沒有性別的寶可夢只能和百變怪生蛋/],
+    [["ralts", 5, F], ["zubat", 5, M], /蛋群不同/], [["mewtwo", 5], ["ditto", 5], /有一隻不能生蛋/], [["ditto", 5], ["ditto", 5], /兩隻都是百變怪/],
+  ]) {
+    const f = care([a, b]);
+    assert.match(f.text(), why);
+    assert.doesNotMatch(f.text(), /機會發現蛋/);
+    assert.ok(!f.find("hm-mon-heart"));
+  }
+});
+
+test("with one guest the Box beside the filters shows who gets along with it", () => {
+  const f = care([["ralts", 20, F]], [["ralts", 9, M], ["zubat", 9, M], ["ditto", 9], ["aron", 5, { egg: 4 }], ["kirlia", 30, M]]);
+  f.state.own = { ...f.state.own, duty: { "h:a:job": { mon: "7", working: false } } };
+  const dim = (id) => flatten(f.find(`hm-mon-cp-${id}`)).some((n) => n.props.opacity < 1);
+  assert.deepEqual([3, 4, 5, 7].map(dim), [false, true, false, false]);
+  assert.match(f.tip("hm-mon-cp-3"), /Lv 9\n和拉魯拉絲生蛋的機率 50%$/);
+  assert.match(f.tip("hm-mon-cp-5"), /20%$/);
+  assert.match(f.tip("hm-mon-cp-4"), /蛋群不同，不會生蛋$/);
+  assert.ok(!f.find("hm-mon-cp-6"), "an egg can't board");
+  const { w, h } = f.find("hm-mon-box").props;
+  assert.deepEqual([w, h], [320, 288]);
+  f.click("hm-mon-matching");
+  assert.match(f.text(), /符合 3 隻/);
+  assert.ok(!f.find("hm-mon-cp-4"));
+  f.click("hm-mon-tab-bag");
+  assert.match(f.text(), /符合 5 隻/, "only while you are here");
+  f.click("hm-mon-tab-daycare");
+  assert.match(f.text(), /符合 4 隻/);
+  f.click("hm-mon-matching");
+  f.click("hm-mon-cp-7");
+  assert.ok(!f.can("hm-mon-a-care"), "one that is out can't board");
+  f.click("hm-mon-back-2");
+  assert.match(f.text(), /符合 5 隻/, "nobody left to match");
+  assert.ok(!f.find("hm-mon-matching") && !dim(4));
+  f.click("hm-mon-cp-4");
+  f.click("hm-mon-a-care");
+  assert.equal(f.state.own.daycare.ids.join(), "4");
+  assert.match(f.text(), /符合 4 隻/, "it starts switched off again");
+});
+
+test("an egg comes first, can be taken once, and the button says which room is missing", () => {
+  const egg = { ...Growth.makeMon({ id: "900", species: "aron", level: 5, how: "egg", at: 0 }, lcg(9)), egg: 20 }, pair = [["ralts", 20, F], ["ralts", 21, M]];
+  const f = care(pair, [], { egg });
+  assert.match(f.text(), /關閉 領取蛋 .*領走這顆蛋後才會再生蛋/);
+  assert.doesNotMatch(f.text(), /機會發現蛋|可可多拉/, "nor what is inside");
+  const { left, top } = f.find("hm-mon-found").props;
+  assert.deepEqual([left, top], [272, 134]);
+  f.click("hm-mon-egg");
+  assert.equal(f.state.own.team.join(), "1,900");
+  assert.ok(!f.find("hm-mon-egg") && !f.find("hm-mon-found"));
+  assert.match(f.text(), /機會發現蛋/);
+  const more = (n) => Array.from({ length: n }, () => ["zubat", 5]);
+  const team = care(pair, more(5), { egg }, { own: { team: ["1", "4", "5", "6", "7", "8"] } });
+  assert.ok(!team.can("hm-mon-egg"));
+  assert.match(team.text(), /隊伍滿了/);
+  const full = care(pair, more(Roster.ROSTER_CAP - 3), { egg });
+  assert.ok(!full.can("hm-mon-egg"));
+  assert.match(full.text(), /寶可夢已經有 420 隻，/);
+  assert.doesNotMatch(full.text(), /隊伍滿了/);
 });
 
 test("a move's tooltip has its type, power, accuracy and text, also when one has to go", () => {

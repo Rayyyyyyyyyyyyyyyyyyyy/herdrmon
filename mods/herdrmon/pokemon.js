@@ -4,7 +4,7 @@
 import { div, image } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, focused, props, setShared, shared, spaces } from "herdr";
-import { P, animPref, battleBox, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
+import { P, animPref, battleBox, effect, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
 import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
@@ -14,7 +14,7 @@ import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
 import { MOVE_TEXT } from "./editions/move-text.js";
 import {
-  BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
+  BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, eggBlock, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
 import { beatSound, beatsOf, movesOf, mustSwitch, onField, opening, takeTurn, wonBattle } from "./battle.js";
@@ -27,8 +27,8 @@ import { drawBox } from "./pc.js";
 import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
 import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import {
-  MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
-  natureEffect, natureOf, statsOf,
+  MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
+  natureEffect, natureOf, pairing, statsOf,
 } from "./growth.js";
 
 const TABS = [["team", "隊伍"], ["bag", "電腦"], ["wild", "野生"], ["gym", "道館"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
@@ -40,6 +40,10 @@ const TYPE_LABELS = { normal: "一般", fire: "火", water: "水", grass: "草",
 const SCENE = 3.5; // logical px per game pixel
 const GRASS = 1.6; // logical px per game pixel on a wild card
 const PAGE = { dex: 40 };
+// The Day Care's yard on the picture of Route 117, at half its size, and where its guests and an egg are, in px.
+const YARD = { x: 1600, y: 192, w: 544, h: 192, guests: [[224, 100], [320, 100]], heart: [288, 68], egg: [272, 134] };
+const APART = { no_eggs: "有一隻不能生蛋", dittos: "兩隻都是百變怪，不會生蛋", genderless: "沒有性別的寶可夢只能和百變怪生蛋", groups: "蛋群不同，不會生蛋", gender: "性別相同，不會生蛋" };
+const EGG_BLOCKS = { team: "隊伍滿了，先空出一格才能帶走蛋。", mons: `寶可夢已經有 ${ROSTER_CAP} 隻，先野放幾隻才能帶走蛋。` };
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx.stop_propagation();
 const label = (s, { size = 12, color = P.paper } = {}) => div().font_family(uiFont()).text_size(uiSz(size)).text_color(color).child(String(s));
@@ -59,6 +63,7 @@ function moveTip(move) {
 }
 const aboutMon = (own, mon) => mon.egg ? `蛋 · 還要 ${mon.egg} 個任務`
   : `${[`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, genderMark(mon), `Lv ${mon.level}`].filter(Boolean).join(" ")}${onDuty(own, mon.id) ? " · 上場中" : ""}`;
+const toNext = (mon) => mon.level < MAX_LEVEL ? expAt(mon.species, mon.level + 1) - mon.exp : 0;
 const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 /** The challenge being played, kept when the window closes so it can't be used to get out of a loss.
  *  shortcut: gone when the app restarts, which costs nothing; save it with the roster if that gets abused. */
@@ -74,7 +79,7 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X; this.cx = cx;
     this.live = !pr.demo && !checking();
-    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.item = null; this.releasing = null; this.picks = null; this.note = null;
+    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.matching = false; this.item = null; this.releasing = null; this.picks = null; this.note = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
@@ -130,11 +135,12 @@ export default class Pokemon {
 
   /** Who the 電腦 tab or the Day Care offers from the PC, sorted and filtered, and the Box of them on show; null without one. */
   listed(own) {
-    const care = this.tab === "daycare";
+    const care = this.tab === "daycare", guest = care && own.daycare.ids.length === 1 ? own.mons[own.daycare.ids[0]] : null;
+    if (!guest) this.matching = false; // 只看合得來 needs someone to match
     if (this.tab !== "bag" && (!care || own.daycare.ids.length > 1)) return null;
-    const fits = (mon) => !care || !mon.egg, mons = boxList(own, this.box).filter(fits), pages = Math.max(1, Math.ceil(mons.length / BOX_SLOTS));
+    const fits = (mon) => !care || !mon.egg, mons = boxList(own, this.box).filter((mon) => fits(mon) && (!this.matching || pairing(guest, mon).chance > 0)), pages = Math.max(1, Math.ceil(mons.length / BOX_SLOTS));
     this.page = Math.min(this.page, pages - 1);
-    return { total: bagOf(own).filter(fits).length, mons, pages, here: mons.slice(this.page * BOX_SLOTS, (this.page + 1) * BOX_SLOTS) };
+    return { guest, total: bagOf(own).filter(fits).length, mons, pages, here: mons.slice(this.page * BOX_SLOTS, (this.page + 1) * BOX_SLOTS) };
   }
 
   /** Who stands on the right: the one you picked while this tab has it on show, else the tab's first. `here` is the Box on show. */
@@ -190,23 +196,6 @@ export default class Pokemon {
         .child(front(this.X, species, 96)).child(label(monLabel(species))))));
   }
 
-  /** With `picks`, a Set of ids, a click also adds the Pokémon to it or takes it out. */
-  card(own, mon, id, selected, picks = null) {
-    const out = onDuty(own, mon.id);
-    return div().id(id).w(92).flex_none().p(4).flex().flex_col().items_center().rounded(5).cursor_pointer()
-      .bg(selected ? P.pick : P.seaHi).border(2).border_color(selected ? P.gold : "#5c9ee0").hover((s) => s.border_color(P.gold))
-      .on_click((_e, cx) => {
-        if (this.live && !mon.egg && this.sel !== mon.id) music.sfx(`cry_${mon.species}`);
-        this.sel = mon.id; this.releasing = null; this.note = null;
-        if (picks && onDuty(this.own, mon.id)) this.note = "上場中的寶可夢不能野放，沒有選取。";
-        else if (picks && !picks.delete(mon.id)) picks.add(mon.id);
-        cx.notify();
-      })
-      .child(mon.egg ? div().h(40).flex().items_center().child(txt("蛋", { size: 20, color: P.paper })) : icon(this.X, mon.species, false, `${id}-i`, 1.25, mon.shiny))
-      .child(label(`${picks && selected ? "✓ " : ""}${nameOf(mon)}${mon.shiny ? " ★" : ""}`, { size: 10.5 }).truncate())
-      .child(label(mon.egg ? `還要 ${mon.egg} 個任務` : `Lv ${mon.level}${out ? " · 上場中" : ""}`, { size: 9.5, color: out ? P.gold : "#d4e8fc" }));
-  }
-
   team(own, sel) {
     return div().flex().flex_col().gap(10)
       .child(label("開 session 時，由上到下第一隻待命的寶可夢會上場。", { size: 11, color: "#d4e8fc" }))
@@ -227,9 +216,10 @@ export default class Pokemon {
       .child(button("hm-mon-next", "▸", go(1), { on: this.page < pages - 1 }));
   }
 
-  face(mon, id, s) {
+  /** A Pokémon's icon or an egg, `s` px per game pixel. */
+  face(mon, id, s, hop = false) {
     return mon.egg ? div().w(32 * s).h(32 * s).flex().items_center().justify_center().child(txt("蛋", { size: 10 * s, color: P.paper, shadow: P.line, scale: false }))
-      : icon(this.X, mon.species, false, id, s, mon.shiny);
+      : icon(this.X, mon.species, hop, id, s, mon.shiny);
   }
 
   /** The buttons that sort and filter the PC, for the 電腦 tab and the Day Care. */
@@ -558,19 +548,49 @@ export default class Pokemon {
         }, { on: !!mon && !mon.egg })))));
   }
 
+  /** The Day Care's yard with your guests, a heart when they get along, and an egg in the gap of the fence. */
+  yard(guests, egg, chance) {
+    const X = this.X, map = X.art.locations?.route117, anim = this.live && animPref();
+    const at = (el, [x, y]) => el.absolute().left(x).top(y);
+    return div().id("hm-mon-yard").relative().w(YARD.w).h(YARD.h).flex_none().overflow_hidden().bg("#73c5a4")
+      .when(!!map?.file, (e) => e.child(image(`${X.dir}/${map.file}`).absolute().left(-YARD.x).top(-YARD.y).w(map.w * 32).h(map.h * 32)))
+      .children(guests.map((mon, i) => at(div().id(`hm-mon-c-${mon.id}`), YARD.guests[i]).cursor_pointer().tooltip(aboutMon(this.own, mon))
+        .on_click((_e, cx) => this.select(mon, cx)).child(this.face(mon, `hm-mon-ci-${mon.id}`, 2, anim))))
+      .when(chance > 0, (e) => e.child(at(div().id("hm-mon-heart"), YARD.heart).child(effect(X, "heart", "hm-mon-heart-i", 500, false))))
+      .when(!!egg, (e) => e.child(at(div().id("hm-mon-found"), YARD.egg).tooltip("培育屋發現的蛋").child(this.face(egg, "hm-mon-found-i", 2))));
+  }
+
   daycare(own, sel, list) {
-    const guests = own.daycare.ids.map((id) => own.mons[id]);
-    const chance = guests.length === 2 ? compatibility(...guests) : null;
-    return div().flex().flex_col().gap(10)
-      .child(label("寄放兩隻寶可夢，每完成一個任務各得 256 經驗值；合得來就會生蛋。從下面選一隻，再按右邊的「寄放」。", { size: 11, color: "#d4e8fc" }).whitespace_normal())
-      .child(div().flex().gap(8).children(guests.map((mon) => this.card(own, mon, `hm-mon-c-${mon.id}`, mon.id === sel?.id))))
-      .when(chance != null, (e) => e.child(label(chance ? `每個任務有 ${chance}% 機會發現蛋` : "這兩隻對彼此沒有興趣")))
-      .when(!!own.daycare.egg, (e) => e.child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx, { refused: "隊伍要先空出一格才能帶走蛋。" }), { active: true })))
+    const guests = own.daycare.ids.map((id) => own.mons[id]), { egg } = own.daycare, { chance, why } = guests.length === 2 ? pairing(...guests) : {}, block = eggBlock(own);
+    const card = (mon) => div().id(`hm-mon-care-${mon.id}`).flex_1().min_w(0).p(8).flex().flex_col().gap(5).rounded(5).cursor_pointer()
+      .bg(P.seaHi).border(2).border_color(mon === sel ? P.gold : "#5c9ee0").hover((s) => s.border_color(P.gold)).on_click((_e, cx) => this.select(mon, cx))
+      .child(div().flex().justify_between().child(label(`${nameOf(mon)}${mon.shiny ? " ★" : ""} ${genderMark(mon)}`)).child(label(`Lv ${mon.level}`)))
+      .child(div().h(7).bg(P.line).child(div().h_full().w(`${Math.round(100 * expRatio(mon))}%`).bg("#40c8f8")))
+      .child(div().flex().items_center().justify_between().child(label(mon.level < MAX_LEVEL ? `距離升級還差 ${toNext(mon)}` : "已滿級", { size: 11, color: "#d4e8fc" }))
+        .child(button(`hm-mon-back-${mon.id}`, "送回電腦", (_e, cx) => this.save(fromDaycare(this.own, mon.id), cx))));
+    const vacant = () => div().flex_1().min_w(0).min_h(88).flex().items_center().justify_center().rounded(5).border(2).border_dashed().border_color("#5c9ee0").child(label("空位", { color: "#d4e8fc" }));
+    return div().flex().flex_col().gap(8)
+      .when(!!egg, (e) => e.child(div().flex().items_center().gap(8)
+        .child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx), { on: !block, active: !block }))
+        .children(block ? [label(EGG_BLOCKS[block], { size: 11 })] : [])))
+      .child(this.yard(guests, egg, chance))
+      .child(div().flex().gap(8).children([0, 1].map((i) => guests[i] ? card(guests[i]) : vacant())))
+      .children(egg ? [label("領走這顆蛋後才會再生蛋")] : guests.length === 2 ? [label(chance ? `每個任務有 ${chance}% 機會發現蛋` : APART[why])] : [])
+      .child(label("每完成一個任務各得 256 經驗值；升級學新招時會忘掉最舊的招式。", { size: 11, color: "#d4e8fc" }))
       // Only Pokémon in the PC can board, so the choice is right here.
-      .when(!!list, (e) => e.child(label(`電腦裡的寶可夢 · 還能寄放 ${2 - guests.length} 隻 · ${this.count(list)}`, { size: 11, color: "#d4e8fc" }))
+      .when(!!list, (e) => e.child(label(`選一隻，再按右邊的「寄放」 · ${this.count(list)}`, { size: 11, color: "#d4e8fc" }))
         .child(div().flex().gap(8)
-          .child(div().w(320).flex_none().child(this.pc(sel, list, { s: 2, prefix: "hm-mon-cp", empty: "電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。" })))
-          .child(div().flex_1().min_w(0).flex().flex_col().gap(6).child(div().flex().flex_wrap().gap(5).children(this.controls())).children(this.choices(list)))));
+          .child(div().w(320).flex_none().child(this.pc(sel, list, {
+            s: 2, prefix: "hm-mon-cp", empty: "電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。",
+            cell: (mon) => {
+              if (!list.guest) return null;
+              const { chance: odds, why: apart } = pairing(list.guest, mon);
+              return { dim: !odds, tip: `${aboutMon(own, mon)}\n${odds ? `和${nameOf(list.guest)}生蛋的機率 ${odds}%` : APART[apart]}` };
+            },
+          })))
+          .child(div().flex_1().min_w(0).flex().flex_col().gap(6).child(div().flex().flex_wrap().gap(5).children(this.controls())
+            .when(!!list.guest, (row) => row.child(button("hm-mon-matching", "只看合得來", (_e, cx) => { this.matching = !this.matching; this.page = 0; cx.notify(); }, { active: this.matching }))))
+            .children(this.choices(list)))));
   }
 
   summary(own, mon) {
@@ -603,7 +623,7 @@ export default class Pokemon {
       .when(boarded, (e) => e.child(act("back", "送回電腦", fromDaycare)));
     if (mon.egg) return box.child(txt("蛋", { size: 17, color: P.paper, shadow: P.line })).child(label(`帶在隊伍裡再完成 ${mon.egg} 個任務就會孵化。`)).child(actions);
 
-    const nature = natureEffect(natureOf(mon)), stats = statsOf(mon), next = mon.level < MAX_LEVEL ? expAt(mon.species, mon.level + 1) - mon.exp : 0;
+    const nature = natureEffect(natureOf(mon)), stats = statsOf(mon);
     const row = (cells, color) => div().flex().children(cells.map((text, i) => div().w(i ? 58 : 66).flex_none().child(label(text, { size: 11, color: color ?? P.paper }))));
     const line = (text) => label(text, { size: 11, color: "#d4e8fc" }).whitespace_normal();
     const sick = mon.pokerus ? mon.pokerus.until > Date.now() ? " · 寶可病毒" : " · 寶可病毒已痊癒" : "";
@@ -615,7 +635,7 @@ export default class Pokemon {
           .child(label(`Lv ${mon.level} ${{ m: "♂", f: "♀" }[genderOf(mon)] ?? ""}${sick}`))
           .child(label(`個性${NATURES[natureOf(mon)]} · 特性 ${ABILITY_NAMES[abilityOf(mon)]}`, { size: 10.5, color: "#d4e8fc" }))))
       .child(div().h(7).w(306).bg(P.line).child(div().h_full().w(Math.round(306 * expRatio(mon))).bg("#40c8f8")))
-      .child(line(mon.level < MAX_LEVEL ? `經驗值 ${mon.exp} · 距離升級還差 ${next}` : `經驗值 ${mon.exp} · 已滿級`))
+      .child(line(mon.level < MAX_LEVEL ? `經驗值 ${mon.exp} · 距離升級還差 ${toNext(mon)}` : `經驗值 ${mon.exp} · 已滿級`))
       .child(actions)
       .child(row(["能力", "數值", "個體值", "努力值"], P.gold))
       .children(STAT_LABELS.map((name, i) => row([`${name}${nature?.up === i ? "↑" : nature?.down === i ? "↓" : ""}`, stats[i], mon.ivs[i], mon.evs[i]])))

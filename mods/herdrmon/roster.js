@@ -390,8 +390,10 @@ export const fromDaycare = (roster, id) => edit(roster, (r) => {
   if (!r.daycare.ids.includes(id)) return false;
   r.daycare.ids = r.daycare.ids.filter((other) => other !== id);
 });
+/** What is full, so that you can't take an egg along: "team", "mons" or null. */
+export const eggBlock = (roster) => roster.team.length >= TEAM_SIZE ? "team" : Object.keys(roster.mons).length >= ROSTER_CAP ? "mons" : null;
 export const takeEgg = (roster) => edit(roster, (r) => {
-  if (!r.daycare.egg || r.team.length >= TEAM_SIZE || Object.keys(r.mons).length >= ROSTER_CAP) return false;
+  if (!r.daycare.egg || eggBlock(r)) return false;
   add(r, r.daycare.egg);
   r.daycare.egg = null;
 });

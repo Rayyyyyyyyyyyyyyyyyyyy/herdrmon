@@ -216,17 +216,21 @@ export function babyOf(species) {
   while (PRE[s] && PRE[s] !== "azurill" && PRE[s] !== "wynaut") s = PRE[s];
   return s;
 }
-/** Chance in % that two Day Care guests, both yours, have an egg after 256 steps. */
-export function compatibility(a, b) {
-  const ga = growthOf(a.species).groups, gb = growthOf(b.species).groups;
-  if (ga.includes("no_eggs_discovered") || gb.includes("no_eggs_discovered")) return 0;
+/** Chance in % that two Day Care guests, both yours, have an egg after 256 steps, and `why` there is none:
+ *  "no_eggs", "dittos", "genderless", "groups" or "gender". */
+export function pairing(a, b) {
+  const ga = growthOf(a.species).groups, gb = growthOf(b.species).groups, none = (why) => ({ chance: 0, why });
+  if (ga.includes("no_eggs_discovered") || gb.includes("no_eggs_discovered")) return none("no_eggs");
   const da = ga.includes("ditto"), db = gb.includes("ditto");
-  if (da && db) return 0;
-  if (da || db) return 20;
+  if (da && db) return none("dittos");
+  if (da || db) return { chance: 20, why: null };
   const x = genderOf(a), y = genderOf(b);
-  if (!x || !y || x === y || !ga.some((g) => gb.includes(g))) return 0;
-  return a.species === b.species ? 50 : 20;
+  if (!x || !y) return none("genderless");
+  if (!ga.some((g) => gb.includes(g))) return none("groups");
+  if (x === y) return none("gender");
+  return { chance: a.species === b.species ? 50 : 20, why: null };
 }
+export const compatibility = (a, b) => pairing(a, b).chance;
 export function makeEgg({ id, parents: [a, b], shiny, at }, rand16) {
   const ditto = (mon) => growthOf(mon.species).groups.includes("ditto");
   const mother = ditto(a) ? b : ditto(b) ? a : genderOf(a) === "f" ? a : b;

@@ -19,13 +19,13 @@ export default {
   // The field shows `route`, the wild road beside the town; the town map is the fallback.
   towns: [
     { key: "littleroot", name: "未白鎮", layout: "LAYOUT_LITTLEROOT_TOWN", route: "route101" },
-    { key: "oldale", name: "古辰鎮", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
+    { key: "oldale", name: "古玫鎮", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
     { key: "petalburg", name: "橙華市", layout: "LAYOUT_PETALBURG_CITY", route: "route102", leader: "norman" },
     { key: "rustboro", name: "卡那茲市", layout: "LAYOUT_RUSTBORO_CITY", route: "route116", leader: "roxanne" },
     { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route104", leader: "brawly" },
     { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route110" },
     { key: "mauville", name: "紫堇市", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
-    { key: "verdanturf", name: "綠蔭鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
+    { key: "verdanturf", name: "綠茵鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
     { key: "fallarbor", name: "秋葉鎮", layout: "LAYOUT_FALLARBOR_TOWN", route: "route113" },
     { key: "lavaridge", name: "釜炎鎮", layout: "LAYOUT_LAVARIDGE_TOWN", route: "route112", leader: "flannery" },
     { key: "fortree", name: "茵鬱市", layout: "LAYOUT_FORTREE_CITY", route: "route120", leader: "winona" },
@@ -346,6 +346,16 @@ export default {
         visualOffsets: { kyogre: [0, 64] },
       },
     },
+    // Where story events happen (`place` in story.js). The speaker keeps their place from the game's map.json.
+    // `walkOn` is ground that counts as walkable on this map only: mountain tops (12) and cave floors (8).
+    { key: "mt_chimney", name: "煙囪山", layout: "LAYOUT_MT_CHIMNEY", crop: [0, 0, 40, 20], walkOn: [12],
+      scene: { kind: "story", anchors: { speaker: [13, 6], player: [12, 6] } } },
+    { key: "mt_pyre", name: "送神山", layout: "LAYOUT_MT_PYRE_SUMMIT", crop: [3, 0, 40, 20],
+      scene: { kind: "story", anchors: { speaker: [20, 6], player: [19, 6] } } },
+    { key: "seafloor_cavern", name: "海底洞窟", layout: "LAYOUT_SEAFLOOR_CAVERN_ROOM9", crop: [0, 26, 27, 20], walkOn: [8],
+      scene: { kind: "story", anchors: { speaker: [9, 16], player: [10, 16] },
+        // Two tiles nearer than in the game, or a World of the usual height would cut it off.
+        terrainAnchors: { mon: { terrain: "water", at: [17, 14] } } } },
   ],
   sanctuaryLocation: "route117",
 

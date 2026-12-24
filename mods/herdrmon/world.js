@@ -30,6 +30,9 @@ import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.j
 import { monLabel } from "./editions/pokedex.js";
 import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, restingTeam, wildInGrass } from "./roster.js";
 import { battleRival, rivalOn } from "./league.js";
+import { finishStory, storyOn } from "./story.js";
+import { FILM_MS } from "./move-films.js";
+import { readAhead } from "./battle-scene.js";
 import { playedBattle } from "./battle.js";
 import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
@@ -55,6 +58,10 @@ const FLY_TOTAL_MS = FLY_SWOOP_MS + FLY_JUMP_MS + FLY_DEPART_MS;
 const SWIMMER_ARRIVAL_MS = 480;
 const DOOR_FADE_MS = 260;
 const DOOR_RUN_DELAY_MS = 120;
+const FILM_AHEAD = 20; // pictures of the cutscene read before they are on: a second's worth
+const FILM_HELD_MS = 500; // a double-click on 好 mustn't skip the cutscene, which never plays again
+const MON_STAYS_MS = 4000, MON_FADES_MS = 600; // a Pokémon on a story map, once the page says it is gone
+const STORY_OK = "好"; // ends a story event's last page
 const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
@@ -65,6 +72,9 @@ const OPPOSITE = { left: "right", right: "left", up: "down", down: "up" };
 const foeLabel = (foe) => `野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} Lv ${foe.level}`;
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx?.stop_propagation?.();
+const label = (name) => div().absolute().px(8).py(4).bg("#000000b0").border(2).border_color(P.gold).child(txt(name, { size: 13, color: P.paper, shadow: P.line }));
+const placeSign = (name) => label(name).left(10).top(10);
+const button = (id, name, press) => label(name).id(id).cursor_pointer().hover((e) => e.bg(P.pick)).on_click(press);
 const faceX = (ax, bx, fallbackX = ax) => (bx > ax ? "right" : bx < ax ? "left" : (fallbackX > ax ? "right" : "left"));
 const monFaceAt = (p, s, player, encounters) => {
   const trainer = encounters && s.encounterActive ? (s.battleTrainerSpot ?? s.trainerSpot) : s.trainerSpot;
@@ -180,7 +190,9 @@ export default class World {
     this.ray = null;
     this.visible = window()?.visible !== false;
     this.player = null;  // { spaceId, townKey, targetAddr, x, y, face, mode, path, stepMs, startedAt, tx, ty, endFace }
-    this.doorFade = null; // { startedAt, until } for interior map changes
+    this.show = null;    // what has the view instead of the road: see startShow()
+    this.waiting = null; // addresses of the agents that wait for you
+    this.doorFade = null; // { startedAt, until } for map changes: darkest DOOR_FADE_MS before `until`, when the map changes
     this.animTimer = null;
     this.evoPeople = [];
     this.evoSkipped = new Map();
@@ -842,11 +854,11 @@ export default class World {
           this.stopGreetingWatch();
           this.focusDialogue();
           cx.notify();
-        } else if (more || dialogue.choices.length) this.focusDialogue();
+        } else if (!active.story && (more || dialogue.choices.length)) this.focusDialogue();
         if (more || !dialogue.choices.length) this.confirmDialogue(dialogue.id, cx);
       });
     return div().id("hm-dialogue").absolute().left(8).right(8).bottom(compact ? 6 : 8).flex().items_end().gap(2)
-      .when(!!this.dialogueFocus, (e) => e.track_focus(this.dialogueFocus).on_key_down((e, c) => this.onDialogueKey(e, c)))
+      .when(!!this.dialogueFocus && !dialogue.story, (e) => e.track_focus(this.dialogueFocus).on_key_down((e, c) => this.onDialogueKey(e, c)))
       .when(row, (e) => e.flex_row())
       .when(!row, (e) => e.flex_col())
       .when(dialogue.greeting && !dialogue.engaged, (e) => e.on_mouse_down_out((_e, c) => {
@@ -1223,6 +1235,7 @@ export default class World {
   }
 
   close() {
+    this.endShow();
     this.unsub?.();
     this.unsubSubs?.();
     this.stopGreetingWatch();
@@ -1361,6 +1374,7 @@ export default class World {
   }
 
   sendPlayer(walkTo, cx) {
+    this.endShow();
     this.greet.pending = null;
     this.talkIntent = null;
     this.closeDialogue(null, { now: Date.now() });
@@ -1369,11 +1383,11 @@ export default class World {
     cx?.notify?.();
   }
 
-  /** The trainer on this road and the tile they keep for the half hour, or null. */
+  /** Who stands on this road, the story's next speaker before any trainer, and the tile they keep; or null. */
   rivalAt(spaceId, mapKey, town, { entityTiles, reservedTiles }, now) {
     const fight = this.walkTo?.fight;
     if (fight?.rival && now < fight.until) return fight.rival;
-    const rival = rivalOn(this.X, roster(), { spaceId, road: mapKey, now });
+    const own = roster(), rival = storyOn(this.X, own, { spaceId, road: mapKey }) ?? rivalOn(this.X, own, { spaceId, road: mapKey, now });
     if (!rival) return null;
     const taken = new Set([...entityTiles, ...reservedTiles]), kept = this.rivalSpot;
     if (kept?.key !== rival.key || taken.has(keyOf(kept.x, kept.y))) {
@@ -1386,13 +1400,13 @@ export default class World {
     return this.rivalSpot && { ...rival, x: this.rivalSpot.x, y: this.rivalSpot.y };
   }
 
-  /** A press on that trainer: walk to where both Pokémon fit between you, or up to them where there is no room. */
+  /** A press on them: walk to where both Pokémon fit between you, or up to them to talk or where there is no room. */
   visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, cx) {
     if (!this.player || this.player.mode === "fly" || this.walkTo?.fight?.rival) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
     const lines = trainerLines(walkSet, rival, entityTiles), beside = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
       .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)));
-    const [to] = (lines.length ? lines : beside)
+    const [to] = (lines.length && !(rival.story && beside.length) ? lines : beside)
       .map((tile) => ({ tile, steps: (bfsPath(walkSet, x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
       .sort((a, b) => a.steps - b.steps);
     if (to) this.sendPlayer({ spaceId, mapKey, address: target.address, x: to.tile.x, y: to.tile.y, rival: rival.key, face: faceToward(to.tile.x, to.tile.y, rival.x, rival.y) }, cx);
@@ -1415,11 +1429,134 @@ export default class World {
     cx.timer.after(GRASS_BATTLE_MS, (c) => c.notify());
   }
 
+  /** The player stands before someone from the story, who tells it here, or on the event's own map once the road is dark. */
+  startStory(walkTo, story, now, cx) {
+    walkTo.rival = null;
+    const map = this.X.art.locations?.[story.place], fade = animOn("world") ? DOOR_FADE_MS : 0;
+    if (!map) return this.tellStory(story, now);
+    this.startShow({ story, map, at: now + fade }, cx);
+    if (fade) this.doorFade = { startedAt: now, until: now + 2 * fade };
+    cx.timer.after(16, (c) => c.notify());
+  }
+
+  /** Their box never takes the keyboard, which may be back in a terminal. */
+  tellStory(story, now) {
+    this.showDialogue({ text: story.text, story: story.id, allowInSplit: true, focusAddress: undefined,
+      choices: [{ id: "ok", label: STORY_OK, onSelect: (cx) => {
+        const own = roster(), next = finishStory(own, story.id);
+        saveRoster(next);
+        if (story.film && next !== own) this.startFilm(cx);
+      } }] }, null, { now });
+  }
+
+  /** Rayquaza's cutscene, over the whole World. The event is saved by now, so however it ends it never plays again. */
+  startFilm(cx) {
+    if (this.X.art.rayScene && animOn("world")) this.startShow({ film: this.X.art.rayScene, at: Date.now() }, cx);
+  }
+
+  /** From `at` on World draws only this: the cutscene (`film`), or the map where a `story` event happens. */
+  startShow(show, cx) {
+    this.show = { spaceId: this.dialogueContext.spaceId, ...show, timer: cx.timer.every(FILM_MS, (c) => {
+      // A hidden World isn't drawn, so only this can end it there.
+      if (window()?.visible === false || !blockShown("world")) return this.endShow();
+      if (show.film || this.doorFade || show.goneAt > Date.now() - FILM_MS * 2) c.notify();
+    }) };
+  }
+
+  /** Back to the road at once. */
+  endShow() {
+    const { show } = this;
+    if (!show) return;
+    show.timer.cancel();
+    this.show = this.doorFade = null;
+    if (show.story && this.dialogue?.story === show.story.id) this.closeDialogue(null);
+  }
+
+  /** What to draw instead of the road, or null: it ends in another space, and as soon as an agent begins to wait for you. */
+  renderShow(spaceId, people, now) {
+    const { show, waiting } = this;
+    this.waiting = people.filter((p) => (p.rawStatus ?? p.status) === "blocked").map((p) => p.address);
+    if (!show) return null;
+    if (spaceId !== show.spaceId || (waiting && this.waiting.some((address) => !waiting.includes(address)))) this.endShow();
+    else if (now >= show.at) return show.film ? this.renderFilm(show, now) : this.renderStage(show, now);
+    return null;
+  }
+
+  renderFilm({ film, at: startedAt }, now) {
+    const { dir, w, h, frames } = film, at = Math.floor((now - startedAt) / FILM_MS), file = (n) => `${dir}/${n}.png`;
+    if (at >= frames.length || !animOn("world")) {
+      this.endShow();
+      return null;
+    }
+    const zoom = Number(settings()?.zoom ?? 1) || 1, vw = this.size.width / zoom, vh = this.size.height / zoom, s = Math.min(vw / w, vh / h);
+    const skip = (_e, cx) => {
+      if (Date.now() - startedAt < FILM_HELD_MS) return;
+      this.endShow();
+      cx.notify();
+    };
+    return div().id("hm-world").relative().size_full().overflow_hidden().bg("#000000").cursor_pointer().on_click(skip)
+      .on_size_change((size, cx) => { this.size = size; cx.notify(); })
+      .children(readAhead(this.X, frames.slice(at + 1, at + 1 + FILM_AHEAD).map(file)))
+      .child(div().id("hm-film").absolute().left((vw - w * s) / 2).top((vh - h * s) / 2).w(w * s).h(h * s)
+        .child(image(`${this.X.dir}/${file(frames[at])}`).w(w * s).h(h * s)))
+      .child(button("hm-film-skip", "略過", skip).right(10).bottom(10));
+  }
+
+  /** An event's own map with nobody but the speaker and the player. Once their box is gone it darkens, and the road is back. */
+  renderStage(show, now) {
+    const X = this.X, { story, map } = show, { speaker, player } = map.scene.anchors, fade = animOn("world") ? DOOR_FADE_MS : 0;
+    this.dialogueContext = { ...this.dialogueContext, split: blockShown("middle") };
+    if (!show.until) {
+      show.until = Infinity;
+      this.tellStory(story, now);
+    } else if (show.until === Infinity && this.dialogue?.story !== story.id) {
+      show.until = now + fade;
+      if (fade) this.doorFade = { startedAt: now, until: now + 2 * fade };
+    }
+    if (now >= show.until) {
+      this.endShow();
+      if (fade) this.doorFade = { startedAt: now, until: now + fade };
+      return null;
+    }
+    if (now >= this.doorFade?.until) this.doorFade = null;
+    const zoom = Number(settings()?.zoom ?? 1) || 1, vw = this.size.width / zoom, vh = this.size.height / zoom;
+    const { compact, padding, size, cols } = this.dialogueLayout([{ label: STORY_OK }]), [ox, oy, w, h] = map.town;
+    // The camera keeps both in the middle of what the box leaves free, with or without the box.
+    const free = vh - (compact ? 6 : 8) - 2 * padding - Math.ceil(size * 1.4) * LINES_PER_PAGE;
+    const camX = cameraOn((speaker.x + player.x + 1) * T / 2, vw, [ox * T, w * T], map.w * T), camY = cameraOn(speaker.y * T, free, [oy * T, h * T], map.h * T);
+    const stand = (id, look, at, other) => {
+      const { w: sw, h: sh } = walkerSize(X, look);
+      return div().id(id).absolute().left(at.x * T + (T - sw) / 2).top((at.y + 1) * T - sh)
+        .child(walker(X, look, faceToward(at.x, at.y, other.x, other.y), false, `${id}-w`));
+    };
+    const dialogue = this.dialogue && (this.dialogue = reflowDialogue(this.dialogue, cols));
+    if (story.gone && dialogue?.pages[dialogue.page].join("").includes(story.gone)) show.goneAt ??= now + MON_STAYS_MS;
+    const mon = X.art.walkers[story.mon] && map.scene.terrainAnchors?.mon, seen = Math.min(1, ((show.goneAt ?? Infinity) - now) / MON_FADES_MS);
+    return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
+      .on_size_change((size, cx) => { this.size = size; cx.notify(); })
+      .child(div().id("hm-stage").absolute().left(-camX).top(-camY).w(map.w * T).h(map.h * T)
+        .child(image(`${X.dir}/${map.file}`).absolute().left(0).top(0).w(map.w * T).h(map.h * T))
+        .when(!!mon && seen > 0, (e) => e.child(stand("hm-story-mon", story.mon, mon, { x: mon.x, y: mon.y + 1 }).opacity(fade ? seen : 1)))
+        .child(stand("hm-speaker", story.look, speaker, player))
+        .child(stand("hm-player", playerLook(false).walkKey, player, speaker)))
+      .child(placeSign(X.locations.find(({ key }) => key === story.place).name))
+      // On the last page 好 leads back, and in a narrow World it is where this button would be.
+      .when(!!dialogue && dialogue.page < dialogue.pages.length - 1, (e) => e.child(button("hm-stage-leave", "離開", (_e, cx) => this.closeDialogue(cx)).right(10).top(10)))
+      .children(this.renderDoorFade(now))
+      .when(!!dialogue, (e) => e.child(this.renderDialogue(!!fade, dialogue)));
+  }
+
+  renderDoorFade(now) {
+    const left = this.doorFade ? this.doorFade.until - now : 0, dark = 0.94 * (1 - Math.abs(left - DOOR_FADE_MS) / DOOR_FADE_MS);
+    return left > 0 && dark > 0 ? [div().id("hm-door-fade").absolute().left(0).right(0).top(0).bottom(0).bg(P.line).opacity(dark)] : [];
+  }
+
   renderRival(rival, visit) {
-    const X = this.X, { w, h } = walkerSize(X, rival.look), at = this.player;
-    return div().id("hm-rival").absolute().left(rival.x * T + (T - w) / 2).top((rival.y + 1) * T - h).cursor_pointer().tooltip("路上的訓練家 · 點一下對戰")
+    const X = this.X, { w, h } = walkerSize(X, rival.look), at = this.player, { story } = rival;
+    const met = story ? this.dialogue?.story === story.id : this.walkTo?.fight?.rival;
+    return div().id("hm-rival").absolute().left(rival.x * T + (T - w) / 2).top((rival.y + 1) * T - h).cursor_pointer().tooltip(story ? `${story.name} · 點一下說話` : "路上的訓練家 · 點一下對戰")
       .on_mouse_down("left", stop).on_click((_e, cx) => visit(cx))
-      .child(walker(X, rival.look, this.walkTo?.fight?.rival && at ? faceToward(rival.x, rival.y, at.x, at.y) : "down", false, "hm-rival-w"));
+      .child(walker(X, rival.look, met && at ? faceToward(rival.x, rival.y, at.x, at.y) : "down", false, "hm-rival-w"));
   }
 
   /** The player stands on the map's edge: the whole space moves to another road, picked at random. */
@@ -1757,6 +1894,8 @@ export default class World {
     }
     if (this.demoSelectedAddr) regionList = localList = localList.map((p) => ({ ...p, focused: p.address === this.demoSelectedAddr }));
     if (!this.demo) setAgentOrder(localList.filter((p) => p.kind === "agent").map((p) => p.address));
+    const show = this.renderShow(spaceId, regionList, now);
+    if (show) return show;
     const assignedTowns = this.demo ? {} : towns(X, allSpaces, gitStore.snapshot(), ps);
     const townInfo = this.demo ? demoTown(X) : (assignedTowns[spaceId] ?? X.towns[0]);
     const focusedAddress = fs?.terminal ?? localList.find((person) => person.focused)?.address ?? null;
@@ -1958,7 +2097,9 @@ export default class World {
       playerState.face = walkTo.face;
     }
     if (walkTo?.rival && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
-      if (rival?.key === walkTo.rival) this.startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx);
+      const there = rival?.key === walkTo.rival;
+      if (there && rival.story) this.startStory(walkTo, rival.story, now, cx);
+      else if (there) this.startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx);
       playerState.face = walkTo.face;
     }
     if (walkTo?.exit && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
@@ -2186,22 +2327,18 @@ export default class World {
       .children(this.renderInteractionCues(ixCues, ixDrawn))
       .when(!!this.selectedSub, (e) => e.children(this.renderSelectedSubBubble(ixDrawn, camX, camY, vw, vh, now)));
 
-    const doorOpacity = this.doorFade && now < this.doorFade.until
-      ? Math.max(0, Math.min(0.94, ((this.doorFade.until - now) / DOOR_FADE_MS) * 0.94))
-      : 0;
     const sceneLabel = ambientSootopolis ? "琉璃市" : locationInfo?.name;
     return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .child(anim ? mapEl.transition("left", { duration: 700, easing: "ease-out" }).transition("top", { duration: 700, easing: "ease-out" }) : mapEl)
-      .when(!!sceneMap && !!sceneLabel, (e) => e.child(div().absolute().left(10).top(10).px(8).py(4).bg("#000000b0").border(2).border_color(P.gold)
-        .child(txt(sceneLabel, { size: 13, color: P.paper, shadow: P.line }))))
+      .when(!!sceneMap && !!sceneLabel, (e) => e.child(placeSign(sceneLabel)))
       .when(frame?.pages > 1, (e) => e.child(this.renderArenaPager(frame)))
       .when(frame?.weather === "rain", (e) => e.children(this.rain(vw, vh, anim, false)))
       .when(weatherAllowed && !this.ray && worldWeather.kind === "drought", (e) => e.children(this.drought(vw, vh, anim)))
       .when(weatherAllowed && !this.ray && worldWeather.kind === "rain", (e) => e.children(this.rain(vw, vh, anim)))
       .when(!!this.ray, (e) => e.children(this.rayquaza(vw, vh, rayAnim)))
-      .when(doorOpacity > 0, (e) => e.child(div().id("hm-door-fade").absolute().left(0).right(0).top(0).bottom(0)
-        .bg(P.line).opacity(doorOpacity)))
+      .children(this.renderDoorFade(now))
+      .when(!!this.show?.map, (e) => e.children(readAhead(X, [this.show.map.file]))) // the story's map, while the road darkens
       .when(!!msg, (e) => e.child(div().absolute().left(8).right(8).bottom(8).child(
         textWindow(X, this.frameN(), txt(msg.text, { size: 16 }).whitespace_normal()))))
       .when(!!dialogue, (e) => e.child(this.renderDialogue(rayAnim, dialogue)))

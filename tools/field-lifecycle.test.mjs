@@ -15,6 +15,9 @@ import * as PcModel from "../mods/herdrmon/pc-model.js";
 import * as Roster from "../mods/herdrmon/roster.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as League from "../mods/herdrmon/league.js";
+import * as Story from "../mods/herdrmon/story.js";
+import emerald from "../mods/herdrmon/editions/emerald.js";
+import { FILM_MS } from "../mods/herdrmon/move-films.js";
 
 const source = (name) => readFileSync(new URL(`../mods/herdrmon/${name}.js`, import.meta.url), "utf8");
 const role = (name, globals) => runInNewContext(source(name)
@@ -47,9 +50,10 @@ function div() {
 function flatten(node) {
   return !node?.kids ? [] : [node, ...node.kids.flatMap(flatten)];
 }
+const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join("\n");
 const noop = () => {};
 function fieldFixture({ demo = false, check = false } = {}) {
-  const sharedState = new Map(), after = [];
+  const sharedState = new Map(), after = [], every = new Set();
   const state = { now: 100, anim: true, cast: [], focus: "a", edges: [], ready: true };
   const X = { dir: ".", trainers: ["lass", "camper"], towns: [{ key: "town" }], locations: [{ key: "arena", name: "Arena", interior: true },
     { key: "gym", name: "Gym", interior: true }], frameN: () => 1,
@@ -58,35 +62,36 @@ function fieldFixture({ demo = false, check = false } = {}) {
   mons: { treecko: { iconWhite: "white.png" } }, walkers: {}, effects: { exclamation: { fw: 8 } },
   balls: Object.fromEntries(Object.keys(Balls.BALL_WEIGHTS).map((ball) => [ball, `${ball}.png`])),
   ballFrame: { w: 16, h: 16, closed: 0, half: 1, open: 2 } } };
-  const cx = { notify: noop, stop_propagation: noop, spawn: noop, focus_handle: () => ({}),
-    timer: { after: (ms, fn) => { after.push({ ms, fn }); return { cancel: noop }; }, every: noop } };
+  const cx = { notify: noop, stop_propagation: noop, spawn: noop, focus_handle: () => ({ focus: () => { state.keyboard = "dialogue"; } }),
+    timer: { after: (ms, fn) => { after.push({ ms, fn }); return { cancel: noop }; },
+      every: (ms, fn) => { const task = { ms, fn, cancel: () => every.delete(task) }; every.add(task); return task; } } };
   let walkSet = new Set();
   const spots = (people) => ({ out: Object.fromEntries(people.map((p, i) => [p.address, {
     x: p.x ?? 2 + i * 3, y: p.y ?? 7, trainerSpot: { x: 2 + i * 3, y: 8 },
     subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set(), reservedTiles: new Set() });
   const globals = {
     sfx: () => {},
-    ...Balls, ...Roster, ...League, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
+    ...Balls, ...Roster, ...League, ...Story, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
     div, image: (file) => div().child(file), txt: (value) => div().child(value), effect: (_x, _key, id) => div().id(id),
     cell: (_x, file, _w, _h, _n, col, id) => div().id(id).child(`${file}:${col}`),
     icon: (_x, species, _hop, id, _scale, _shiny, face) => div().id(id).child(`${species}:${face}`),
     partnerIcon: (_x, p, _hop, id, _scale, face) => div().id(id).child(`${p.species}:${face}`),
     fieldPartner: (_x, p, _spot, face, { id }) => div().id(id).child(`${p.species}:${face}`),
-    walker: (_x, _sprite, _face, _anim, id) => div().id(id), walkerSize: () => ({ w: 32, h: 48 }),
+    walker: (_x, sprite, face, _anim, id) => div().id(id).child(`${sprite}:${face}`), walkerSize: () => ({ w: 32, h: 48 }),
     koStars: () => [], shouldHop: () => false, shinySparkle: () => null, swimmerKey: () => null,
     shortSubId: (s) => s.address, isHookSubagent: (s) => s.kind === "hook", subagentSourceLabel: () => "Hook",
-    upper: (v) => String(v ?? "").toUpperCase(), clip: (s) => s, uiFont: () => "", uiSz: (n) => n,
+    upper: (v) => String(v ?? "").toUpperCase(), clip: (s) => s, uiFont: () => "", uiSz: (n) => n, pxSz: (n) => n,
     frameT: () => 16, textWindow: (_x, _n, content) => div().child(content),
     shared: (k) => sharedState.get(k), setShared: (k, v) => { assert.equal(demo || check, false); sharedState.set(k, v); },
-    checking: () => check, animOn: () => state.anim, animPref: () => state.anim, blockShown: () => true,
-    window: () => ({ visible: true }), focused: () => ({ space: "s", terminal: state.focus }), settings: () => ({}),
-    props: () => ({}), spaces: () => [{ id: "s", active: true }], terminals: () => [], panes: () => [],
+    checking: () => check, animOn: () => state.anim && !state.hidden, animPref: () => state.anim, blockShown: (id) => !state.hidden && !(state.alone && id === "middle"), FILM_MS, readAhead: (_x, files) => files.map((file) => div().id("ahead").child(file)),
+    window: () => ({ visible: true }), focused: () => ({ space: state.space ?? "s", terminal: state.focus }), settings: () => ({}),
+    props: () => ({}), spaces: () => [{ id: state.space ?? "s", active: true }], terminals: () => [], panes: () => [],
     machines: () => [{ name: "remote", layout: state.ready ? "ready" : "loading" }], setAgentOrder: noop,
     gitStore: { subscribe: noop, snapshot: noop }, subagentsStore: { subscribe: noop, talk: () => state.edges },
     sanctuaryTabShown: () => true, sanctuarySpace: () => null, syncEvolutionWake: noop,
     cast: () => state.cast, placeCast: spots, placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
-    demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0] }), demoTown: () => X.towns[0],
+    demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0], other: X.towns[0] }), demoTown: () => X.towns[0],
     ROLLS_KEY: "rolls", readRolls: noop, shinyOdds: () => 0, colorway: () => ({ key: "green" }),
     normalizeDemoScene: noop, run: noop, monLabel: (species) => species, foePlate: (label) => div().id("foe-plate").child(label), pickAttack: () => null, turnAt: () => 0, redrawEachTurn: noop, playedBattle, BATTLES_KEY: "herdrmon.battles",
     roster: () => state.roster ?? Roster.readRoster(null), saveRoster: (next) => { state.roster = next; }, wildFoe: () => null,
@@ -108,7 +113,12 @@ function fieldFixture({ demo = false, check = false } = {}) {
     return view;
   };
   let nodes = [];
-  return { state, sharedState, cx, make, X, walk(set) { walkSet = set; }, render(view, at = state.now) {
+  return { state, sharedState, cx, make, X, walk(set) { walkSet = set; }, /** Timers that repeat this often go off. */ tick(ms, at) {
+    state.now = at;
+    const due = [...every].filter((task) => task.ms === ms);
+    for (const task of due) task.fn(cx);
+    return due.length;
+  }, render(view, at = state.now) {
     state.now = at;
     nodes = flatten(view.render(cx));
   }, id: (id) => nodes.find((n) => n.props.id === id), paint: (color) => nodes.some((n) => n.props.bg === color),
@@ -672,6 +682,413 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
     quiet.render(view, 0);
     assert.ok(!quiet.has("hm-rival"));
   }
+});
+
+/** A road with room, the player beside agent `a`, and pictures of everyone in the story. */
+const storyRoad = (own, options) => {
+  const f = fieldFixture(options);
+  Object.assign(f.X, { towns: [{ key: "town", route: "route102" }], trainers: ["lass"] });
+  f.X.locations.push({ key: "route102", name: "ROUTE 102" });
+  f.X.art.locations.route102 = map();
+  f.X.art.walkers = Object.fromEntries(Story.STORY.map(({ look }) => [look, {}]));
+  f.walk(Field.walkSetOf(map()));
+  f.state.roster = own;
+  f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle", space: "other" })];
+  const open = (at) => {
+    const world = f.make("world");
+    delete world.syncPlayer;
+    delete world.syncDialogue;
+    f.render(world, at);
+    return world;
+  };
+  /** Press whoever stands there and wait until the player has walked over. */
+  const visit = (world, at) => {
+    f.id("hm-rival").props.on_click(null, f.cx);
+    f.render(world, at);
+    f.render(world, at + 9000);
+  };
+  /** Click the box through to its last page; returns all it said. */
+  const read = (world, at) => {
+    const pages = [];
+    for (let i = 0; i < 99; i++) {
+      pages.push(textOf(f.id("hm-dialogue-box")).replace("▼", ""));
+      if (f.has("hm-dialogue-choice-ok")) return pages.join("");
+      f.id("hm-dialogue-box").props.on_click(null, f.cx);
+      f.render(world, at + i + 1);
+    }
+    return assert.fail("the last page never comes");
+  };
+  return { ...f, open, visit, read };
+};
+const newGame = () => Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
+const plain = (text) => text.replace(/\s/g, "");
+
+test("the whole story is read on the road in order, in a narrow and a usual view, across reloads", () => {
+  for (const size of [{ width: 280, height: 160 }, { width: 1200, height: 320 }]) {
+    const f = storyRoad(newGame()), met = [];
+    let at = 0;
+    for (const { name, text } of Story.STORY) {
+      at += 20000;
+      let world = f.open(at);
+      while (f.id("hm-rival").props.tooltip === "路上的訓練家 · 點一下對戰") {
+        const { gym } = f.state.roster, next = League.nextLeader(f.state.roster);
+        f.state.roster = { ...f.state.roster, gym: { ...gym, badges: { ...gym.badges, [next.key]: 1 } } };
+        f.render(world, at);
+      }
+      world.size = size;
+      assert.equal(f.id("hm-rival").props.tooltip, `${name} · 點一下說話`);
+      assert.ok(!f.has("hm-dialogue"), "nobody speaks first");
+      f.visit(world, at);
+      assert.equal(plain(f.read(world, at + 9000)), plain(text));
+      f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+      f.render(world, at + 9100);
+      assert.ok(!f.has("hm-dialogue"));
+      met.push(Object.keys(f.state.roster.gym.badges).length);
+      f.state.roster = Roster.readRoster(JSON.parse(JSON.stringify(f.state.roster)));
+    }
+    assert.deepEqual(met, [0, 0, 1, 2, 2, 3, 4, 5, 6, 6, 7, 7, 7, 8, 13], "battles won before each event");
+    f.open(at + 20000);
+    assert.equal(f.id("hm-rival").props.tooltip, "路上的訓練家 · 點一下對戰", "the story is over");
+  }
+});
+
+test("a story talk never takes the keyboard, only counts when read to the end, and only once", () => {
+  const f = storyRoad(newGame()), world = f.open(0), own = f.state.roster, first = "小田卷博士 · 點一下說話";
+  f.visit(world, 0);
+  assert.match(textOf(f.id("hm-dialogue-box")), /^小田卷博士：救、救命啊！/);
+  assert.equal(Math.abs(world.player.x - world.rivalSpot.x) + Math.abs(world.player.y - world.rivalSpot.y), 1, "face to face");
+  f.state.cast = [person("a", { status: "idle" }), person("c", { status: "idle", focused: true })];
+  f.state.focus = "c";
+  f.render(world, 9500);
+  assert.ok(f.has("hm-dialogue"), "going back to a terminal leaves it open");
+  f.read(world, 9600);
+  f.id("hm-map").props.on_mouse_down({ local_position: { x: 5, y: 5 }, bounds: { width: 120, height: 120 } }, f.cx);
+  f.render(world, 9800);
+  assert.ok(!f.has("hm-dialogue"), "a press on the ground closes it");
+  assert.equal(f.state.roster, own, "not read to the end");
+  assert.equal(f.id("hm-rival").props.tooltip, first);
+
+  f.visit(world, 20000);
+  assert.ok(f.has("hm-dialogue"), "told again");
+  f.state.space = "other";
+  f.state.focus = "b";
+  f.render(world, 29500);
+  assert.ok(!f.has("hm-dialogue"), "another space closes it");
+  assert.equal(f.state.roster, own);
+  f.state.space = "s";
+  f.state.focus = "c";
+  f.render(world, 40000);
+  f.render(world, 49000);
+
+  f.visit(world, 50000);
+  f.read(world, 59000);
+  f.state.roster = { ...f.state.roster, items: { revive: 1 } };
+  const ok = f.id("hm-dialogue-choice-ok");
+  ok.props.on_click(null, f.cx);
+  ok.props.on_click(null, f.cx);
+  f.render(world, 59900);
+  assert.deepEqual([f.state.roster.story, f.state.roster.items.revive], [1, 1], "on top of what was saved meanwhile");
+  assert.equal(f.id("hm-rival").props.tooltip, "海洋隊手下 · 點一下說話");
+  assert.equal(f.state.keyboard, undefined);
+});
+
+test("nobody from the story stands in a demo, a check, off the roads or before a starter, and missing art leaves the trainers", () => {
+  const seen = (f) => { f.open(0); return f.id("hm-rival")?.props.tooltip; };
+  assert.match(seen(storyRoad(newGame())), /小田卷博士/);
+  assert.equal(seen(storyRoad(Roster.readRoster(null))), undefined);
+  for (const options of [{ demo: true }, { check: true }]) assert.equal(seen(storyRoad(newGame(), options)), undefined);
+  const town = storyRoad(newGame());
+  town.X.towns = [{ key: "town" }];
+  assert.equal(seen(town), undefined);
+  const old = storyRoad(newGame());
+  delete old.X.art.walkers.prof_birch;
+  assert.equal(seen(old), "路上的訓練家 · 點一下對戰");
+});
+
+/** The road just after event 8-2 was read to its end, at 10000. The film shows picture 0 twice, then 1, 2 and so on. */
+const afterSky = (change = () => {}) => {
+  const at = Story.STORY.findIndex(({ id }) => id === "8-2"), badges = Object.fromEntries(League.LEAGUE.slice(0, 7).map(({ key }) => [key, 1]));
+  const f = storyRoad({ ...newGame(), story: at, gym: { badges, rest: false } });
+  f.X.art.rayScene = { dir: "ray-scene", w: 240, h: 112, frames: [0, ...Array.from({ length: 199 }, (_, i) => i)] };
+  change(f);
+  const world = f.open(0);
+  f.visit(world, 0);
+  f.read(world, 9000);
+  f.state.now = 10000;
+  f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+  assert.equal(f.state.roster.story, at + 1, "saved before the first picture");
+  f.render(world, 10000);
+  return { ...f, world, playing: () => f.has("hm-film"), picture: () => textOf(f.id("hm-film")), back: () => {
+    assert.ok(!f.has("hm-film") && f.has("hm-map") && f.has("hm-player"), "back on the road");
+    assert.equal(f.tick(FILM_MS, f.state.now), 0, "nothing goes on in the background");
+    assert.equal(f.id("hm-rival").props.tooltip, "水梧桐與赤焰松 · 點一下說話", "the story goes on");
+  } };
+};
+
+test("reading 8-2 plays Rayquaza's cutscene over the World, once, and leads back to the road", () => {
+  const f = afterSky(), { x, y } = f.world.player;
+  assert.ok(f.playing() && !f.has("hm-map") && !f.has("hm-dialogue"));
+  assert.equal(f.picture(), "./ray-scene/0.png");
+  f.render(f.world, 10000 + 10 * FILM_MS);
+  assert.equal(f.picture(), "./ray-scene/9.png");
+  const { left, top, w, h } = f.id("hm-film").props;
+  assert.ok(Math.abs(w / h - 240 / 112) < 0.01 && h === 320 && top === 0 && left === (1200 - w) / 2, "as large as fits, in the middle");
+  assert.equal(f.id("hm-world").props.bg, "#000000");
+  f.world.size = { width: 280, height: 400 };
+  f.render(f.world);
+  assert.ok(f.id("hm-film").props.w === 280 && f.id("hm-film").props.top > 100, "bars above and below in a narrow World");
+  assert.equal(f.state.keyboard, undefined, "the terminal keeps the keyboard");
+  assert.equal(f.tick(FILM_MS, 10600), 1, "it goes on by itself");
+  f.render(f.world, 10000 + 199 * FILM_MS);
+  assert.ok(f.playing(), "to its last picture");
+  f.render(f.world, 10000 + 200 * FILM_MS);
+  f.back();
+  assert.deepEqual([f.world.player.x, f.world.player.y], [x, y]);
+  f.open(30000);
+  assert.ok(!f.playing(), "a reload doesn't play it again");
+});
+
+test("the cutscene reads its pictures a little ahead, not all at once", () => {
+  const f = afterSky(), ahead = flatten(f.world.render(f.cx)).filter((n) => n.props.id === "ahead").map(textOf);
+  assert.ok(ahead.includes("ray-scene/1.png"));
+  assert.ok(ahead.length >= 10 && ahead.length <= 40, `${ahead.length} pictures`);
+});
+
+test("the cutscene ends at a click, in another space, with the World hidden, and when an agent starts to wait", () => {
+  for (const id of ["hm-world", "hm-film-skip"]) {
+    const f = afterSky();
+    f.state.now = 10499;
+    f.id(id).props.on_click(null, f.cx);
+    f.render(f.world);
+    assert.ok(f.playing(), "the second press of a double-click on 好 doesn't end it");
+    f.state.now = 10500;
+    f.id(id).props.on_click(null, f.cx);
+    f.render(f.world);
+    f.back();
+  }
+  const moved = afterSky();
+  moved.state.space = "other";
+  moved.state.focus = "b";
+  moved.render(moved.world, 10050);
+  assert.ok(!moved.playing());
+  moved.state.space = "s";
+  moved.state.focus = "a";
+  moved.render(moved.world, 10100);
+  moved.back();
+
+  const hidden = afterSky();
+  hidden.state.hidden = true;
+  hidden.tick(FILM_MS, 10050);
+  hidden.state.hidden = false;
+  hidden.render(hidden.world, 10100);
+  hidden.back();
+
+  const blocked = { status: "blocked", rawStatus: "blocked" }, own = person("a", { status: "idle", focused: true });
+  const called = afterSky((f) => { f.state.cast = [own, person("b", { ...blocked, space: "other" })]; });
+  called.render(called.world, 10050);
+  assert.ok(called.playing(), "one that waited all along doesn't end it");
+  called.state.cast = [own, person("b", { status: "idle", space: "other" })];
+  called.render(called.world, 10100);
+  called.state.cast = [own, person("b", { ...blocked, space: "other" })];
+  called.render(called.world, 10150);
+  called.back();
+});
+
+test("there is no cutscene without animations or its pictures, nor after any other event", () => {
+  const still = afterSky((f) => { f.state.anim = false; }), old = afterSky((f) => { delete f.X.art.rayScene; });
+  for (const f of [still, old]) f.back();
+  const f = storyRoad(newGame());
+  f.X.art.rayScene = { dir: "ray-scene", w: 240, h: 112, frames: [0, 1, 2] };
+  const world = f.open(0);
+  f.visit(world, 0);
+  f.read(world, 9000);
+  f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+  f.render(world, 9500);
+  assert.ok(!f.has("hm-film") && f.has("hm-map"));
+});
+
+/** A story map as the bake makes it, but with ground everywhere. */
+const placeMap = ({ key, crop: [, , w, h], scene }) => {
+  const [x, y] = [(64 - w) / 2, 6], baked = { w: 64, h: h + 12, town: [x, y, w, h], file: `locations/${key}.png`,
+    walk: Array.from({ length: w * h }, (_, i) => [x + i % w, y + Math.floor(i / w)]) };
+  baked.water = baked.walk;
+  return { ...baked, scene: Stage.compileSceneGeometry(baked, scene) };
+};
+const FADE = 260, PLACES = Story.STORY.filter(({ place }) => place);
+/** The road with `event` to hear and its map baked, the player just come to a stop beside the speaker, at 9000. */
+const atPlace = (event, change = () => {}) => {
+  const at = Story.STORY.indexOf(event), won = League.LEAGUE.slice(0, League.LEAGUE.findIndex(({ key }) => key === event.after) + 1);
+  const f = storyRoad({ ...newGame(), story: at, gym: { badges: Object.fromEntries(won.map(({ key }) => [key, 1])), rest: false } });
+  const place = emerald.locations.find(({ key }) => key === event.place);
+  f.X.locations.push(place);
+  f.X.art.locations[place.key] = placeMap(place);
+  change(f);
+  const world = f.open(0), own = f.state.roster;
+  f.visit(world, 0);
+  const dark = () => f.id("hm-door-fade")?.props.opacity ?? 0, { x, y } = world.player;
+  return { ...f, world, own, place, dark, onRoad: (read = 0) => {
+    assert.ok(f.has("hm-map") && !f.has("hm-stage") && !f.has("hm-dialogue") && f.has("hm-a-p"), "the road, with everyone on it");
+    assert.deepEqual([world.player.x, world.player.y], [x, y], "where the player stood");
+    assert.equal(f.state.roster.story, at + read);
+    assert.equal(f.sharedState.get(Scenes.ROADS_KEY), undefined, "the space never moved");
+    assert.equal(f.state.keyboard, undefined, "the terminal keeps the keyboard");
+  }, /** On the map, both people whole, above the box and clear of its choices. */ clear: () => {
+    assert.ok(f.has("hm-stage") && !f.has("hm-map"));
+    const { width, height } = world.size, box = f.id("hm-dialogue-box"), menu = f.id("hm-dialogue-choices"), left = f.id("hm-stage").props;
+    const high = (el, lines) => 2 * el.props.p + lines, floor = height - f.id("hm-dialogue").props.bottom - high(box, Math.max(...flatten(box).map((n) => n.props.min_h ?? 0)));
+    const people = ["hm-player", "hm-speaker"].map((id) => f.id(id).props).map((at) => ({ x: left.left + at.left, y: left.top + at.top }));
+    for (const { x, y } of people) {
+      assert.ok(x >= 0 && x + 32 <= width && y >= 0 && y + 48 <= floor, `${place.key} in ${width} × ${height}: ${x},${y} above ${floor}`);
+      if (menu && !box.props.flex_1) assert.ok(x + 32 <= width - 8 - high(menu, 46) || y + 48 <= floor - 2 - high(menu, 24), "beside the choices");
+    }
+  } };
+};
+
+test("three events are told where they happen: the road darkens, the two stand face to face there, and the road comes back", () => {
+  assert.deepEqual(PLACES.map(({ id }) => id), ["4", "7-1", "8-1"]);
+  for (const event of PLACES) for (const [width, height, alone] of [[280, 160, true], [280, 160, false], [460, 150, false], [1200, 320, true], [2400, 700, true]]) {
+    const f = atPlace(event, (f) => { f.state.alone = alone; }), { world } = f;
+    world.size = { width, height };
+    f.render(world, 9000 + FADE / 2);
+    assert.ok(f.dark() > 0.3 && f.dark() < 0.6 && f.has("hm-map") && !f.has("hm-dialogue"), "the road darkens first");
+    f.render(world, 9000 + FADE);
+    assert.ok(f.dark() > 0.9);
+    assert.equal(textOf(f.id("hm-stage")).split("\n")[0], `./locations/${event.place}.png`);
+    assert.ok(["hm-map", "hm-a-p", "hm-rival", "hm-exit-0"].every((id) => !f.has(id)), "nobody else, and no way out");
+    assert.match(textOf(f.id("hm-world")), new RegExp(f.place.name));
+    const faces = ["hm-player", "hm-speaker"].map((id) => textOf(f.id(id)).split(":"));
+    assert.equal(faces[1][0], event.look);
+    assert.deepEqual(faces.map(([, face]) => face).sort(), ["left", "right"]);
+    assert.equal(f.id("hm-player").props.left < f.id("hm-speaker").props.left, faces[0][1] === "right", "face to face");
+    f.clear();
+    f.render(world, 9000 + 2 * FADE);
+    assert.equal(f.dark(), 0);
+    assert.equal(f.tick(FILM_MS, 9600), 1, "it watches for a hidden World");
+    let said = "";
+    for (let at = 9600; ; at += 10) {
+      f.clear();
+      said += textOf(f.id("hm-dialogue-box")).replace("▼", "");
+      if (f.has("hm-dialogue-choice-ok")) break;
+      f.id("hm-dialogue-box").props.on_click(null, f.cx);
+      f.render(world, at);
+    }
+    assert.equal(plain(said), plain(event.text));
+    assert.equal(f.state.roster, f.own, "not saved before 好");
+    f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+    f.render(world, 20000);
+    assert.ok(f.has("hm-stage") && !f.has("hm-dialogue") && f.dark() === 0, "the map darkens too");
+    f.render(world, 20000 + FADE);
+    f.onRoad(1);
+    assert.ok(f.dark() > 0.9);
+    f.render(world, 20000 + 2 * FADE);
+    assert.equal(f.dark(), 0);
+    assert.equal(f.tick(FILM_MS, 21000), 0, "nothing goes on in the background");
+    assert.notEqual(f.id("hm-rival").props.tooltip, undefined, "the story goes on");
+  }
+});
+
+test("Kyogre sleeps in Seafloor Cavern until just after Archie misses it", () => {
+  for (const [width, height, anim] of [[1200, 320, true], [280, 160, true], [1200, 320, false]]) {
+    const f = atPlace(PLACES[2], (f) => { f.X.art.walkers.kyogre = {}; f.state.anim = anim; }), { world } = f, mon = () => f.id("hm-story-mon");
+    world.size = { width, height };
+    let at = anim ? 9000 + FADE : 9000;
+    f.render(world, at);
+    assert.match(textOf(mon()), /^kyogre:down/);
+    while (!textOf(f.id("hm-dialogue-box")).replace(/\s/g, "").includes("不見了")) {
+      assert.equal(mon().props.opacity, 1);
+      f.id("hm-dialogue-box").props.on_click(null, f.cx);
+      f.render(world, at += 5000);
+    }
+    assert.equal(mon().props.opacity, 1, "time to read about it");
+    f.render(world, at + 3700);
+    assert.ok(anim ? mon().props.opacity < 1 && mon().props.opacity > 0 : mon().props.opacity === 1);
+    f.render(world, at + 4000);
+    assert.ok(!mon() && f.has("hm-stage") && f.has("hm-dialogue"));
+  }
+  for (const event of PLACES) {
+    const f = atPlace(event);
+    f.render(f.world, 9000 + 2 * FADE);
+    assert.ok(f.has("hm-stage") && !f.has("hm-story-mon"), "nor elsewhere, nor without its picture");
+  }
+});
+
+test("leaving a story map halfway leads back to the road and doesn't count, nor does a reload; the ground there is only scenery", () => {
+  const [event] = PLACES, f = atPlace(event), { world } = f, there = `${event.name} · 點一下說話`;
+  f.render(world, 9300);
+  assert.equal(f.id("hm-stage").props.on_mouse_down, undefined);
+  assert.equal(f.id("hm-world").props.on_click, undefined);
+  f.id("hm-stage-leave").props.on_click(null, f.cx);
+  f.render(world, 9400);
+  f.render(world, 9400 + FADE);
+  f.onRoad();
+  assert.equal(f.id("hm-rival").props.tooltip, there);
+
+  f.visit(world, 20000);
+  f.render(world, 29000 + FADE);
+  assert.ok(f.has("hm-stage") && f.has("hm-dialogue"), "told again");
+  f.open(30000);
+  assert.ok(f.has("hm-map") && !f.has("hm-stage"), "a reload is on the road");
+  assert.equal(f.id("hm-rival").props.tooltip, there);
+  assert.equal(f.state.roster, f.own);
+});
+
+test("a story map gives way at once to another space, a hidden World and an agent that begins to wait, and isn't counted", () => {
+  const own = person("a", { status: "idle", focused: true }), blocked = person("b", { status: "blocked", rawStatus: "blocked", space: "other" });
+  for (const at of [9100, 9000 + FADE, 15000]) { // the road still darkening, the map just there, and long after
+    const reach = (f) => { for (const t of [9100, 9000 + FADE, 15000]) if (t <= at) f.render(f.world, t); };
+    const called = atPlace(PLACES[0]);
+    reach(called);
+    called.state.cast = [own, blocked];
+    called.render(called.world, at + 10);
+    called.onRoad();
+    assert.equal(called.dark(), 0, "no fade in the way");
+
+    const moved = atPlace(PLACES[0]);
+    reach(moved);
+    Object.assign(moved.state, { space: "other", focus: "b" });
+    moved.render(moved.world, at + 10);
+    assert.ok(moved.has("hm-map") && !moved.has("hm-stage") && !moved.has("hm-dialogue"));
+    assert.equal(moved.state.roster, moved.own);
+    Object.assign(moved.state, { space: "s", focus: "a" });
+    moved.render(moved.world, at + 20);
+    assert.ok(moved.has("hm-map") && !moved.has("hm-stage"), "gone for good");
+
+    const hidden = atPlace(PLACES[0]);
+    reach(hidden);
+    hidden.state.hidden = true;
+    hidden.tick(FILM_MS, at + 10);
+    hidden.state.hidden = false;
+    hidden.render(hidden.world, at + 20);
+    hidden.onRoad();
+  }
+  const along = atPlace(PLACES[0], (f) => { f.state.cast = [own, blocked]; });
+  along.render(along.world, 9000 + FADE);
+  along.render(along.world, 15000);
+  assert.ok(along.has("hm-stage"), "one that waited all along doesn't end it");
+});
+
+test("walking off while the road darkens calls the story map off", () => {
+  const f = atPlace(PLACES[0]);
+  f.render(f.world, 9100);
+  f.id("hm-map").props.on_mouse_down({ local_position: { x: 5, y: 5 }, bounds: { width: 120, height: 120 } }, f.cx);
+  f.render(f.world, 9000 + FADE);
+  assert.ok(f.has("hm-map") && !f.has("hm-stage") && !f.has("hm-dialogue") && f.dark() === 0);
+  assert.equal(f.state.roster, f.own);
+});
+
+test("without animations the story map comes and goes with no fade; before it is baked the event is told on the road", () => {
+  const still = atPlace(PLACES[0], (f) => { f.state.anim = false; });
+  still.render(still.world, 9010);
+  assert.ok(still.has("hm-stage") && still.has("hm-dialogue") && still.dark() === 0);
+  still.id("hm-stage-leave").props.on_click(null, still.cx);
+  still.render(still.world, 9020);
+  still.onRoad();
+  assert.equal(still.dark(), 0);
+
+  const old = atPlace(PLACES[0], (f) => { delete f.X.art.locations[PLACES[0].place]; });
+  assert.ok(old.has("hm-dialogue") && old.has("hm-map") && old.dark() === 0);
+  old.render(old.world, 9500);
+  assert.ok(old.has("hm-dialogue") && old.has("hm-map") && !old.has("hm-stage"));
 });
 
 test("a battle with a trainer needs three tiles in a line, and takes four", () => {

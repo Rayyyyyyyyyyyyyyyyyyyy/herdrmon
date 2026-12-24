@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import emerald, { encounterMapOf, readWaterWild } from "./editions/emerald.mjs";
-import { blank, crop, decode, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
+import emerald, { encounterMapOf, readRayScene, readWaterWild } from "./editions/emerald.mjs";
+import { blank, crop, decode, encodeIndexed, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
+import { VIEW, drawScene, rgbOf } from "./lib/ray-scene.mjs";
 import { isWaterMon } from "../mods/herdrmon/editions/pokedex.js";
 import { ITEMS } from "../mods/herdrmon/roster.js";
 import { walkerCols, walkerFrames } from "../mods/herdrmon/walker-frames.js";
+import { STORY } from "../mods/herdrmon/story.js";
 import {
   agentHooksInstalled,
   artBuildArgs,
@@ -108,6 +110,20 @@ test("art schema validation requires every declared scene map and the managed re
   assert.equal(artManifestCurrent(schema.replace('"ground":', ""), edition), false);
   assert.equal(artManifestCurrent(schema.replace("pinned-revision", ""), edition), false);
   assert.equal(artManifestCurrent(schema.replace("pinned-revision", ""), edition, { requireRevision: false }), true);
+  assert.equal(artManifestCurrent(schema, edition, { hasAsset: (file) => file !== "locations/house.png" }), false, "a map's picture is gone");
+});
+
+test("each map of the story is baked, and its two people stand face to face where the game has the speaker", () => {
+  const stages = STORY.filter(({ place }) => place).map(({ id, look, place }) => [id, look, emerald.locations.find(({ key }) => key === place)]);
+  // The speaker's own place in the game's map.json, in tiles of the whole layout.
+  assert.deepEqual(stages.map(([id, look, { layout, crop: [x, y], scene: { anchors: { speaker } } }]) => [id, look, layout, speaker[0] + x, speaker[1] + y]), [
+    ["4", "maxie", "LAYOUT_MT_CHIMNEY", 13, 6],
+    ["7-1", "archie", "LAYOUT_MT_PYRE_SUMMIT", 23, 6],
+    ["8-1", "archie", "LAYOUT_SEAFLOOR_CAVERN_ROOM9", 9, 42],
+  ]);
+  for (const [id, , { scene: { anchors: { speaker, player } } }] of stages) {
+    assert.equal(Math.abs(speaker[0] - player[0]) + Math.abs(speaker[1] - player[1]), 1, id);
+  }
 });
 
 test("every item you can own has a picture", () => {
@@ -127,11 +143,12 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   const walkers = Object.fromEntries(["groudon", "kyogre"].map((key) => [key, {
     file: `walkers/${key}.png`, frames: 4, cols: 6, faces: { down: [0, 1], up: [0, 1], left: [2, 3], right: [4, 5] },
   }]));
+  const speakers = [...new Set(STORY.map(({ look }) => look))], cast = Object.fromEntries(speakers.map((key) => [key, { file: `walkers/${key}.png`, frames: 9 }]));
   const items = Object.fromEntries(Object.keys(emerald.items).map((key) => [key, `items/${key}.png`]));
   const wallpapers = Object.fromEntries(Object.keys(emerald.pc.wallpapers).map((key) => [key, { file: `pc/${key}.png` }]));
   const battle = Object.fromEntries(Object.keys(emerald.battle.scenes).map((key) => [key, { file: `battle/${key}.png` }]));
   const summary = [...Object.keys(emerald.summary.pages), ...Object.keys(emerald.summary.types).map((type) => `type-${type}`)].map((name) => `summary/${name}.png`);
-  const version = JSON.stringify({ summary, mons: { egg: { icon: "mons/egg-icon.png", iconCols: 2 } }, caseVer: 2, battleVer: 4, menus: ["battle/box-says.png", "battle/box-actions.png", "battle/box-moves.png", "battle/arrow.png", "party/back.png", "bag/menu.png"], battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers, ballVer: 2, ballFrame: emerald.ballFrame, balls,
+  const version = JSON.stringify({ summary, rayVer: 1, rayScene: { dir: "ray-scene", frames: [0, 1, 1, 2] }, mons: { egg: { icon: "mons/egg-icon.png", iconCols: 2 } }, caseVer: 2, battleVer: 4, menus: ["battle/box-says.png", "battle/box-actions.png", "battle/box-moves.png", "battle/arrow.png", "party/back.png", "bag/menu.png"], battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers: { ...walkers, ...cast }, ballVer: 2, ballFrame: emerald.ballFrame, balls,
     effects: { ball_open: { file: "effects/ball_open.png" }, ball_shade: { file: "effects/ball_shade.png" }, caught_star: { file: "effects/caught_star.png" } }, iconWhite: "mons/treecko-icon-white.png",
     itemVer: 2, items, bag: { file: "bag/bag.png", fw: 64, fh: 64, frames: 6 } });
   const schema = `${version} iconShiny iconCols walkVer brendan_red "sceneVer":5 "locations": "terrainAnchors": "entrance": "ground": "water": "scene":{"kind":"gym" fly_bird ${emerald.decomp.revision}`;
@@ -150,7 +167,9 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   assert.equal(artManifestCurrent(schema.replace('"mons/egg-icon.png"', ""), edition), false, "art baked before eggs had an icon");
   assert.equal(artManifestCurrent(schema.replace('"summary/skills.png"', ""), edition), false, "art baked before the summary screen");
   assert.equal(artManifestCurrent(schema.replace('"caseVer":2', '"caseVer":1'), edition), false, "no Badge pictures before caseVer 2");
-  for (const file of ["mons/egg-icon.png", "summary/info.png", "summary/type-dark.png", "pc/hand.png", "pc/forest.png", "pc/plain.png", "battle/water.png", "case/8.png", "items/link_cable.png", "badges/juan.png", "battle/leader.png", "battle/trainers/roxanne.png", "battle/hp.png", "battle/box-moves.png", "party/back.png", "bag/menu.png", "battle/films/rock_slide.json"]) {
+  assert.equal(artManifestCurrent(schema.replace('"rayVer":1', ""), edition), false, "no cutscene before rayVer 1");
+  assert.ok(emerald.decomp.paths.includes("/graphics/rayquaza_scene/"));
+  for (const file of ["mons/egg-icon.png", "summary/info.png", "summary/type-dark.png", "pc/hand.png", "pc/forest.png", "pc/plain.png", "battle/water.png", "case/8.png", "items/link_cable.png", "badges/juan.png", "battle/leader.png", "battle/trainers/roxanne.png", "battle/hp.png", "battle/box-moves.png", "party/back.png", "bag/menu.png", "battle/films/rock_slide.json", "ray-scene/0.png", "ray-scene/2.png"]) {
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
   }
   assert.ok(emerald.decomp.paths.includes("/graphics/pokemon_storage/wallpapers/"));
@@ -161,6 +180,11 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
     }
   }
   for (const { file } of Object.values(walkers)) {
+    assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
+  }
+  assert.ok(["wally", "wallace", "aqua_member_m", "aqua_member_f"].every((key) => speakers.includes(key)));
+  for (const { file } of Object.values(cast)) {
+    assert.equal(artManifestCurrent(schema.replace(`"${file}"`, ""), edition), false, `art from before ${file}`);
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
   }
 });
@@ -209,7 +233,7 @@ test("Surf art requires the shore graph, ordered encounter tables, swimmers, bot
   const riders = faceMap({ down: 0, up: 2, left: 4, right: 6, mount_down: 1, mount_up: 3, mount_left: 5, mount_right: 7 });
   const blob = faceMap({ down: 0, up: 1, left: 2, right: 3 });
   const artDir = path.resolve(import.meta.dirname, "../mods/herdrmon/art/emerald");
-  const spec = { ...emerald, balls: null, items: null, pc: null, battle: null, sprites: null, egg: null, summary: null, bigWalkers: {}, towns: [{ key: "petalburg" }], locations: [],
+  const spec = { ...emerald, balls: null, items: null, pc: null, battle: null, sprites: null, egg: null, summary: null, story: null, rayScene: null, bigWalkers: {}, towns: [{ key: "petalburg" }], locations: [],
     surfVariants: { ...emerald.surfVariants, pools: { towns: ["petalburg"] } } };
   const sprite = (file, fw, fh, frames, cols, faces) => ({ file: `${file}.png`, fw, fh, frames, cols, faces });
   const walker = (key, ...args) => sprite(`walkers/${key}`, ...args);
@@ -348,6 +372,34 @@ test("local Emerald bake keeps Surf connected to dry land without changing event
     }
     assert.equal(Buffer.compare(crop(baked, 0, 0, rgba.w, rgba.h).data, rgba.data), 0);
   }
+});
+
+test("the Rayquaza cutscene's recording names pictures and holds none of them", () => {
+  const { pics, scenes } = readRayScene();
+  assert.deepEqual(scenes.map((frames) => frames.length), [126, 159, 146, 173, 60, 331], "every third frame of six scenes");
+  for (const spec of pics) assert.match(spec, /^graphics\/rayquaza_scene\/scene_\d\/\w+\.(png:(4bpp|8bpp|colors)|pal:colors|bin:map)$/);
+  for (const frames of scenes) {
+    const loads = frames.flatMap(({ v = [] }) => v), colors = frames.flatMap(({ c = [] }) => c);
+    assert.ok(loads.length <= 12, "whole pictures, not a tilemap spelled out in pieces");
+    for (const [, pic] of [...loads, ...colors]) assert.ok(pic === -1 || pics[pic]);
+  }
+});
+
+test("a recorded frame is drawn from its pictures: backgrounds, sprites, fades, and registers that change by line", () => {
+  const RED = [255, 0, 0], BLUE = [0, 0, 255], GREEN = [0, 255, 0];
+  // Tile 1: its left half is colour 1, the rest colour 2.
+  const files = { "tiles.png": encodeIndexed({ w: 16, h: 8, index: Uint8Array.from({ length: 128 }, (_, i) => i % 16 < 8 ? 0 : i % 16 < 12 ? 1 : 2), palette: [GREEN, RED, BLUE] }),
+    "map.bin": Buffer.from(Uint16Array.from({ length: 1024 }, () => 1 | 0x400).buffer) };
+  const split = Array.from({ length: VIEW.h }, (_, line) => line < 50 ? 0 : 4), sprite = [VIEW.top, 0, 1];
+  const [first, dark, gone] = [...drawScene({ pics: ["tiles.png:4bpp", "map.bin:map", "tiles.png:colors"], scenes: [[
+    { r: [[0, 0x1100], [4, 31 << 8], [8, split]], v: [[0, 0, 0, 32], [0x7c00, 1, 0, 1024], [0x8000, 0, 0, 32]], c: [[0, 2, 0, 3, 0, 0], [256, 2, 0, 3, 0, 0]], o: [[0, ...sprite]] },
+    { c: [[0, 2, 0, 3, 0, 8]] }, { r: [[0, 0]] },
+  ]] }, 0, (file) => files[file])].map((view) => (x, y) => rgbOf(view[y * VIEW.w + x]));
+  assert.deepEqual([first(0, 0), first(7, 0)], [RED, BLUE], "the sprite in front");
+  assert.deepEqual([first(8, 0), first(15, 0)], [BLUE, RED], "the background, its tiles mirrored");
+  assert.deepEqual([first(8, 49), first(8, 50)], [BLUE, RED], "moved by half a tile from line 50 on");
+  assert.deepEqual([dark(0, 0), dark(15, 0)], [RED, [123, 0, 0]], "the background fades, the sprite does not");
+  assert.deepEqual(gone(0, 0), [0, 123, 0], "nothing but the backdrop");
 });
 
 test("white silhouette RGB changes only on visible pixels and preserves every alpha", () => {

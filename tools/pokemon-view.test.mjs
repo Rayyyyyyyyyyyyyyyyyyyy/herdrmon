@@ -10,6 +10,7 @@ import * as League from "../mods/herdrmon/league.js";
 import * as Balls from "../mods/herdrmon/balls.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as Roster from "../mods/herdrmon/roster.js";
+import * as Story from "../mods/herdrmon/story.js";
 import * as PcModel from "../mods/herdrmon/pc-model.js";
 import * as Scenes from "../mods/herdrmon/scenes.js";
 import * as Dex from "../mods/herdrmon/editions/pokedex.js";
@@ -52,7 +53,7 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, ABILITY_TEXT, PathBuilder, window: { paint_path: ({ points }) => div().points(points) }, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Story, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, ABILITY_TEXT, PathBuilder, window: { paint_path: ({ points }) => div().points(points) }, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species ?? mon), clip: (v) => v, front: (_X, species) => div().child(species),
     effect: (_X, key, id) => div().id(id).child(key), renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -528,7 +529,7 @@ const battleOn = (f, seen, ms = 100) => {
 test("a Gym battle is played turn by turn, saved once decided, shown the way the game does, and can be skipped", () => {
   const f = fixture({ own: strong(60), animate: true });
   f.click("hm-mon-tab-gym");
-  assert.match(f.text(), /徽章 0 \/ 8.*杜娟 卡那茲市 · 第 1 枚徽章.*要先打贏 杜娟.*米可利 彩幽市 · 冠軍/);
+  assert.match(f.text(), /徽章 0 \/ 8.*杜娟 卡那茲市 · 第 1 枚徽章.*要先打贏 杜娟.*米可利 彩悠市 · 冠軍/);
   assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
   const keys = League.LEAGUE.map(({ key }) => key), files = (dir, some) => Object.fromEntries(some.map((key) => [key, `${dir}/${key}.png`]));
   Object.assign(f.X, { dir: "emerald" }).art.badges = files("badges", keys.slice(0, 8));
@@ -772,4 +773,19 @@ test("throwing at everyone leaves a legendary alone; it can be tried again until
   f.click("hm-mon-throw-9");
   assert.match(f.text(), /掙脫跑掉了/);
   assert.equal(f.state.own.wild.length, 0);
+});
+
+test("the 道館 tab says whom to look for on the road, or whom to beat first, until the story is over", () => {
+  const f = fixture(), line = () => { const node = f.find("hm-mon-story"); return node ? textOf(node) : null; };
+  f.click("hm-mon-tab-gym");
+  assert.equal(line(), "序章：小田卷博士在路上等你說話。");
+  f.state.own = { ...f.state.own, story: 2 };
+  assert.equal(line(), "第 2 章：要先打贏 杜娟，故事才會繼續。");
+  f.state.own = { ...f.state.own, gym: { badges: { roxanne: 1 }, rest: false } };
+  assert.equal(line(), "第 2 章：大吾在路上等你說話。");
+  f.state.own = { ...f.state.own, story: Story.STORY.length };
+  assert.equal(line(), null);
+  const demo = fixture({ demo: true });
+  demo.click("hm-mon-tab-gym");
+  assert.ok(!demo.find("hm-mon-story"));
 });

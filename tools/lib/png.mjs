@@ -1,5 +1,5 @@
 // A tiny PNG codec, enough for the decomp's art: decodes indexed (1/2/4/8-bit), grey, RGB and
-// RGBA images without interlacing, and encodes 8-bit RGBA. No dependencies: node's zlib only.
+// RGBA images without interlacing, and encodes 8-bit RGBA and indexed. No dependencies: node's zlib only.
 import { inflateSync, deflateSync } from "node:zlib";
 
 const SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -72,13 +72,16 @@ const chunk = (type, body) => {
   return Buffer.concat([head, body, tail]);
 };
 
-export function encode({ w, h, data }) {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
-  const raw = Buffer.alloc((w * 4 + 1) * h);
-  for (let y = 0; y < h; y++) Buffer.from(data.buffer, data.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1);
-  return Buffer.concat([SIG, chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
-}
+const file = (w, h, color, pixels, ...chunks) => {
+  const ihdr = Buffer.alloc(13), stride = pixels.length / h, raw = Buffer.alloc((stride + 1) * h);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = color;
+  for (let y = 0; y < h; y++) raw.set(pixels.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  return Buffer.concat([SIG, chunk("IHDR", ihdr), ...chunks, chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+};
+
+export const encode = ({ w, h, data }) => file(w, h, 6, data);
+/** One byte a pixel into `palette`, up to 256 [r, g, b]. */
+export const encodeIndexed = ({ w, h, index, palette }) => file(w, h, 3, index, chunk("PLTE", Buffer.from(palette.flat())));
 
 // ---- small image helpers ----------------------------------------------------------------------
 

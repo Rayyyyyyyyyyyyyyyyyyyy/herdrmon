@@ -34,6 +34,7 @@ import { extractLastAgentMessage, extractShellCommandResult, formatSpeechSnippet
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Evo from "../mods/herdrmon/evolution.js";
 import { rivalOn } from "../mods/herdrmon/league.js";
+import { storyOn } from "../mods/herdrmon/story.js";
 import { LEADERS } from "../mods/herdrmon/editions/battle-data.js";
 import * as Roster from "../mods/herdrmon/roster.js";
 import { isWaterMon, monLabel, TYPES } from "../mods/herdrmon/editions/pokedex.js";
@@ -866,7 +867,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
     roster: () => Roster.readRoster(sharedState.get(Roster.ROSTER_KEY)), cancelMonEvolution: Roster.cancelMonEvolution,
     saveRoster: (next) => sharedState.set(Roster.ROSTER_KEY, next),
     RNG_REPORT_KEY, ROLLS_KEY, weather: () => ({ kind: "clear" }), resolveWorldWeather, colorway: () => ({ key: "green" }),
-    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, randomRoad: SceneRoads.randomRoad, ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, rivalOn, roadExits: () => [],
+    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, randomRoad: SceneRoads.randomRoad, ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, rivalOn, storyOn, roadExits: () => [],
     nearestWalkable: Field.nearestWalkable, battleSpots: Field.battleSpots, strollAt: Field.strollAt, strollFoeSpot: Field.strollFoeSpot, trainerLines: Field.trainerLines,
     planScene: interactionsLive ? Choreography.planScene : ({ focusedPerson }) => ({ entityTiles: [], motionActive: false, focusedPerson }),
     sceneFrame: interactionsLive ? Choreography.sceneFrame : (plan, tick) => ({ actors: sceneActors?.(plan, tick) ?? [], effects: [] }),
@@ -3833,6 +3834,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
   const roads = [101, 102, 103, 104, 110, 112, 113, 116, 118, 120, 121].map((n) => `route${n}`);
+  const stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
   // Every town has its own road, and the field shows it once it is baked.
   const { towns } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
   assert.deepEqual(towns.map((town) => town.route).sort(), [...roads, "route117"].sort());
@@ -3840,14 +3842,22 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   assert.deepEqual(fieldMapOf({ towns, locations, art }, oldale), { key: "route103", name: "103 號道路", map: art.locations.route103 });
   assert.equal(fieldMapOf({ towns, locations, art }, oldale, "route101").map, art.locations.route101);
   assert.equal(fieldMapOf({ towns, locations, art }, oldale, "gym").key, "route103", "only roads can be walked to");
+  // The story's maps are for the story alone: no road, no Gym or Arena, no agent's scene.
+  const everywhere = { towns, locations, art: { towns: {}, locations: Object.fromEntries(locations.map(({ key }) => [key, { key }])) } };
+  const reached = new Set(["gym", "arena"].flatMap((kind) => Array.from({ length: 99 }, (_, i) => sceneLocationFor(locations, kind, { seed: `agent-${i}` }).key)));
+  for (let roll = 0; roll < 99; roll++) reached.add(SceneRoads.randomRoad(everywhere, "route103", roll));
+  for (const key of stages) {
+    assert.ok(!reached.has(key) && !SceneRoads.SCENE_IDS.includes(key), key);
+    assert.equal(fieldMapOf(everywhere, oldale, key).key, "route103", key);
+  }
   assert.deepEqual([0, 1, 2].map((roll) => SceneRoads.randomRoad({ towns, art }, "route103", roll)), ["route101", "route101", "route101"]);
   assert.equal(SceneRoads.randomRoad({ towns, art: { locations: { route103: {} } } }, "route103", 0), null);
-  assert.deepEqual(fieldMapOf({ towns, locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古辰鎮", map: art.towns.oldale });
+  assert.deepEqual(fieldMapOf({ towns, locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古玫鎮", map: art.towns.oldale });
   for (const key of arenas) {
     const zones = locations.find((location) => location.key === key).scene.zones;
     assert.deepEqual(Object.keys(zones).sort(), ["focused", "neutral", "opposing", "player"], key);
   }
-  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
+  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...gyms, "center", "house", "lab", "mart", ...arenas, "legends", ...stages]);
   assert.deepEqual(locations.filter((location) => location.interior).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas]);
   assert.deepEqual(locations.filter((location) => location.compact).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
   // Every town with a leader owns its Gym, and that Gym's leader is the town's.

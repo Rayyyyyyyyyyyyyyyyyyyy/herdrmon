@@ -61,6 +61,7 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
       if (!/"cols":6\b/.test(entry) || !hasAsset(file)) return false;
     }
   }
+  if (edition.story?.some((key) => !text.includes(`"walkers/${key}.png"`) || !hasAsset(`walkers/${key}.png`))) return false;
   if (edition.balls) {
     const ballSchema = ['"iconWhite":', '"balls":', '"ballFrame":', '"ballVer":2', '"ball_open":'];
     const files = ["effects/ball_open.png", "effects/ball_shade.png", "effects/caught_star.png", ...Object.keys(edition.balls).map((ball) => `balls/${ball}.png`)];
@@ -88,6 +89,10 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
   if (edition.battle) {
     const files = [...Object.keys(edition.battle.scenes), "hp", "box-says", "box-actions", "box-moves", "arrow", ...Object.keys(edition.battle.trainers).map((key) => `trainers/${key}`)].map((name) => `battle/${name}.png`).concat("party/back.png", "bag/menu.png");
     if (!text.includes('"battleVer":4') || Object.keys(edition.battle.films().films).some((move) => !hasAsset(`battle/films/${move}.json`)) || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
+  }
+  if (edition.rayScene) {
+    const frames = text.match(/"rayVer":1,"rayScene":\{[^{}]*"frames":\[([\d,]+)\]/)?.[1].split(",");
+    if (!frames || frames.some((n) => !hasAsset(`ray-scene/${n}.png`))) return false;
   }
   if (edition.surfVariants) {
     let art;
@@ -122,7 +127,7 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
       }
     }
   }
-  if ((edition.locations ?? []).some(({ key }) => !text.includes(`"file":"locations/${key}.png"`))) return false;
+  if ((edition.locations ?? []).some(({ key }) => !text.includes(`"file":"locations/${key}.png"`) || !hasAsset(`locations/${key}.png`))) return false;
   if ((edition.locations ?? []).some(({ scene }) => scene?.kind && !text.includes(`"kind":"${scene.kind}"`))) return false;
   if ((edition.locations ?? []).some(({ scene }) => scene?.choreography
     && !text.includes(`"kind":"${scene.kind}","choreography":true`))) return false;

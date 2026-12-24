@@ -6,10 +6,13 @@ import ed, { speciesOf } from "../../mods/herdrmon/editions/emerald.js";
 import { isWaterMon } from "../../mods/herdrmon/editions/pokedex.js";
 import { isTerrainTile } from "../../mods/herdrmon/scene-choreography.js";
 import { BALL_WEIGHTS } from "../../mods/herdrmon/balls.js";
+import { STORY } from "../../mods/herdrmon/story.js";
 
 const P = "graphics/object_events/pics";
-const people = [...new Set([...ed.trainers, ...ed.townsfolk, "hiker", "scientist_1", "artist", "fisherman", "sailor", "cameraman", "nurse", "steven", "prof_birch", "archie", "maxie", "swimmer_m", "swimmer_f"])];
-const where = { brendan: `${P}/people/brendan/walking.png`, may: `${P}/people/may/walking.png`, archie: `${P}/people/team_aqua/archie.png`, maxie: `${P}/people/team_magma/maxie.png` };
+const story = [...new Set(STORY.map(({ look }) => look))];
+const people = [...new Set([...ed.trainers, ...ed.townsfolk, ...story, "hiker", "scientist_1", "artist", "fisherman", "sailor", "cameraman", "nurse", "steven", "prof_birch", "archie", "maxie", "swimmer_m", "swimmer_f"])];
+const where = { brendan: `${P}/people/brendan/walking.png`, may: `${P}/people/may/walking.png`, archie: `${P}/people/team_aqua/archie.png`, maxie: `${P}/people/team_magma/maxie.png`,
+  aqua_member_m: `${P}/people/team_aqua/aqua_member_m.png`, aqua_member_f: `${P}/people/team_aqua/aqua_member_f.png` };
 const leaders = [...new Set([...ed.towns, ...ed.locations].flatMap((entry) => [entry.leader, entry.coLeader]).filter(Boolean))];
 for (const leader of leaders) where[leader] = `${P}/people/gym_leaders/${leader}.png`;
 const walkers = Object.fromEntries([...people, ...leaders].map((k) => [k, where[k] ?? `${P}/people/${k}.png`]));
@@ -118,6 +121,8 @@ export function assertRequiredMapWalks(manifest, edition = ed) {
 
 // Every move's animation as tools/move-films recorded it, and the pictures it needs.
 export const readFilms = () => JSON.parse(gunzipSync(readFileSync(new URL("./emerald-films.json.gz", import.meta.url))));
+// Rayquaza's cutscene as tools/ray-scene recorded it (see lib/ray-scene.mjs).
+export const readRayScene = () => JSON.parse(gunzipSync(readFileSync(new URL("./emerald-ray-scene.json.gz", import.meta.url))));
 const films = readFilms(), ANIMS = "graphics/battle_anims";
 const LEAGUE_ART = { ...Object.fromEntries(["roxanne", "brawly", "wattson", "flannery", "norman", "winona", "tate_and_liza", "juan"].map((key) => [key, `leader_${key}`])),
   ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake"].map((key) => [key, `elite_four_${key}`])), wallace: "champion_wallace" };
@@ -151,7 +156,7 @@ export default {
       "/graphics/text_window/", "/graphics/field_effects/pics/", "/graphics/balls/", "/graphics/battle_anims/sprites/particles.png",
       "/graphics/bag/bag_male.png", "/graphics/bag/bag.pal", "/graphics/items/icons/", "/graphics/items/icon_palettes/",
       "/graphics/pokemon_storage/wallpapers/", "!/graphics/pokemon_storage/wallpapers/icons/",
-      "/graphics/pokemon_storage/hand_cursor.png",
+      "/graphics/pokemon_storage/hand_cursor.png", "/graphics/rayquaza_scene/",
       ...new Set(Object.values(SCENES).map(([dir]) => `/graphics/battle_environment/${dir}/`)),
       ...new Set([...Object.values(films.pics).flat(2), ...films.backs.flat()].filter(Boolean).map((file) => posix.normalize(`/${ANIMS}/${file}`))),
       ...Object.values(LEAGUE_ART).map((name) => `/graphics/trainers/front_pics/${name}.png`),
@@ -190,6 +195,7 @@ export default {
   },
   sparseMapPaths: (layouts) => sparseMapPaths(layouts, ed),
   walkers,
+  story,
   balls: Object.fromEntries(Object.keys(BALL_WEIGHTS).map((ball) => [ball, `graphics/balls/${ball}.png`])),
   ballFrame: { w: 16, h: 16, closed: 0, half: 1, open: 2 },
   // Bag screen (Files / Changes "Bag" styles): the Bag sprite sheet and item icons recoloured with
@@ -203,6 +209,7 @@ export default {
   sprites: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites",
     badges: [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `badges/${n}`), items: { link_cable: ["items/linking-cord", 22, 22, 84], gold_bottle_cap: ["items/gold-bottle-cap", 5, 5, 20] } },
   battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
+  rayScene: readRayScene,
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
   // [frame, bg] tile counts are graphics_file_rules.mk's -num_tiles (null keeps the whole sheet).
   pc: {

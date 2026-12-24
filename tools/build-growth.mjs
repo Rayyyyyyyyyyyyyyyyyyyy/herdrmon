@@ -1,21 +1,23 @@
 // Extracts Emerald's growth data (base stats, EXP curves, yields, abilities, breeding, level-up
 // moves and evolutions) for all 386 Pokémon from pret/pokeemerald, at the revision the art uses,
-// into mods/herdrmon/editions/growth-data.js. That file is committed; rerun only to regenerate:
+// into mods/herdrmon/editions/growth-data.js, and its battle data (moves, type chart, Gym and League
+// parties, land Pokémon of each road) into battle-data.js. Both are committed; rerun only to regenerate:
 //   node tools/build-growth.mjs
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import emerald from "./editions/emerald.mjs";
 import { POKEDEX } from "../mods/herdrmon/editions/pokedex.js";
+import runtime from "../mods/herdrmon/editions/emerald.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { url, revision } = emerald.decomp;
 const cache = join(ROOT, ".cache", "growth", revision);
 
-async function source(name) {
-  const file = join(cache, name);
+async function source(path) {
+  const file = join(cache, basename(path));
   if (!existsSync(file)) {
-    const from = `${url.replace("github.com", "raw.githubusercontent.com")}/${revision}/src/data/pokemon/${name}`;
+    const from = `${url.replace("github.com", "raw.githubusercontent.com")}/${revision}/src/${path}`;
     const res = await fetch(from, { signal: AbortSignal.timeout(40000) });
     if (!res.ok) throw new Error(`${from}: HTTP ${res.status}`);
     mkdirSync(cache, { recursive: true });
@@ -24,8 +26,9 @@ async function source(name) {
   return readFileSync(file, "utf8");
 }
 
-const [infoH, learnH, pointersH, evoH] = await Promise.all(
-  ["species_info.h", "level_up_learnsets.h", "level_up_learnset_pointers.h", "evolution.h"].map(source));
+const [infoH, learnH, pointersH, evoH, movesH, partiesH, battleC, encounters] = await Promise.all([
+  ...["species_info.h", "level_up_learnsets.h", "level_up_learnset_pointers.h", "evolution.h"].map((name) => `data/pokemon/${name}`),
+  "data/battle_moves.h", "data/trainer_parties.h", "battle_main.c", "data/wild_encounters.json"].map(source));
 
 const constants = { STANDARD_FRIENDSHIP: 70, MON_MALE: 0, MON_FEMALE: 254, MON_GENDERLESS: 255 };
 const gender = (text) => {
@@ -74,6 +77,48 @@ for (const species of POKEDEX) {
   };
 }
 
+const LEADERS = ["Roxanne1", "Brawly1", "Wattson1", "Flannery1", "Norman1", "Winona1", "TateAndLiza1", "Juan1",
+  "Sidney", "Phoebe", "Glacia", "Drake", "Wallace"];
+const one = (pattern, text, what) => {
+  const m = pattern.exec(text);
+  if (!m) throw new Error(`no ${what}`);
+  return m[1];
+};
+const leaders = LEADERS.map((name) => {
+  const body = one(new RegExp(`sParty_${name}\\[\\] = \\{([\\s\\S]*?)\\n\\};`), partiesH, `party of ${name}`);
+  const party = [...body.matchAll(/\.iv = (\d+),\s*\.lvl = (\d+),\s*\.species = SPECIES_(\w+),[\s\S]*?\.moves = \{([^}]*)\}/g)].map((m) => ({
+    species: m[3].toLowerCase(), level: Number(m[2]), iv: Math.floor(Number(m[1]) * 31 / 255),
+    moves: m[4].split(",").map((x) => low(x, "MOVE_")).filter((x) => x !== "none").map(moveId), // new ones go last: saves hold indexes
+  }));
+  if (!party.length || party.some(({ species }) => !growth[species])) throw new Error(`unreadable party of ${name}`);
+  return { key: name.replace(/1$/, "").replace(/(?<=[a-z])(?=[A-Z])/g, "_").toLowerCase(), party };
+});
+
+// Two turns for one hit, a useless turn after it, or the user faints: worth half in a one-hit-a-turn battle.
+const HALF = new Set(["RAZOR_WIND", "SKULL_BASH", "SKY_ATTACK", "SOLAR_BEAM", "SEMI_INVULNERABLE", "FOCUS_PUNCH", "SPIT_UP", "RECHARGE", "EXPLOSION"]);
+const moveStats = moves.map((name) => {
+  const block = one(new RegExp(`\\[MOVE_${name.toUpperCase()}\\] =\\s*\\{([\\s\\S]*?)\\n {4}\\}`), movesH, `move ${name}`);
+  const field = (key) => one(new RegExp(`\\.${key} = (\\w+)`), block, `${key} of ${name}`);
+  const effect = field("effect").replace("EFFECT_", ""), power = Number(field("power"));
+  // Power 1 marks damage worked out elsewhere: one-hit KOs, fixed damage, or by weight or friendship.
+  return [low(field("type"), "TYPE_"), power === 1 || effect === "DREAM_EATER" ? 0 : HALF.has(effect) ? power / 2 : power, Number(field("accuracy"))];
+});
+
+const typeChart = {};
+for (const [, attack, defend, by] of one(/gTypeEffectiveness\[\d+\] =\s*\{([\s\S]*?)\};/, battleC, "type chart")
+  .matchAll(/TYPE_(\w+), TYPE_(\w+), TYPE_MUL_(\w+)/g)) {
+  if (attack === "FORESIGHT" || attack === "ENDTABLE") continue;
+  (typeChart[attack.toLowerCase()] ??= {})[defend.toLowerCase()] = { NO_EFFECT: 0, NOT_EFFECTIVE: 0.5, SUPER_EFFECTIVE: 2 }[by];
+}
+
+const wild = JSON.parse(encounters).wild_encounter_groups.find(({ label }) => label === "gWildMonHeaders");
+const landRates = wild.fields.find(({ type }) => type === "land_mons").encounter_rates;
+const roadWild = Object.fromEntries(runtime.towns.map(({ route }) => route).sort().map((road) => {
+  const { mons } = wild.encounters.find(({ map }) => map === `MAP_${road.toUpperCase()}`).land_mons, rates = {};
+  for (const [i, { species }] of mons.entries()) { const key = low(species, "SPECIES_"); rates[key] = (rates[key] ?? 0) + landRates[i]; }
+  return [road, Object.keys(rates).sort((a, b) => rates[b] - rates[a])];
+}));
+
 const out = join(ROOT, "mods", "herdrmon", "editions", "growth-data.js");
 writeFileSync(out, `// Generated by tools/build-growth.mjs from pret/pokeemerald @ ${revision}. Do not edit.
 // base and ev follow the game's order: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def.
@@ -83,6 +128,29 @@ export const MOVES = ${JSON.stringify(moves)};
 
 export const GROWTH = {
 ${Object.entries(growth).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(",\n")}
+};
+`);
+const lines = (list) => list.map((x) => `  ${JSON.stringify(x)},`).join("\n");
+const entries = (record) => Object.entries(record).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join("\n");
+writeFileSync(join(dirname(out), "battle-data.js"), `// Generated by tools/build-growth.mjs from pret/pokeemerald @ ${revision}. Do not edit.
+// MOVE_STATS shares its indexes with MOVES in growth-data.js: [type, power, accuracy], power 0 without
+// damage, accuracy 0 never misses. Moves that charge, need a rest or faint their user have half power.
+
+export const MOVE_STATS = ${JSON.stringify(moveStats)};
+
+// Attacking type → defending type → 0 | 0.5 | 2. Pairs that aren't listed are 1.
+export const TYPE_CHART = {
+${entries(typeChart)}
+};
+
+// The eight Gym Leaders, the Elite Four and the Champion, in the order they are challenged.
+export const LEADERS = [
+${lines(leaders)}
+];
+
+// The land Pokémon of each road, most common first.
+export const ROAD_WILD = {
+${entries(roadWild)}
 };
 `);
 console.log(`${POKEDEX.length} Pokémon, ${moves.length} moves, ${evolutions.size} evolving species → ${out}`);

@@ -22,6 +22,7 @@ import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
+import { TAB, partyMenu } from "./party-menu.js";
 import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
@@ -116,11 +117,24 @@ export default class Pokemon {
     const own = this.own = this.live ? roster() : sample();
     if (this.sel && !own.mons[this.sel]) this.sel = null;
     if (!hasRoster(own)) return this.shell(this.starters());
-    const mon = own.mons[this.sel] ?? own.mons[own.team[0]];
+    const mon = this.shown(own);
     const view = { team: () => this.team(own, mon), bag: () => this.bag(own, mon), wild: () => this.wild(own), gym: () => this.gym(own), dex: () => this.dex(own), items: () => this.items(own, mon), daycare: () => this.daycare(own, mon) }[this.tab]();
     return this.shell(div().flex_1().min_h(0).flex()
       .child(div().id("hm-mon-list").flex_1().min_w(0).h_full().p(10).overflow_y_scroll().track_scroll(this.scroll).child(view))
       .when(!!mon && !["dex", "wild", "gym"].includes(this.tab), (e) => e.child(this.summary(own, mon))), own);
+  }
+
+  /** Who stands on the right: the one you picked while this tab has it, else the tab's first. */
+  shown({ mons, team }) {
+    const here = { team }[this.tab];
+    return here ? mons[here.includes(this.sel) ? this.sel : here[0] ?? team[0]] : mons[this.sel] ?? mons[team[0]];
+  }
+
+  /** A click on a Pokémon. */
+  select(mon, cx) {
+    if (this.live && !mon.egg && this.sel !== mon.id) music.sfx(`cry_${mon.species}`);
+    this.sel = mon.id; this.releasing = null; this.note = null;
+    cx.notify();
   }
 
   shell(body, own) {
@@ -169,9 +183,11 @@ export default class Pokemon {
   team(own, sel) {
     return div().flex().flex_col().gap(10)
       .child(label("開 session 時，由上到下第一隻待命的寶可夢會上場。", { size: 11, color: "#d4e8fc" }))
-      .child(div().flex().flex_wrap().gap(8).children(own.team.map((id) => this.card(own, own.mons[id], `hm-mon-t-${id}`, id === sel?.id))))
-      .child(label(`${own.team.length} / ${TEAM_SIZE}`, { size: 11 }))
-      .children(own.log.slice(-6).reverse().map(({ n, text }) => div().id(`hm-mon-log-${n}`).child(label(text, { size: 11, color: "#d4e8fc" }))));
+      .child(partyMenu(this.X, own, TAB, { selected: sel.id, ids: (i, mon) => [`hm-mon-t-${mon?.id ?? `empty-${i}`}`, `hm-mon-ti-${i}`],
+        pick: (mon) => (_e, cx) => mon ? this.select(mon, cx) : this.open("bag", cx) }))
+      .when(own.log.length > 0, (e) => e.child(div().id("hm-mon-news").p(8).flex().flex_col().gap(3).bg(P.seaLo).border(2).border_color(P.line).rounded(5)
+        .child(label("最近發生的事", { size: 11.5, color: P.gold }))
+        .children(own.log.slice(-6).reverse().map(({ n, text }) => div().id(`hm-mon-log-${n}`).child(label(text, { size: 11, color: "#d4e8fc" }))))));
   }
 
   pager(key, total) {

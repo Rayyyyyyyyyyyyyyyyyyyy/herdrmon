@@ -18,8 +18,12 @@ import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { MOVE_TEXT } from "../mods/herdrmon/editions/move-text.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 
-const code = ["battle-scene.js", "pokemon.js"].map((file) => readFileSync(new URL(`../mods/herdrmon/${file}`, import.meta.url), "utf8")).join("\n")
-  .replace(/^import [\s\S]*?;\n/gm, "").replace("export default class", "globalThis.Pokemon = class").replace(/^export /gm, "");
+// Each file keeps its own names, as a module does, and hands its exports to the next one.
+const code = ["battle-scene.js", "party-menu.js", "pokemon.js"].map((file) => {
+  const source = readFileSync(new URL(`../mods/herdrmon/${file}`, import.meta.url), "utf8").replace(/^import [\s\S]*?;\n/gm, "").replace("export default class", "export const Pokemon = class");
+  const names = [...source.matchAll(/^export (?:const|function) (\w+)/gm)].map(([, name]) => name);
+  return `(() => {\n${source.replace(/^export /gm, "")}\nObject.assign(globalThis, { ${names.join(", ")} });\n})();`;
+}).join("\n");
 const NOON = new Date(2026, 11, 24, 12).getTime();
 const lcg = (seed = 1) => () => (seed = (Math.imul(seed, 0x41C64E6D) + 0x6073) >>> 0) >>> 16;
 
@@ -43,7 +47,7 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
   const globals = {
     ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
-    towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
+    towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species), clip: (v) => v, front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
     roster: () => state.own, saveRoster: (next) => { state.own = next; }, shinyOdds: () => 0,
     music: { loadIndex: async () => null, sfx: (name) => state.sounds.push(name) },
@@ -144,6 +148,29 @@ test("複選 in the PC keeps its picks across pages and filters, and releases th
   f.click("hm-mon-tab-team");
   f.click("hm-mon-tab-bag");
   assert.doesNotMatch(f.text(), /已選/, "another tab ends it");
+});
+
+test("隊伍 shows all there is to know about your six, and a click picks one", () => {
+  const own = withBox([["ralts", 60, { shiny: true, learn: [1] }], ["aron", 5, { egg: 4 }], ["zubat", 9], ["abra", 9]]);
+  const f = fixture({ own: { ...own, team: ["1", "2", "3", "4"], duty: { "a:t1": { mon: "1", working: true }, "a:t2": { mon: "4", working: false } } } });
+  const slot = (id) => textOf(f.find(`hm-mon-t-${id}`)), of = (id) => ({ m: "♂", f: "♀" })[Growth.genderOf(own.mons[id])];
+  assert.match(slot(1), new RegExp(`treecko 木守宮 ${of(1)} Lv5 +任務中$`));
+  assert.match(slot(2), new RegExp(`拉魯拉絲 ★ ${of(2)} Lv60 +待命中 · 想學新招$`));
+  assert.match(slot(3), /蛋 +還要 4 個任務$/);
+  assert.match(slot(4), /上場中$/);
+  assert.doesNotMatch(f.text(), /4 \/ 6|最近發生的事/);
+  assert.match(f.text(), /開 session 時，由上到下第一隻待命的寶可夢會上場/);
+  const frame = (id) => f.find(`hm-mon-t-${id}`).props.border_color;
+  assert.notEqual(frame(1), frame(2), "the first one is picked until you click");
+  const chosen = frame(1);
+  f.click("hm-mon-t-2");
+  assert.equal(frame(2), chosen);
+  assert.notEqual(frame(1), chosen);
+  assert.match(textOf(f.find("hm-mon-summary")), /拉魯拉絲/);
+  assert.equal(f.state.own.team.join(), "1,2,3,4", "nothing moves");
+  f.click("hm-mon-t-empty-4");
+  assert.match(f.text(), /Subagent 會從這裡派出/);
+  assert.match(textOf(fixture({ own: { ...own, log: [{ n: 1, text: "撿到 連接線！", at: 0 }] } }).find("hm-mon-news")), /最近發生的事 撿到 連接線！/);
 });
 
 test("a party member in the middle of a task only says why it can't be swapped", () => {

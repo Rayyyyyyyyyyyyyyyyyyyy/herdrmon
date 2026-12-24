@@ -1,9 +1,12 @@
-// Battles against trainers: the eight Gym Leaders, the Elite Four and the Champion, one after another.
+// Battles against trainers: the eight Gym Leaders, the Elite Four and the Champion, one after another, and
+// whoever stands on the road.
 // Pure edits of the roster, like roster.js; battle.js works out the fight.
 import { fight } from "./battle.js";
-import { battleExp } from "./growth.js";
-import { LEADERS } from "./editions/battle-data.js";
-import { BADGES, edit, gain, itemsText, reward, say } from "./roster.js";
+import { MAX_LEVEL, battleExp, evolutionOf, makeMon } from "./growth.js";
+import { LEADERS, ROAD_WILD } from "./editions/battle-data.js";
+import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
+import { dayOf, landPool } from "./scenes.js";
+import { hash, pick } from "./shiny.js";
 
 const place = (name, town, items) => ({ name, town, items });
 const HALL = "EVER GRANDE CITY";
@@ -56,6 +59,54 @@ export function challenge(roster, key, env) {
     say(r, `打贏了 ${leader.name}！得到 ${itemsText(leader.items)}！`, env.at);
     gain(r, leader.items);
     trainerExp(r, mine, foes, rounds, env, ctx);
+  });
+  return { roster: next, evolved: ctx.evolved, battle: { won, rounds, mine, foes } };
+}
+
+// ---- trainers on the road -----------------------------------------------------------------------
+
+export const RIVAL_MS = 30 * 60000;
+/** Who stands on this road this half hour, worked out from the clock: { key, look, roll }. Null off the
+ *  roads, before a starter, and once you have battled. */
+export function rivalOn(X, roster, { spaceId, road, now }) {
+  const key = `${spaceId}:${road}:${Math.floor(now / RIVAL_MS)}`;
+  if (!hasRoster(roster) || !Object.hasOwn(ROAD_WILD, road) || roster.rivals[key]) return null;
+  // Brendan and May are the player's own looks.
+  return { key, road, look: pick(X.trainers.filter((name) => name !== "brendan" && name !== "may"), `look:${key}`), roll: hash(`spot:${key}`) };
+}
+
+/** `species` at `level` as a trainer would have it: evolved as far as levels alone take it. */
+export function grownMon(species, level, rand16) {
+  const make = (kind) => makeMon({ id: null, species: kind, level, how: "wild", at: 0 }, rand16);
+  let mon = make(species);
+  for (let to; (to = evolutionOf(mon, { by: "level", hour: 12 }));) mon = { ...make(to), pid: mon.pid, ivs: mon.ivs };
+  return mon;
+}
+
+/** One to three of the road's Pokémon, from three levels below your party's average to one above. */
+export function rivalParty(X, roster, { key, road }, now) {
+  let n = 0;
+  const rand16 = () => hash(`${n++}:${key}`) & 0xFFFF, pool = landPool(X, road, dayOf(now));
+  const levels = roster.team.map((id) => roster.mons[id]).filter((mon) => !mon.egg).map(({ level }) => level);
+  const average = Math.round(levels.reduce((a, b) => a + b, 0) / levels.length);
+  return Array.from({ length: 1 + rand16() % 3 }, () =>
+    grownMon(pool[rand16() % pool.length], Math.min(MAX_LEVEL, Math.max(2, average - 3 + rand16() % 5)), rand16));
+}
+
+/** Battle that trainer with everyone who isn't in the middle of a task. Same result as challenge(); battle is
+ *  null when nobody is free. */
+export function battleRival(roster, X, rival, env) {
+  const mine = roster.team.map((id) => roster.mons[id]).filter(({ id, egg }) => !egg && !midTask(roster, id)), ctx = { evolved: [] };
+  if (!mine.length || roster.rivals[rival.key]) return { roster, evolved: [], battle: null };
+  const foes = rivalParty(X, roster, rival, env.at), { won, rounds } = fight(mine, foes, env.rand16);
+  const next = edit(roster, (r) => {
+    r.rivals = { ...Object.fromEntries(Object.entries(r.rivals).filter(([, at]) => env.at - at < RIVAL_MS)), [rival.key]: env.at };
+    for (const { species } of foes) r.dex.seen[species] ??= env.at;
+    if (!won) return say(r, "輸給了路上的訓練家。沒有損失，再練練吧！", env.at);
+    trainerExp(r, mine, foes, rounds, env, ctx);
+    const key = randomItem(env.rand16);
+    gain(r, { [key]: 1 });
+    say(r, `打贏了路上的訓練家！得到 ${itemName(key)}！`, env.at);
   });
   return { roster: next, evolved: ctx.evolved, battle: { won, rounds, mine, foes } };
 }

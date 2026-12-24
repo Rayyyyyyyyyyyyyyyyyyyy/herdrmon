@@ -29,10 +29,11 @@ import {
 import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.js";
 import { monLabel } from "./editions/pokedex.js";
 import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, wildInGrass } from "./roster.js";
+import { battleRival, rivalOn } from "./league.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, roadExits, strollAt, strollFoeSpot } from "./field.js";
+import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, standingTile, strollAt, strollFoeSpot } from "./field.js";
 import { ROADS_KEY, dayOf, fieldMapOf, landPool, moveToRoad, outbreakOn, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -189,8 +190,9 @@ export default class World {
     this.prevShell = {}; // address -> { status, focused }
     this.shellOutcome = {}; // address -> { kind: "success" | "failure", at, fromSentAt, autoClearAt }
     this.hasWorkingShell = false;
-    this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight?, exit? }
+    this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight?, exit?, rival? }
     this.entering = null; // just walked onto another road: { spaceId, mapKey, x, y }
+    this.rivalSpot = null; // where this half hour's trainer stands: { key, x, y }
     this.strollUntil = Infinity;
     this.strollFights = new Map(); // address -> { foe, at, spot, until }
     this.hasDotsEmote = false;
@@ -1349,13 +1351,65 @@ export default class World {
     const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, entityTiles, target, landPool(this.X, mapKey, dayOf(Date.now()))) : null;
     if (met) to = { x: path[met.step][0], y: path[met.step][1] };
     const [px, py] = (met ? path[met.step - 1] : path?.at(-2)) ?? [x, y];
+    this.sendPlayer({ spaceId, mapKey, address: target.address, ...to, met,
+      exit: met ? null : exits.find((tile) => tile.x === to.x && tile.y === to.y)?.side ?? null, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) }, cx);
+  }
+
+  sendPlayer(walkTo, cx) {
     this.greet.pending = null;
     this.talkIntent = null;
     this.closeDialogue(null, { now: Date.now() });
     this.selectedSub = null;
-    this.walkTo = { spaceId, mapKey, address: target.address, ...to, met,
-      exit: met ? null : exits.find((tile) => tile.x === to.x && tile.y === to.y)?.side ?? null, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) };
+    this.walkTo = walkTo;
     cx?.notify?.();
+  }
+
+  /** The trainer on this road and the tile they keep for the half hour, or null. */
+  rivalAt(spaceId, mapKey, town, { entityTiles, reservedTiles }, now) {
+    const fight = this.walkTo?.fight;
+    if (fight?.rival && now < fight.until) return fight.rival;
+    const rival = rivalOn(this.X, roster(), { spaceId, road: mapKey, now });
+    if (!rival) return null;
+    const taken = new Set([...entityTiles, ...reservedTiles]), kept = this.rivalSpot;
+    if (kept?.key !== rival.key || taken.has(keyOf(kept.x, kept.y))) {
+      for (const at of [this.player, this.walkTo]) if (at) taken.add(keyOf(Math.round(at.x), Math.round(at.y)));
+      const tile = standingTile(town, taken, rival.roll);
+      this.rivalSpot = tile && { key: rival.key, ...tile };
+    }
+    return this.rivalSpot && { ...rival, x: this.rivalSpot.x, y: this.rivalSpot.y };
+  }
+
+  /** A press on that trainer: walk up to them, to a side with room for the battle if there is one. */
+  visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, cx) {
+    if (!this.player || this.player.mode === "fly" || this.walkTo?.fight?.rival) return;
+    const x = Math.round(this.player.x), y = Math.round(this.player.y);
+    const [to] = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
+      .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)))
+      .map((tile) => ({ tile, room: battleSpots(walkSet, tile, entityTiles) ? 0 : 1, steps: bfsPath(walkSet, x, y, tile.x, tile.y, entityTiles)?.length ?? 9999 }))
+      .sort((a, b) => a.room - b.room || a.steps - b.steps);
+    if (to) this.sendPlayer({ spaceId, mapKey, address: target.address, ...to.tile, rival: rival.key, face: faceToward(to.tile.x, to.tile.y, rival.x, rival.y) }, cx);
+  }
+
+  /** The player stands before the trainer: like a battle in the grass, the result is saved first. */
+  startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx) {
+    walkTo.rival = null;
+    const own = roster(), { roster: next, evolved, battle } = battleRival(own, this.X, rival, { at: now, hour: new Date(now).getHours(), rand16 });
+    if (!battle) return this.say("訓練家：「你的寶可夢都在忙啊，等牠們有空再來比一場！」", now);
+    saveRoster(next, evolved, now);
+    const until = now + GRASS_BATTLE_MS, [mon] = battle.mine, [first] = battle.foes, spots = battleSpots(walkSet, walkTo, entityTiles);
+    const foe = { ...first, label: `訓練家的 ${monLabel(first.species)} Lv ${first.level}` };
+    walkTo.fight = { mon, foe, spots, until, rival };
+    if (spots) walkTo.face = this.player.face = this.player.endFace = faceToward(walkTo.x, walkTo.y, spots.mon.x, spots.mon.y);
+    this.say(`訓練家派出 ${battle.foes.map(({ species }) => monLabel(species)).join("、")} 來挑戰！去吧，${monLabel(mon.species)}！`, now, { until });
+    this.sayOutcome(own, next, until);
+    cx.timer.after(GRASS_BATTLE_MS, (c) => c.notify());
+  }
+
+  renderRival(rival, visit) {
+    const X = this.X, { w, h } = walkerSize(X, rival.look), at = this.player;
+    return div().id("hm-rival").absolute().left(rival.x * T + (T - w) / 2).top((rival.y + 1) * T - h).cursor_pointer().tooltip("路上的訓練家 · 點一下對戰")
+      .on_mouse_down("left", stop).on_click((_e, cx) => visit(cx))
+      .child(walker(X, rival.look, this.walkTo?.fight?.rival && at ? faceToward(rival.x, rival.y, at.x, at.y) : "down", false, "hm-rival-w"));
   }
 
   /** The player stands on the map's edge: the whole space moves to another road, picked at random. */
@@ -1755,6 +1809,8 @@ export default class World {
         ? placeCast(requestedList, town, "", { demo: true })
         : placeCast(requestedList, town, townInfo.linked ? spaceId : "", { pinned });
     const { out: spots, walkSet, entityTiles } = placed;
+    const rival = scenePlan || sceneMap || this.demo || checking() ? null : this.rivalAt(spaceId, mapKey, town, placed, now);
+    if (rival) entityTiles.add(keyOf(rival.x, rival.y));
     const list = requestedList.filter((person) => spots[person.address]);
     const z = Number(settings().zoom ?? 1) || 1;
     const vw = this.size.width / z, vh = this.size.height / z, mw = town.w * T, mh = town.h * T;
@@ -1871,6 +1927,10 @@ export default class World {
     const groundedPlayer = playerState && playerState.mode !== "fly" ? playerState : null;
     if (walkTo?.met && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
       this.startGrassBattle(walkTo, now, cx);
+      playerState.face = walkTo.face;
+    }
+    if (walkTo?.rival && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
+      if (rival?.key === walkTo.rival) this.startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx);
       playerState.face = walkTo.face;
     }
     if (walkTo?.exit && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
@@ -2009,7 +2069,7 @@ export default class World {
         .map((sceneActor) => ({ kind: "scene-actor", y: sceneActor.anchor.y, sceneActor }))
       : list
         .filter((p) => p.kind !== "shell" || p.ko || !townsfolkArriving.has(p.address))
-        .filter((p) => !fight || p.monId !== fight.mon.id) // it came to fight beside you
+        .filter((p) => !fight?.spots || p.monId !== fight.mon.id) // it came to fight beside you
         .map((p) => ({ kind: p.kind, y: drawSpots[p.address].y, p }));
     if (playerState && target && playerState.mode !== "fly" && !frame?.playerHidden) {
       drawList.push({ kind: "player", y: playerState.y, p: target, ps: greetFace ? { ...playerState, face: greetFace } : playerState, look });
@@ -2019,7 +2079,8 @@ export default class World {
     const exits = walkable && !sceneMap && randomRoad(X, mapKey, 0) ? roadExits(town) : [];
     if (exits.length) drawList.push({ kind: "exits", y: -1 }); // on the ground, under everyone
     drawList.push(...strollBattles);
-    if (fight) drawList.push({ kind: "grass-battle", y: fight.spots.mon.y, fight });
+    if (rival && walkable) drawList.push({ kind: "rival", y: rival.y });
+    if (fight?.spots) drawList.push({ kind: "grass-battle", y: fight.spots.mon.y, fight });
     for (const fx of this.ballState.fx.values()) drawList.push({ kind: "ball-fx", y: fx.spot.y, fx });
     drawList.sort((a, b) => a.y - b.y);
     const emotes = drawList.flatMap(({ kind, p }) => {
@@ -2052,6 +2113,7 @@ export default class World {
           : item.kind === "stroll-battle" ? div().absolute().left(0).top(0)
             .children(this.renderWildAttack(item.p, item.fight.at, item.fight.spot, anim, `hm-${item.p.address}-stroll`, null, item.fight.foe))
             .child(foePlate(item.fight.foe.label, item.fight.at, item.fight.spot, T))
+          : item.kind === "rival" ? this.renderRival(rival, (c) => this.visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, c))
           : item.kind === "grass-battle" ? this.renderGrassBattle(item.fight, anim, look)
           : item.kind === "ball-fx"
             ? renderBallFx(X, item.fx, now, "hm")

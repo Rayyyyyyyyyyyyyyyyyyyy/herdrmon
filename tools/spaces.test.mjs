@@ -32,6 +32,7 @@ import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { extractLastAgentMessage, extractShellCommandResult, formatSpeechSnippet } from "../mods/herdrmon/speech.js";
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Evo from "../mods/herdrmon/evolution.js";
+import { rivalOn } from "../mods/herdrmon/league.js";
 import { LEADERS } from "../mods/herdrmon/editions/battle-data.js";
 import * as Roster from "../mods/herdrmon/roster.js";
 import { isWaterMon, monLabel, TYPES } from "../mods/herdrmon/editions/pokedex.js";
@@ -860,7 +861,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
     roster: () => Roster.readRoster(sharedState.get(Roster.ROSTER_KEY)), cancelMonEvolution: Roster.cancelMonEvolution,
     saveRoster: (next) => sharedState.set(Roster.ROSTER_KEY, next),
     RNG_REPORT_KEY, ROLLS_KEY, weather: () => ({ kind: "clear" }), resolveWorldWeather, colorway: () => ({ key: "green" }),
-    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, randomRoad: SceneRoads.randomRoad, ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, roadExits: () => [],
+    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, randomRoad: SceneRoads.randomRoad, ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, rivalOn, roadExits: () => [],
     nearestWalkable: Field.nearestWalkable, battleSpots: Field.battleSpots, strollAt: Field.strollAt, strollFoeSpot: Field.strollFoeSpot,
     planScene: interactionsLive ? Choreography.planScene : ({ focusedPerson }) => ({ entityTiles: [], motionActive: false, focusedPerson }),
     sceneFrame: interactionsLive ? Choreography.sceneFrame : (plan, tick) => ({ actors: sceneActors?.(plan, tick) ?? [], effects: [] }),

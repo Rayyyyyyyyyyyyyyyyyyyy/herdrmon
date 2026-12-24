@@ -12,6 +12,8 @@ import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Pasture from "../mods/herdrmon/sanctuary-model.js";
 import * as PcModel from "../mods/herdrmon/pc-model.js";
 import * as Roster from "../mods/herdrmon/roster.js";
+import * as Growth from "../mods/herdrmon/growth.js";
+import * as League from "../mods/herdrmon/league.js";
 
 const source = (name) => readFileSync(new URL(`../mods/herdrmon/${name}.js`, import.meta.url), "utf8");
 const role = (name, globals) => runInNewContext(source(name)
@@ -48,7 +50,7 @@ const noop = () => {};
 function fieldFixture({ demo = false, check = false } = {}) {
   const sharedState = new Map(), after = [];
   const state = { now: 100, anim: true, cast: [], focus: "a", edges: [], ready: true };
-  const X = { dir: ".", towns: [{ key: "town" }], locations: [{ key: "arena", name: "Arena", interior: true },
+  const X = { dir: ".", trainers: ["lass", "camper"], towns: [{ key: "town" }], locations: [{ key: "arena", name: "Arena", interior: true },
     { key: "gym", name: "Gym", interior: true }], frameN: () => 1,
   art: { towns: { town: map() }, locations: { arena: arena(), gym: map({ kind: "gym",
     anchors: { entrance: [6, 11], leader: [6, 4], player: [5, 7], partner: [6, 7] } }) },
@@ -60,9 +62,9 @@ function fieldFixture({ demo = false, check = false } = {}) {
   let walkSet = new Set();
   const spots = (people) => ({ out: Object.fromEntries(people.map((p, i) => [p.address, {
     x: p.x ?? 2 + i * 3, y: p.y ?? 7, trainerSpot: { x: 2 + i * 3, y: 8 },
-    subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set() });
+    subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set(), reservedTiles: new Set() });
   const globals = {
-    ...Balls, ...Roster, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
+    ...Balls, ...Roster, ...League, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
     div, image: (file) => div().child(file), txt: (value) => div().child(value), effect: (_x, _key, id) => div().id(id),
     cell: (_x, file, _w, _h, _n, col, id) => div().id(id).child(`${file}:${col}`),
@@ -550,4 +552,70 @@ test("walking off the edge takes the whole space to another road, in from the ot
   delete reloaded.syncPlayer;
   f.render(reloaded, day + 20001);
   assert.equal(reloaded.player.townKey, "r2");
+});
+
+test("a trainer stands on the road: a press walks you over, the battle is saved once, and they are gone", () => {
+  const start = (busy) => {
+    const f = fieldFixture(), world = f.make("world"), own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), id = own.team[0];
+    delete world.syncPlayer;
+    f.X.towns = [{ key: "town", route: "route102" }];
+    f.X.locations.push({ key: "route102", name: "ROUTE 102" });
+    f.X.art.locations.route102 = map();
+    f.X.trainers = ["brendan", "may", "lass", "camper"];
+    f.walk(Field.walkSetOf(map()));
+    f.state.roster = { ...own, mons: { [id]: Growth.makeMon({ id, species: "treecko", level: 15, how: "starter", at: 0 }, () => 65535) }, duty: busy ? { "a:b": { mon: id, working: true } } : {} };
+    f.state.cast = [person("a", { status: "idle", focused: true, monId: id })];
+    f.render(world, 0);
+    return { f, world, own: f.state.roster, id };
+  };
+  const { f, world, own, id } = start(false), { x, y } = world.rivalSpot;
+  assert.ok(x > 0 && x < 11 && y > 0 && y < 11, "off the edges, so off the exits");
+  f.render(world, 1000);
+  assert.deepEqual([world.rivalSpot.x, world.rivalSpot.y], [x, y], "stays put");
+  f.id("hm-rival").props.on_click(null, f.cx);
+  assert.equal(Math.abs(world.walkTo.x - x) + Math.abs(world.walkTo.y - y), 1, "beside the trainer");
+  f.render(world, 1001);
+  assert.equal(f.state.roster, own, "not before the player gets there");
+  f.render(world, 12000);
+  const saved = f.state.roster;
+  assert.equal(Object.keys(saved.rivals).length, 1);
+  assert.ok(f.has("hm-rival") && f.has("hm-grass-mon") && f.has("hm-grass-wild") && !f.has("hm-a-p"));
+  assert.match(world.messageAt(12000).text, /訓練家派出 .* 來挑戰！去吧，treecko！/);
+  f.render(world, 13000);
+  assert.equal(f.state.roster, saved, "saved once");
+  f.render(world, 15600);
+  assert.ok(!f.has("hm-rival") && !f.has("hm-grass-mon") && f.has("hm-a-p"));
+  assert.match(world.messageAt(15600).text, /打贏了路上的訓練家！得到|輸給了路上的訓練家/);
+  f.render(world, League.RIVAL_MS + 1);
+  assert.ok(f.has("hm-rival"), "someone else, the next half hour");
+
+  const busy = start(true);
+  busy.f.id("hm-rival").props.on_click(null, busy.f.cx);
+  busy.f.render(busy.world, 1);
+  busy.f.render(busy.world, 12000);
+  assert.match(busy.world.messageAt(12000).text, /你的寶可夢都在忙/);
+  assert.equal(busy.f.state.roster, busy.own);
+  assert.ok(busy.f.has("hm-rival") && !busy.f.has("hm-grass-mon"));
+
+  for (const options of [{ demo: true }, { check: true }]) {
+    const quiet = fieldFixture(options), view = quiet.make("world");
+    Object.assign(quiet.X, { trainers: ["lass"] });
+    quiet.X.art.towns.town = map();
+    quiet.state.roster = own;
+    quiet.state.cast = [person("a", { status: "idle", focused: true })];
+    quiet.render(view, 0);
+    assert.ok(!quiet.has("hm-rival"));
+  }
+});
+
+test("someone standing on a road never shuts it: paths two tiles wide have room, one tile wide has none", () => {
+  const road = (rows) => ({ town: [0, 0, rows[0].length, rows.length], walk: rows.flatMap((row, y) => [...row].flatMap((c, x) => c === "." ? [[x, y]] : [])) });
+  const narrow = road(["#########", "#########", ".........", "#########", "#########"]);
+  assert.equal(Field.standingTile(narrow, new Set(), 4), null);
+  const wide = road(["#########", ".........", ".........", "#########"]), walkSet = Field.walkSetOf(wide);
+  for (let roll = 0; roll < 40; roll++) {
+    const { x, y } = Field.standingTile(wide, new Set(["4,1"]), roll);
+    assert.ok(x > 2 && x < 6 && `${x},${y}` !== "4,1", "clear of the exits and of others");
+    assert.ok(Field.bfsPath(walkSet, 0, 1, 8, 1, new Set([`${x},${y}`])));
+  }
 });

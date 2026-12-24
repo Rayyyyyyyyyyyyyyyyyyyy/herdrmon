@@ -52,6 +52,10 @@ export const MILESTONES = Object.freeze([
   { need: 386, items: { master_ball: 3, rare_candy: 20 } },
 ]);
 const DROPS = Object.entries(ITEMS), DROP_TOTAL = DROPS.reduce((n, [, item]) => n + item.weight, 0);
+export function randomItem(rand16) {
+  let roll = rand16() % DROP_TOTAL;
+  return DROPS.find(([, item]) => (roll -= item.weight) < 0)[0];
+}
 
 const record = (v) => v && typeof v === "object" && !Array.isArray(v);
 export function readRoster(raw) {
@@ -63,7 +67,7 @@ export function readRoster(raw) {
     daycare: { ids: (raw.daycare?.ids ?? []).filter(known), egg: raw.daycare?.egg ?? null },
     duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
     wild: raw.wild ?? [], log: raw.log ?? [], logged: raw.logged ?? 0,
-    prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false },
+    prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false }, rivals: raw.rivals ?? {},
   };
 }
 export const badgeCount = (roster) => LEADERS.slice(0, BADGES).filter(({ key }) => roster.gym.badges[key]).length;
@@ -163,9 +167,8 @@ function battle(r, mon, foe, env, ctx) {
     say(r, `遇到野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""}！到「我的寶可夢」決定要不要抓。`, env.at);
   }
   if (env.rand16() % 4 === 0) {
-    let roll = env.rand16() % DROP_TOTAL;
-    const [key] = DROPS.find(([, item]) => (roll -= item.weight) < 0);
-    r.items[key] = (r.items[key] ?? 0) + 1;
+    const key = randomItem(env.rand16);
+    gain(r, { [key]: 1 });
     say(r, `撿到 ${itemName(key)}！`, env.at);
   }
 }

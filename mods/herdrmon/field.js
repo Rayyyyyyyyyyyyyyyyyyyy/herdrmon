@@ -589,6 +589,19 @@ export const roadExits = (map) => {
   });
 };
 
+/** A free tile for someone who stays put: away from the exits, and with a way around for whoever walks by.
+ *  `roll` picks it; null when there is none. */
+export function standingTile(map, blocked, roll) {
+  const walkSet = walkSetOf(map), exits = roadExits(map);
+  for (const [x, y] of map.walk.length ? probes(map.walk, roll % map.walk.length) : []) {
+    if (blocked.has(keyOf(x, y)) || exits.some((exit) => Math.max(Math.abs(exit.x - x), Math.abs(exit.y - y)) <= 2)) continue;
+    const beside = WALK_DIRS.map(([dx, dy]) => [x + dx, y + dy]).filter(([tx, ty]) => walkSet.has(keyOf(tx, ty)));
+    const here = new Set([keyOf(x, y)]), [first, ...others] = beside;
+    if (beside.length > 2 && others.every(([tx, ty]) => bfsPath(walkSet, first[0], first[1], tx, ty, here))) return { x, y };
+  }
+  return null;
+}
+
 /** Room for a battle beside the player: your Pokémon next to them, the foe one or two tiles beyond it. */
 export function battleSpots(walkSet, { x, y }, blocked = new Set()) {
   const free = (tx, ty) => walkSet.has(keyOf(tx, ty)) && !blocked.has(keyOf(tx, ty));

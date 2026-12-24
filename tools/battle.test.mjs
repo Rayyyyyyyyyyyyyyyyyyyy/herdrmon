@@ -109,3 +109,39 @@ test("a fair party has a real fight with Roxanne; levels decide it", () => {
   const [low, fair, high] = [-5, 0, 15].map((by) => winRate(L.LEAGUE[0], by, 600));
   assert.ok(fair >= 0.4 && fair <= 0.95 && low < fair - 0.3 && high > 0.97, `${low} ${fair} ${high}`);
 });
+
+test("the trainer on a road follows the clock, brings that road's Pokémon near your level, and is met once", () => {
+  const X = { ...emerald, art: { locations: {} } }, start = own(40), where = { spaceId: "s", road: "route110", now: START };
+  assert.equal(L.rivalOn(X, R.readRoster(null), where), null, "nobody before a starter");
+  assert.equal(L.rivalOn(X, start, { ...where, road: "rustboro_city" }), null, "only on wild roads");
+  const rival = L.rivalOn(X, start, where);
+  assert.deepEqual(L.rivalOn(X, start, { ...where, now: START + L.RIVAL_MS - 1 }), rival, "the same all half hour");
+  assert.notEqual(L.rivalOn(X, start, { ...where, now: START + L.RIVAL_MS }).key, rival.key);
+  assert.notEqual(L.rivalOn(X, start, { ...where, spaceId: "t" }).key, rival.key);
+  const sizes = new Set(), levels = new Set();
+  for (let i = 0; i < 200; i++) {
+    const at = START + i * L.RIVAL_MS, party = L.rivalParty(X, start, L.rivalOn(X, start, { ...where, now: at }), at);
+    sizes.add(party.length);
+    for (const { species, level } of party) { levels.add(level); assert.ok(GROWTH[species] && G.evolutionOf(L.grownMon(species, level, lcg(1)), { by: "level", hour: 12 }) == null); }
+  }
+  assert.deepEqual([[...sizes].sort(), [...levels].sort((a, b) => a - b)], [[1, 2, 3], [37, 38, 39, 40, 41]]);
+  assert.equal(L.grownMon("zigzagoon", 19, lcg(1)).species, "zigzagoon");
+  assert.equal(L.grownMon("zigzagoon", 20, lcg(1)).species, "linoone");
+
+  const stale = { ...start, rivals: { old: START - L.RIVAL_MS, fresh: START - 1 } }, results = {};
+  for (let i = 0; i < 60 && !(results.true && results.false); i++) {
+    const spot = L.rivalOn(X, stale, { ...where, spaceId: `s${i}` }), result = L.battleRival(stale, X, spot, env(i + 1));
+    results[result.battle.won] ??= { ...result, spot };
+  }
+  const { true: win, false: loss } = results;
+  assert.deepEqual(Object.keys(win.roster.rivals).sort(), ["fresh", win.spot.key].sort(), "old ones are cleared");
+  assert.equal(Object.values(win.roster.items).reduce((a, b) => a + b, 0), 1, "always an item");
+  const exp = win.battle.foes.reduce((n, { species, level }) => n + Math.floor(G.battleExp(species, level) * 1.5), 0);
+  assert.equal(win.roster.mons[1].exp - stale.mons[1].exp, exp);
+  assert.deepEqual([loss.roster.mons, loss.roster.items, loss.roster.gym], [stale.mons, stale.items, stale.gym], "a loss costs nothing");
+  assert.equal(L.rivalOn(X, loss.roster, { ...where, spaceId: loss.spot.key.split(":")[0] }), null, "gone either way");
+  assert.equal(L.battleRival(win.roster, X, win.spot, env()).roster, win.roster);
+
+  const busy = { ...start, duty: { "a:1": { mon: "1", working: true } } };
+  assert.deepEqual([L.battleRival(busy, X, rival, env()).roster === busy, L.battleRival(busy, X, rival, env()).battle], [true, null]);
+});

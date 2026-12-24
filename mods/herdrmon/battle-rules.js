@@ -38,6 +38,7 @@ const guard = (key) => ({ self: true, builds: "guard", why: ({ user, target, ran
 const vow = (key) => ({ self: true, run: ({ user, by, tell }) => { user.now[key] = true; tell("starts", by, { ailment: key }); } });
 const FAILS = { self: true, why: () => "failed" };
 
+const opposites = (one, other) => [genderOf(one.mon), genderOf(other.mon)].sort().join("") === "fm";
 /** The place of the move `who` used last, when it still has PP for it; -1. */
 const lastOf = ({ mon, pp, now: { last } }) => { const at = mon.moves.indexOf(last ?? -1); return pp[at] > 0 ? at : -1; };
 const cantCopy = new Set(["metronome", "sketch", "mimic", "counter", "mirror_coat", "protect", "endure", "destiny_bond", "sleep_talk", "thief", "follow_me", "snatch", "helping_hand", "trick", "focus_punch"]);
@@ -69,13 +70,13 @@ const HEX = { why: ({ target }) => target.now.hex ? "failed" : null,
  * of several. `confuse`, `flinch`. `trap`: held and hurt for 2 to 5 turns. `sets`: a mark on its user. `clear`: ends all
  * stat changes. `copy`: takes over the target's. `cost`: half its HP. `heal`: so much HP. `rest`: and sleeps.
  * `weather`: a key of WEATHER. `passes`: to another of its party. `says`: nothing but these words, a key of SAYS. `run`: anything else. `calls`: uses that
- * move. `through`: works on one behind a substitute. `drowsy`: Safeguard stops it. `dies`: its user faints.
+ * move. `through`: works on one behind a substitute. `leads`: to that key of AILMENTS. `drives`: sends the target away. `dies`: its user faints.
  *
  * An attack has these in `side`, by its chance, or always with `sure`. `always`: even when it misses. `roll`: before it
  * hits. `after`: once it hit. `hits`: how often. `each`: every hit can miss. `type`, `accuracy`, `power`, `base`,
  * `double`: other than usual. `fixed`: this damage. `even`: never critical, no luck. `steady`: hits by its accuracy alone.
- * `crit`: steps more likely to be a critical hit. `drain`: takes half the damage as HP. `recoil`: one nth of it.
- * `crash`: hurt by a miss. `spares`: leaves 1 HP. `lock`: goes on for turns, `tires`: then confused, `loud`: nobody
+ * `crit`: steps more likely to be a critical hit. `drain`: takes half the damage as HP, `pure` even from Liquid Ooze. `recoil`: one nth of it.
+ * `crash`: hurt by a miss. `fells`: at one stroke. `booms`: an explosion. `spares`: leaves 1 HP. `lock`: goes on for turns, `tires`: then confused, `loud`: nobody
  * sleeps, `stores`: gathering strength. `builds`: counts its uses in a row. `thaws`, `asleep`: works frozen, asleep.
  * `chases`: hits one that leaves. `why`: why it fails now, a key of FAILS in battle.js, or "idle" when it does nothing.
  * `as`: another entry instead.
@@ -105,20 +106,20 @@ export const EFFECTS = {
   imprison: mark("seal", { self: true, why: ({ user, target }) => user.mon.moves.some((move) => target.mon.moves.includes(move)) ? null : "failed" }),
   leech_seed: mark("seed", { why: ({ target }) => target.types.includes("grass") ? "immune" : null }), mean_look: mark("held", { accuracy: sure }),
   foresight: mark("seen", { through: true, again: "idle" }), lock_on: mark("aimed", { again: "idle", value: () => ({ turns: 2 }) }),
-  attract: mark("love", { through: true, why: ({ user, target }) => [genderOf(user.mon), genderOf(target.mon)].sort().join("") === "fm" ? null : "failed" }),
-  yawn: mark("yawn", { accuracy: sure, drowsy: true, value: () => ({ turns: 2 }), why: ({ target }) => target.status ? "failed" : null }),
+  attract: mark("love", { through: true, leads: "love", why: ({ user, target }) => opposites(user, target) ? null : "failed" }),
+  yawn: mark("yawn", { accuracy: sure, leads: "sleep", value: () => ({ turns: 2 }), why: ({ target }) => target.status ? "failed" : null }),
   taunt: mark("taunt", { through: true, value: () => ({ turns: 2 }) }), torment: mark("torment", { through: true }),
   disable: mark("disable", { through: true, value: ({ target, rand16 }) => ({ move: target.now.last, turns: 2 + rand16() % 4 }), why: ({ target }) => lastOf(target) < 0 ? "failed" : null }),
   encore: mark("encore", { through: true, value: ({ target, rand16 }) => ({ move: target.now.last, turns: 3 + rand16() % 4 }), why: ({ target }) => lastOf(target) < 0 || ["encore", "mirror_move"].includes(effectOf(target.now.last)) ? "failed" : null }),
   spite: { through: true, why: ({ target }) => target.pp[lastOf(target)] > 1 ? null : "failed",
     run: ({ target, foe, rand16, tell }) => { const at = lastOf(target), n = Math.min(target.pp[at], 2 + rand16() % 4); target.pp[at] -= n; tell("spite", foe, { n, cause: target.now.last }); } },
   spikes: { self: true, why: ({ theirs }) => theirs.fx.spikes === 3 ? "failed" : null, run: ({ theirs, foe, tell }) => { theirs.fx.spikes = (theirs.fx.spikes ?? 0) + 1; tell("starts", foe, { ailment: "spikes" }); } },
-  perish_song: { self: true, why: ({ user, target }) => user.now.perish && target.now.perish ? "failed" : null,
-    run: ({ user, target, by, tell }) => { for (const who of [user, target]) who.now.perish ??= { turns: 3 }; tell("perish", by); } },
+  perish_song: { self: true, why: ({ user, target }) => [user, target].every((who) => who.now.perish || traitOf(who).deaf) ? "failed" : null,
+    run: ({ user, target, by, tell }) => { for (const who of [user, target]) if (!traitOf(who).deaf) who.now.perish ??= { turns: 3 }; tell("perish", by); } },
   wish: { self: true, why: ({ mine }) => mine.fx.wish ? "failed" : null, run: ({ mine, by, tell }) => { mine.fx.wish = { turns: 2 }; tell("starts", by, { ailment: "wish" }); } },
   substitute: { self: true, why: ({ user }) => user.now.sub || user.hp <= part(user, 4) ? "failed" : null,
     run: ({ user, by, tell }) => { const hp = part(user, 4); user.hp -= hp; user.now.sub = { hp }; delete user.now.trap; tell("starts", by, { ailment: "sub", hp: user.hp }); } },
-  roar: { through: true, accuracy: sure, why: ({ theirs, user, target, rand16 }) => !benchOf(theirs).length || target.now.root
+  roar: { through: true, drives: true, accuracy: sure, why: ({ theirs, user, target, rand16 }) => !benchOf(theirs).length || target.now.root
       || (user.mon.level < target.mon.level && ((rand16() % 256 * (user.mon.level + target.mon.level)) >> 8) + 1 <= f(target.mon.level / 4)) ? "failed" : null,
     run: ({ theirs, foe, rand16, send }) => send(foe, any(benchOf(theirs), rand16), { dragged: true }) },
   baton_pass: { self: true, passes: true, why: ({ mine }) => benchOf(mine).length ? null : "failed",
@@ -126,7 +127,7 @@ export const EFFECTS = {
   memento: { ...onFoe([ATTACK, -2], [SP_ATTACK, -2]), through: true, accuracy: sure, dies: true, why: ({ target }) => target.stages[ATTACK] === -TOP && target.stages[SP_ATTACK] === -TOP ? "failed" : null },
   pain_split: { accuracy: sure, run: ({ user, target, by, foe, tell }) => { const half = f((user.hp + target.hp) / 2); for (const [who, on] of [[user, by], [target, foe]]) { who.hp = Math.min(who.stats[0], half); tell("shares", on, { hp: who.hp }); } } },
   refresh: { self: true, why: ({ user }) => ["poison", "toxic", "burn", "paralysis"].includes(user.status?.kind) ? null : "failed", run: ({ user, by, tell }) => { user.status = null; tell("cured", by, { status: null }); } },
-  heal_bell: { self: true, why: ({ mine }) => mine.team.some(({ status }) => status) ? null : "idle", run: ({ mine, by, tell }) => { for (const who of mine.team) who.status = null; tell("bell", by, { status: null }); } },
+  heal_bell: { self: true, why: (x) => heard(x).some(({ status }) => status) ? null : "idle", run: (x) => { for (const who of heard(x)) who.status = null; x.tell("bell", x.by, { status: x.user.status?.kind ?? null }); } },
   stockpile: { self: true, why: ({ user }) => user.now.stock === 3 ? "failed" : null, run: ({ user, by, tell }) => { user.now.stock = (user.now.stock ?? 0) + 1; tell("stock", by, { n: user.now.stock }); } },
   swallow: { self: true, why: ({ user }) => !user.now.stock ? "failed" : user.hp === user.stats[0] ? "full" : null, run: ({ user, by, mend }) => { mend(by, part(user, 2 ** (3 - user.now.stock))); delete user.now.stock; } },
   role_play: { through: true, accuracy: sure, why: ({ target }) => !target.ability || target.ability === "wonder_guard" ? "failed" : null,
@@ -156,7 +157,7 @@ export const EFFECTS = {
   endeavor: { fixed: ({ user, target }) => target.hp - user.hp, why: ({ user, target }) => target.hp > user.hp ? null : "failed" },
   counter: { fixed: ({ user }) => 2 * user.turn.physical, why: ({ user }) => user.turn.physical ? null : "failed" },
   mirror_coat: { fixed: ({ user }) => 2 * user.turn.special, why: ({ user }) => user.turn.special ? null : "failed" },
-  ohko: { steady: true, fixed: ({ target }) => target.hp, accuracy: ({ user, target, accuracy }) => accuracy + user.mon.level - target.mon.level, why: ({ user, target }) => user.mon.level < target.mon.level ? "failed" : null, roll: (x) => { x.note = { what: "ohko" }; } },
+  ohko: { steady: true, fells: true, fixed: ({ target }) => target.hp, accuracy: ({ user, target, accuracy }) => accuracy + user.mon.level - target.mon.level, why: ({ user, target }) => user.mon.level < target.mon.level ? "failed" : null, roll: (x) => { x.note = { what: "ohko" }; } },
   bide: { fixed: ({ user }) => 2 * (user.now.lock?.hurt ?? 0), why: ({ user }) => user.now.lock?.hurt ? null : "failed", after: ({ user }) => { delete user.now.lock; },
     stores: ({ user, move, by, tell }) => {
       const { lock } = user.now;
@@ -165,7 +166,7 @@ export const EFFECTS = {
       tell(over ? "ends" : lock ? "lingers" : "starts", by, { ailment: "bide" });
       return !over;
     } },
-  dream_eater: { drain: true, power: () => 100, why: ({ target }) => target.status?.kind === "sleep" && !target.now.sub ? null : "failed" },
+  dream_eater: { drain: true, pure: true, power: () => 100, why: ({ target }) => target.status?.kind === "sleep" && !target.now.sub ? null : "failed" },
   magnitude: { power: ({ size = 70 }) => size, roll: (x) => { const luck = x.rand16() % 100, at = MAGNITUDES.findIndex(([below]) => luck < below); x.size = MAGNITUDES[at][1]; x.note = { what: "magnitude", n: at + 4 }; } },
   present: { power: ({ size = 40 }) => size, roll: (x) => { const luck = x.rand16() % 256; x.size = luck < 102 ? 40 : luck < 178 ? 80 : 120; if (luck >= 204) x.gift = part(x.target, 4); } },
   low_kick: { power: ({ target }) => upTo(HEAVY, WEIGHTS[target.mon.species] + 1, 120) }, flail: { power: ({ user }) => upTo(WEAK, f(user.hp * 48 / user.stats[0]), 20) },
@@ -174,7 +175,7 @@ export const EFFECTS = {
   brick_break: { roll: ({ theirs, foe, tell }) => { for (const wall of ["reflect", "light_screen"]) if (theirs.fx[wall]) { delete theirs.fx[wall]; tell("ends", foe, { ailment: wall }); } } },
 
   // Damage alone. Those in the second line would do more with held items, money or a target out of reach, which these battles don't have.
-  hit: {}, quick_attack: {}, razor_wind: {}, recharge: {}, focus_punch: {}, explosion: {},
+  hit: {}, quick_attack: {}, razor_wind: {}, recharge: {}, focus_punch: {}, explosion: { booms: true },
   thief: {}, knock_off: {}, pay_day: {}, earthquake: {}, gust: {}, sky_uppercut: {},
   solar_beam: { power: ({ weather }, _, power) => weather ? weather.sunny ? 2 * power : power / 2 : power }, // needs no turn to charge in the sun
   weather_ball: { type: ({ weather }) => weather?.type ?? "normal", double: ({ weather }) => weather },
@@ -214,9 +215,12 @@ export const EFFECTS = {
   uproar: { lock: ({ rand16 }) => 2 + rand16() % 4, loud: true },
   future_sight: { why: ({ theirs }) => theirs.fx.future ? "failed" : null, foresees: true },
 };
-const ownTypes = ({ user }) => [...new Set(user.mon.moves.map((move) => MOVE_STATS[move][0]))].filter((type) => !user.types.includes(type));
+/** Curse has a type of its own, which no Pokémon can have. */
+const typeFor = (user, type) => type !== "mystery" ? type : user.types.includes("ghost") ? "ghost" : "normal";
+const ownTypes = ({ user }) => [...new Set(user.mon.moves.map((move) => typeFor(user, MOVE_STATS[move][0])))].filter((type) => !user.types.includes(type));
 const resists = ({ user }) => Object.entries(TYPE_CHART[user.now.hitBy] ?? {}).flatMap(([type, by]) => by < 1 && !user.types.includes(type) ? [type] : []);
 const COPIED = MOVES.flatMap((_, move) => cantCopy.has(effectOf(move)) ? [] : [move]);
+const heard = ({ mine, move }) => mine.team.filter((who) => MOVES[move] === "aromatherapy" || !traitOf(who).deaf);
 const gangOf = ({ team }) => team.filter(({ hp, status }) => hp && !status);
 
 const party = (words) => ({ on }) => (on === "mine" ? "我方" : "對手") + words;
@@ -257,6 +261,8 @@ export const AILMENTS = {
   perish: { lingers: ({ n }, name) => `${name} 的滅亡計數變成 ${n} 了！`, hurts: "的滅亡時刻到了！" },
   sub: { starts: "製造了替身！", lingers: "的替身承受了攻擊！", ends: "的替身消失了！" },
   hex: { starts: "被下了詛咒！", hurts: "正受到詛咒！" }, toll: { hurts: "削減了自己的體力！" }, memento: { hurts: "耗盡了自己的體力！" },
+  loaf: { stops: "正在偷懶！" }, fire: { starts: "的火屬性招式威力提升了！" },
+  ooze: { hurts: "吸到了污泥漿！" }, rough: { hurts: "碰到粗糙的皮膚受了傷！" },
   bide: { starts: "正在忍耐！", lingers: "正在忍耐！", ends: "釋放了忍耐的力量！" },
   future: { starts: ({ cause }, name) => `${name} 將 ${moveLabel(cause)} 送往了未來！`, hurts: ({ cause }, name) => `${name} 受到了 ${moveLabel(cause)} 的攻擊！` },
 };
@@ -268,6 +274,59 @@ export const WEATHER = {
   sand: { starts: "颳起了沙暴！", lingers: "沙暴正猛烈地吹著！", ends: "沙暴平息了。", type: "rock", hurts: "sand", spares: ["rock", "ground", "steel"] },
   hail: { starts: "開始下冰雹了！", lingers: "冰雹還在繼續下著！", ends: "冰雹停了。", type: "ice", hurts: "hail", spares: ["ice"] },
 };
+const always = () => true;
+const pinch = (type) => ({ power: (x) => x.type === type && x.user.hp <= f(x.user.stats[0] / 3) ? 1.5 : 1 });
+const strong = { attack: ({ physical }) => physical ? 2 : 1 };
+/** With another that has `ability` on the field. */
+const paired = (ability) => ({ attack: ({ physical, target }) => !physical && target.ability === ability ? 1.5 : 1 });
+const spared = (...ailments) => ({ bars: ailments });
+const keeps = (...stats) => ({ keeps: stats });
+const steady = keeps(ATTACK, DEFENSE, SPEED, SP_ATTACK, SP_DEFENSE, ACCURACY, EVASION);
+const brings = (weather) => ({ enters: ({ battle, show, brew }) => { if (battle.weather?.kind !== weather || battle.weather.turns !== Infinity) { show(); brew(weather, Infinity); } } });
+/** Of the attacker that touches it, one time in three. */
+const touch = (kind) => ({ touched: ({ afflict, other, luck, show, open }) => { if (luck(3) && open(other, kind)) { show(); afflict(other, kind); } } });
+const soaks = (type) => ({ shuns: (x) => x.hits && x.type === type, soaked: ({ who, on, mend }) => { if (who.hp < who.stats[0]) mend(on, part(who, 4)); } });
+const grounded = ({ types, ability }) => !types.includes("flying") && !ABILITIES[ability]?.floats;
+/**
+ * What each ability does. Those that aren't here do nothing in these battles. `power`, `attack`, `defense`: times its own
+ * when it attacks or is hit, `softens` times the attacker's. `shuns`: moves that don't work on it, by their context, with
+ * `hits` an attack and `chart` how well its type does; `soaked`: what it gets from them. `stifles`: on both sides.
+ * `bars`: these AILMENTS. `keeps`: these stats from being lowered by the foe. `accuracy`: times. `hides`, `speeds`: in that
+ * weather. `enters`, `ends`, `touched`, `struck`: what it does as it comes in, at the end of a turn, and when an attack
+ * touches or hits it. Those take `{ battle, who, on, other, against, … }` (at() in battle.js): itself, its side, the other
+ * side and who is out there. `holds`: whom it keeps in.
+ */
+export const ABILITIES = {
+  overgrow: pinch("grass"), blaze: pinch("fire"), torrent: pinch("water"), swarm: pinch("bug"), huge_power: strong, pure_power: strong,
+  hustle: { attack: ({ physical }) => physical ? 1.5 : 1, accuracy: ({ physical }) => physical ? 0.8 : 1 }, compound_eyes: { accuracy: () => 1.3 },
+  guts: { hardy: true, attack: ({ physical, user }) => physical && user.status ? 1.5 : 1 }, marvel_scale: { defense: ({ physical, target }) => physical && target.status ? 1.5 : 1 },
+  thick_fat: { softens: ({ type }) => type === "fire" || type === "ice" ? 0.5 : 1 }, plus: paired("minus"), minus: paired("plus"),
+  battle_armor: { plated: true }, shell_armor: { plated: true }, serene_grace: { graced: true }, shield_dust: { dusty: true }, rock_head: { hard: true }, liquid_ooze: { oozes: true },
+  soundproof: { deaf: true, shuns: ({ flags }) => flags.includes("N") }, levitate: { floats: true, shuns: ({ hits, type }) => hits && type === "ground" },
+  volt_absorb: soaks("electric"), water_absorb: soaks("water"),
+  flash_fire: { shuns: ({ type, target }) => type === "fire" && target.status?.kind !== "freeze", soaked: ({ who, on, tell }) => { if (!who.now.fire) { who.now.fire = true; tell("starts", on, { ailment: "fire" }); } } },
+  wonder_guard: { shuns: ({ hits, type, does, chart }) => hits && type && !does.typeless && chart <= 1 }, sturdy: { shuns: ({ does }) => does.fells }, suction_cups: { shuns: ({ does }) => does.drives },
+  damp: { stifles: ({ does }) => does.booms },
+  limber: spared("paralysis"), immunity: spared("poison", "toxic"), insomnia: spared("sleep"), vital_spirit: spared("sleep"), water_veil: spared("burn"), magma_armor: spared("freeze"),
+  own_tempo: spared("confusion"), oblivious: spared("love"), inner_focus: spared("flinch"),
+  clear_body: steady, white_smoke: steady, hyper_cutter: keeps(ATTACK), keen_eye: keeps(ACCURACY),
+  sand_veil: { hides: "sand" }, swift_swim: { speeds: "rain" }, chlorophyll: { speeds: "sun" },
+  drizzle: brings("rain"), drought: brings("sun"), sand_stream: brings("sand"), cloud_nine: { calms: true, enters: ({ show }) => show() }, air_lock: { calms: true, enters: ({ show }) => show() },
+  forecast: { forms: true },
+  intimidate: { enters: ({ other, against, show, shift }) => { show(); if (!against.now.sub) shift(other, ATTACK, -1, { foes: true }); } },
+  trace: { enters: ({ who, on, against, show, tell }) => { if (!against.ability || !against.hp) return; show(); who.ability = against.ability; tell("ability", on, { ability: who.ability }); } },
+  natural_cure: { heals: true }, early_bird: { wakes: 2 }, synchronize: { shares: ["poison", "toxic", "burn", "paralysis"] }, pressure: { presses: true }, truant: { loafs: true },
+  shed_skin: { ends: ({ who, on, luck, show, tell }) => { if (who.status && luck(3)) { show(); who.status = null; tell("cured", on, { status: null }); } } },
+  speed_boost: { ends: ({ who, on, show, shift }) => { if (who.now.fresh < 2 && who.stages[SPEED] < TOP) { show(); shift(on, SPEED, 1); } } },
+  rain_dish: { ends: ({ who, on, sky, show, mend }) => { if (sky === "rain" && who.hp < who.stats[0]) { show(); mend(on, part(who, 16)); } } },
+  arena_trap: { holds: grounded }, shadow_tag: { holds: always }, magnet_pull: { holds: ({ types }) => types.includes("steel") },
+  rough_skin: { touched: ({ other, against, show, hurt }) => { show(); hurt(other, "rough", part(against, 16)); } },
+  poison_point: touch("poison"), static: touch("paralysis"), flame_body: touch("burn"),
+  effect_spore: { touched: ({ other, rand16, luck, show, afflict, open }) => { const kind = luck(10) && any(["sleep", "poison", "paralysis"], rand16); if (kind && open(other, kind)) { show(); afflict(other, kind); } } },
+  cute_charm: { touched: ({ who, other, against, luck, show, tell }) => { if (who.hp && luck(3) && opposites(who, against) && !against.now.love && !traitOf(against).bars?.includes("love")) { show(); against.now.love = {}; tell("starts", other, { ailment: "love" }); } } },
+  color_change: { struck: ({ who, on, show, tell }, type) => { if (type && !who.types.includes(type)) { show(); who.types = [type]; tell("types", on, { type }); } } },
+};
+export const traitOf = ({ ability }) => ABILITIES[ability] ?? {};
 /** What only holds one while the other stays out, what Baton Pass hands on, and what ends by itself, at the end of a turn. */
 export const TIES = ["trap", "held", "love", "aimed"];
 export const PASSED = ["sub", "focus", "held", "hex", "seed", "aimed", "perish", "root", "mud", "wet"];

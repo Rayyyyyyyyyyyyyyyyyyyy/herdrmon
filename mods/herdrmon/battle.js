@@ -1,21 +1,22 @@
 // A trainer battle by Gen 3's rules, a turn at a time (takeTurn) or all at once (fight): the caller shows `rounds` and
 // saves the result. Pure but for the battle itself; it leaves the Pokémon it is given untouched. What moves do is in
 // battle-rules.js.
-// shortcut: no abilities or held items; moves that take two turns take one, at half the power, and
-// nobody faints of its own Explosion. Add them when a leader's strategy has to matter.
+// shortcut: no held items; moves that take two turns take one, at half the power, and nobody faints of its own Explosion.
+// Add them when a leader's strategy has to matter.
 import { TYPE_LABELS, abilityOf, moveLabel, statsOf } from "./growth.js";
 import { MOVE_STATS, TYPE_CHART } from "./editions/battle-data.js";
 import { monLabel, monTypes } from "./editions/pokedex.js";
 import { ABILITY_NAMES } from "./editions/names.js";
 import { ITEMS } from "./roster.js";
 import {
-  ACCURACY, AILMENTS, ATTACK, DEFENSE, EFFECTS, EVASION, PASSED, SCREENS, SPEED, SP_ATTACK, SP_DEFENSE, STAT_NAMES, TIES, TIMED, TOP, WEATHER, benchOf, part,
+  ABILITIES, ACCURACY, AILMENTS, ATTACK, DEFENSE, EFFECTS, EVASION, PASSED, SCREENS, SPEED, SP_ATTACK, SP_DEFENSE, STAT_NAMES, TIES, TIMED, TOP, WEATHER, benchOf, part, traitOf,
 } from "./battle-rules.js";
 
-export { AILMENTS, EFFECTS };
+export { ABILITIES, AILMENTS };
 export const TURN_CAP = 200;
 const PHYSICAL = new Set(["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel"]);
-const STRUGGLE = [null, 50, 0, 0, "recoil", 0, 0, "P"]; // instead of a move, null
+const isPhysical = (type) => !type || PHYSICAL.has(type);
+const STRUGGLE = [null, 50, 0, 0, "recoil", 0, 0, "CPT"]; // instead of a move, null
 const f = Math.floor;
 const OTHER = { mine: "foe", foe: "mine" };
 const HIT_RATE = [33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300]; // in %, by accuracy less evasion
@@ -28,7 +29,9 @@ function sight(battle, by, move, rand16 = () => 0x8000) {
   const rule = battle.plain ? {} : EFFECTS[effect], does = rule.as?.(x) ?? rule;
   return { ...x, does, priority: battle.plain ? 0 : priority, type: does.type?.(x) ?? type, accuracy: does.accuracy?.(x) ?? accuracy };
 }
-const weatherOf = (battle) => WEATHER[battle.weather?.kind];
+/** The weather that counts, a key of WEATHER. */
+const skyOf = (battle) => [battle.mine, battle.foe].some((side) => traitOf(up(side)).calms) ? undefined : battle.weather?.kind;
+const weatherOf = (battle) => WEATHER[skyOf(battle)];
 
 /** Whether it is an attack. */
 const strikes = ({ power, does }) => power > 0 || !!(does.power || does.fixed);
@@ -38,28 +41,45 @@ const inStages = (n) => Math.max(-TOP, Math.min(TOP, n));
 const bend = ({ stages }, stat, steps) => inStages(stages[stat] + steps) - stages[stat];
 /** A stat with its stage counted, or `stage` instead. */
 const statOf = ({ stats, stages }, stat, stage = stages[stat]) => f(stats[stat] * (10 + 5 * Math.max(0, stage)) / (10 - 5 * Math.min(0, stage)));
-const speedOf = (who) => f(statOf(who, SPEED) / (who.status?.kind === "paralysis" ? 4 : 1));
+const speedOf = (battle, by) => {
+  const who = up(battle[by]), { speeds } = traitOf(who);
+  return f(statOf(who, SPEED) * (speeds && speeds === skyOf(battle) ? 2 : 1) / (who.status?.kind === "paralysis" ? 4 : 1));
+};
+/** Above 0 when yours is the quicker one. */
+const leadOf = (battle) => speedOf(battle, "mine") - speedOf(battle, "foe");
 
-const noisy = ({ mine, foe }) => [mine, foe].some((side) => up(side).now.lock?.loud);
+const noisy = ({ mine, foe }, who) => !traitOf(who).deaf && [mine, foe].some((side) => up(side).now.lock?.loud);
+const immune = (who, kind) => !!traitOf(who).bars?.includes(kind);
 /** Why `who` can't get the status `kind`, or null. */
-const bars = (battle, who, kind) => AILMENTS[kind].spares?.some((type) => who.types.includes(type)) ? "immune" : who.status || weatherOf(battle)?.bars === kind || (kind === "sleep" && noisy(battle)) ? "failed" : null;
+const bars = (battle, who, kind) => immune(who, kind) ? "trait" : AILMENTS[kind].spares?.some((type) => who.types.includes(type)) ? "immune" : who.status || weatherOf(battle)?.bars === kind || (kind === "sleep" && noisy(battle, who)) ? "failed" : null;
+
+/** The ability that keeps a move from working, { ability, owner }, or undefined. */
+function shunned(x) {
+  const { by, foe, user, target, type, does } = x, seen = { ...x, hits: strikes(x), chart: effectOn(type, target) };
+  for (const [owner, who] of [[foe, target], [by, user]]) if (traitOf(who).stifles?.(seen)) return { ability: who.ability, owner };
+  return !does.self && traitOf(target).shuns?.(seen) ? { ability: target.ability, owner: foe } : undefined;
+}
 
 /** Why a status move changes nothing now, a key of FAILS, or "idle" when it goes ahead all the same; null when it does
  *  something. */
 function stops(x) {
   const { battle, theirs, user, target, type, does } = x, { self, stages = [], status, confuse, heal, rest, cost, clear, copy, weather } = does, who = self ? user : target;
+  if (shunned(x)) return "trait";
   const why = does.why?.(x);
   if (why) return why;
   if (!self && target.now.sub && !does.through) return "failed";
-  if (!self && theirs.fx.safeguard && (status || does.drowsy || (confuse && !stages.length))) return "safeguard";
+  const leads = status || does.leads || (rest && "sleep") || (confuse && !stages.length && "confusion");
+  if (leads && immune(who, leads)) return "trait";
+  if (!self && theirs.fx.safeguard && leads && leads !== "love") return "safeguard";
   if (!self && theirs.fx.mist && stages.length && stages.every(([, steps]) => steps < 0)) return "mist";
+  if (!self && !confuse && stages.length && stages.every(([stat, steps]) => steps < 0 && traitOf(who).keeps?.includes(stat))) return does.dies ? null : "trait";
   if (does.calls) return (x.called = does.calls(x)) === undefined ? "failed" : null;
   if (does.says) return "idle";
   if (does.run || does.dies) return null;
   if (weather) return battle.weather?.kind === weather ? "failed" : null;
   // Only paralysis asks the type chart, as in the games: Thunder Wave does nothing to Ground.
   if (status) return status === "paralysis" && !effectOn(type, who) ? "immune" : bars(battle, who, status);
-  if (heal) return who.hp === who.stats[0] ? "full" : rest && noisy(battle) ? "failed" : null;
+  if (heal) return who.hp === who.stats[0] ? "full" : rest && noisy(battle, who) ? "failed" : null;
   if (confuse && !who.confused) return null;
   if (cost) return who.hp > part(who, 2) && who.stages[ATTACK] < TOP ? null : "failed";
   const changes = clear ? [user, target].some((one) => one.stages.some(Boolean)) : copy ? target.stages.some((n, stat) => n !== user.stages[stat])
@@ -74,23 +94,24 @@ const effectOn = (type, target) => target.types.reduce((by, other) => by * ((tar
 function baseOf(x, crit, n) {
   const { user, target, type, does } = x, power = does.power ? does.power(x, n, x.power) : x.power;
   if (does.base) return does.base(x, n, power);
-  const physical = !type || PHYSICAL.has(type), [hits, guards] = physical ? [ATTACK, DEFENSE] : [SP_ATTACK, SP_DEFENSE];
-  const attack = statOf(user, hits, crit ? Math.max(0, user.stages[hits]) : undefined), defense = statOf(target, guards, crit ? Math.min(0, target.stages[guards]) : undefined);
+  const physical = isPhysical(type), [hits, guards] = physical ? [ATTACK, DEFENSE] : [SP_ATTACK, SP_DEFENSE], [mine, theirs] = [traitOf(user), traitOf(target)], seen = { ...x, physical };
+  const attack = f(statOf(user, hits, crit ? Math.max(0, user.stages[hits]) : undefined) * (mine.attack?.(seen) ?? 1) * (physical ? 1 : theirs.softens?.(seen) ?? 1));
+  const defense = f(statOf(target, guards, crit ? Math.min(0, target.stages[guards]) : undefined) * (theirs.defense?.(seen) ?? 1));
   const sport = { electric: "mud", fire: "wet" }[type], damped = sport && [user, target].some(({ now }) => now[sport]);
-  const base = f(f(f(2 * user.mon.level / 5 + 2) * (damped ? power / 2 : power) * attack / defense) / 50);
+  const base = f(f(f(2 * user.mon.level / 5 + 2) * f(power * (damped ? 0.5 : 1) * (mine.power?.(seen) ?? 1)) * attack / defense) / 50);
   const walled = !crit && x.theirs?.fx[physical ? "reflect" : "light_screen"];
-  return f(base / (physical && user.status?.kind === "burn" ? 2 : 1) / (walled ? 2 : 1) * (x.weather?.power?.[type] ?? 1)) + 2;
+  return f(base / (physical && user.status?.kind === "burn" && !mine.hardy ? 2 : 1) / (walled ? 2 : 1) * (x.weather?.power?.[type] ?? 1) * (user.now.fire && type === "fire" ? 1.5 : 1)) + 2;
 }
 
 function damageOf(x, roll, crit = false, n = 0) {
   const { user, target, type, does } = x, effect = does.typeless ? 1 : effectOn(type, target);
   if (does.fixed) return effect && does.fixed(x);
-  const base = baseOf(x, crit, n) * (crit ? 2 : 1) * (does.double?.(x) ? 2 : 1) * (user.now?.charged && type === "electric" ? 2 : 1);
+  const base = baseOf(x, crit, n) * (crit ? 2 : 1) * (does.double?.(x) ? 2 : 1) * (user.now.charged && type === "electric" ? 2 : 1);
   return effect && Math.max(1, f(f(f(base * (user.types.includes(type) && !does.typeless ? 1.5 : 1)) * effect) * roll / 100));
 }
 
 /** What an attack does on average, 0 when it fails now. */
-const meanOf = (x) => x.does.why?.(x) ? 0 : damageOf(x, 100) * (x.does.hits?.(x) ?? 1);
+const meanOf = (x) => x.does.why?.(x) || shunned(x) ? 0 : damageOf(x, 100) * (x.does.hits?.(x) ?? 1);
 
 /** The move that does the most on average, or null, Struggle, when nothing it can still use does damage. */
 function choose(battle, by) {
@@ -118,7 +139,7 @@ function foeMove(battle, rand16) {
 const up = ({ team, out }) => team[out];
 const nextOf = ({ team }) => team.findIndex(({ hp }) => hp > 0);
 /** What is gone once it leaves the field. */
-const unbent = (mon) => ({ types: monTypes(mon.species), ability: abilityOf(mon), stages: Array(8).fill(0), confused: 0, now: { fresh: 1 }, turn: {}, own: null });
+const unbent = (mon, plain) => ({ types: monTypes(mon.species), ability: plain ? null : abilityOf(mon), stages: Array(8).fill(0), confused: 0, now: { fresh: 1 }, turn: {}, own: null });
 const lookOf = ({ mon, hp, stats, status }) => ({ mon, hp, maxHp: stats[0], status: status?.kind ?? null });
 const sent = (by, who) => ({ sent: true, by, ...lookOf(who) });
 
@@ -131,7 +152,7 @@ export function openBattle(mine, foes, plain = false) {
   const side = (list) => ({ out: 0, fx: {}, team: list.flatMap((mon, slot) => {
     if (mon.egg) return [];
     const stats = statsOf(mon);
-    return [{ mon, slot, stats, hp: stats[0], pp: mon.moves.map(fullPp), status: null, ...unbent(mon) }];
+    return [{ mon, slot, stats, hp: stats[0], pp: mon.moves.map(fullPp), status: null, ...unbent(mon, plain) }];
   }) });
   return { plain, weather: null, mine: side(mine), foe: side(foes) };
 }
@@ -144,8 +165,8 @@ export const lockedIn = ({ mine }) => up(mine).now.lock?.move;
 
 /** Why yours can't be called back, or null. */
 export function heldBy(battle) {
-  const { trap, held, root } = up(battle.mine).now;
-  return lockedIn(battle) != null ? "招式還沒有結束，不能替換" : trap ? `被${moveLabel(trap.move)}困住了，不能替換` : held ? "無法逃走，不能替換" : root ? "在地上扎了根，不能替換" : null;
+  const { trap, held, root } = up(battle.mine).now, { ability } = up(battle.foe);
+  return traitOf(up(battle.foe)).holds?.(up(battle.mine)) ? `對手的特性「${ABILITY_NAMES[ability]}」讓牠無法替換` : lockedIn(battle) != null ? "招式還沒有結束，不能替換" : trap ? `被${moveLabel(trap.move)}困住了，不能替換` : held ? "無法逃走，不能替換" : root ? "在地上扎了根，不能替換" : null;
 }
 
 /** Why `by` can't use `move`, a key of BARRED, or undefined. */
@@ -185,27 +206,22 @@ export function onField(battle) {
   return { mine: shown(up(battle.mine)), foe: shown(up(battle.foe)) };
 }
 
-/** The first two sent out, as rounds. */
-export const opening = ({ mine, foe }) => [sent("foe", up(foe)), sent("mine", up(mine))];
+/** The first two are sent out, and what their abilities do then, as rounds. */
+export function opening(battle) {
+  const rounds = [sent("foe", up(battle.foe)), sent("mine", up(battle.mine))], { settle } = field(battle, rounds);
+  settle(leadOf(battle) < 0 ? "foe" : "mine");
+  return rounds;
+}
 
-/**
- * One turn, which changes `battle`: yours uses `move` (null for Struggle; Baton Pass hands over to `to`), or without one
- * `to`, a place in your team, comes in, which takes your turn unless the last one fainted, or you use `item` on `to`, one it helps. The foe does as `foesTurn` says, and its next one comes in when one faints.
- * Returns the rounds, in order: { by: "mine" | "foe", species, slot, move, damage, effect, missed, target, targetSlot,
- * hp, maxHp, fainted, crit, note } for an attack, hp the target's after the hit; { by, species, slot, move, missed, failed } for
- * a status move or an attack that fails; { sent: true, by, mon, hp, maxHp, status } for one that comes in; and { what, on,
- * … }, a key of SAYS or of an ailment and whom it happens to, for everything else, `hp` what it has then, `cause` the
- * move behind it. `by`, `slot` and `fainted` are there whatever makes one faint: who was out against it.
- */
-export function takeTurn(battle, { move, to = null, item = null }, rand16, foesTurn = foeMove) {
-  const { mine, foe } = battle, rounds = [];
-  for (const side of [mine, foe]) up(side).turn = {};
+/** Everything that can happen in `battle`, told in `rounds`. `to`: whom Baton Pass hands over to. */
+function field(battle, rounds, rand16, to) {
   /** `keep`: with what Baton Pass hands on. */
   const send = (by, at, { fresh = 2, keep = false, dragged } = {}) => {
     const last = up(battle[by]), { now, stages, confused, own } = last, other = up(battle[OTHER[by]]);
     // PP spent on moves it still had count; those of a copy don't.
     if (own) Object.assign(last, { mon: own.mon, stats: own.stats, pp: own.pp.map((left, i) => !now.changed && last.mon.moves[i] === own.mon.moves[i] ? last.pp[i] : left) });
-    Object.assign(last, unbent(last.mon));
+    if (traitOf(last).heals) last.status = null;
+    Object.assign(last, unbent(last.mon, battle.plain));
     for (const tie of TIES) if (!keep || !PASSED.includes(tie)) delete other.now[tie];
     if (last.status?.kind === "toxic") last.status.turns = 0; // starts over
     battle[by].out = at;
@@ -214,7 +230,51 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
     who.now.fresh = fresh; // the turn it comes in isn't its first
     who.turn = { over: true };
     rounds.push({ ...sent(by, who), dragged });
-    if (spikes && !who.types.includes("flying")) hurt(by, "spikes", part(who, 2 * (5 - spikes)));
+    if (spikes && !who.types.includes("flying") && !traitOf(who).floats) hurt(by, "spikes", part(who, 2 * (5 - spikes)));
+    settle(by);
+  };
+  /** Everything an ability acts on and with, for the one out on `on`. */
+  const at = (on) => {
+    const who = up(battle[on]), other = OTHER[on];
+    return { battle, who, on, other, against: up(battle[other]), sky: skyOf(battle), rand16, tell, hurt, mend, afflict, shift, brew, show: () => show(on),
+      luck: (n) => rand16() % n === n - 1, open: (side, kind) => !bars(battle, up(battle[side]), kind) }; // Safeguard doesn't stop abilities
+  };
+  /** Names the ability that is at work, unless its owner has just fainted and is gone from the field. */
+  const show = (on) => { if (up(battle[on]).hp) tell("trait", on, { ability: up(battle[on]).ability }); };
+  /** What the abilities of those that have come in do, `first`'s before the other's, once there are two. */
+  const settle = (first) => {
+    if (!up(battle.mine).hp || !up(battle.foe).hp) return;
+    for (const on of [first, OTHER[first]]) {
+      const { now } = up(battle[on]);
+      if (now.settled) continue;
+      now.settled = true;
+      traitOf(up(battle[on])).enters?.(at(on));
+    }
+    adjust();
+  };
+  /** What abilities set right whenever something has changed: Castform's form, and ailments they don't allow. */
+  const adjust = () => {
+    for (const on of ["mine", "foe"]) {
+      const who = up(battle[on]), { forms, bars: barred = [] } = traitOf(who), sky = skyOf(battle);
+      if (!who.hp) continue;
+      const type = sky && sky !== "sand" ? WEATHER[sky].type : "normal";
+      if (forms && who.mon.species === "castform" && who.types[0] !== type) { show(on); who.types = [type]; tell("types", on, { type }); }
+      if (!barred.includes(who.status?.kind) && !(who.confused && immune(who, "confusion")) && !(who.now.love && immune(who, "love"))) continue;
+      show(on);
+      if (immune(who, "confusion")) who.confused = 0;
+      if (immune(who, "love")) delete who.now.love;
+      if (barred.includes(who.status?.kind)) who.status = null;
+      tell("cured", on, { status: who.status?.kind ?? null });
+    }
+  };
+  const brew = (kind, turns = 5) => { battle.weather = { kind, turns }; tell("weather", null, { weather: kind, phase: "starts" }); };
+  /** A stat of `on` moves by so many stages. `foes`: by the other's doing. `quiet`: as a side effect, told only when it does. */
+  const shift = (on, stat, by, { foes = false, quiet = false } = {}) => {
+    const who = up(battle[on]), steps = bend(who, stat, by);
+    if (foes && by < 0 && battle[on].fx.mist) return;
+    if (foes && by < 0 && traitOf(who).keeps?.includes(stat)) { if (!quiet) show(on); return; }
+    who.stages[stat] += steps;
+    if (steps || !quiet) tell("stage", on, { stat, steps, up: by > 0 });
   };
   const tell = (what, on, more) => rounds.push({ what, on, ...more });
   /** `on` loses HP: what every round that may make it faint has to say. */
@@ -229,20 +289,30 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
   const roll = () => 85 + rand16() % 16;
   const percent = (chance) => rand16() % 100 >= 100 - chance;
   const wake = (on, kind) => { up(battle[on]).status = null; tell("ends", on, { ailment: kind }); };
-  const afflict = (on, kind, turns = kind === "sleep" ? 2 + rand16() % 4 : 0) => { up(battle[on]).status = { kind, turns }; tell("starts", on, { ailment: kind }); };
+  const afflict = (on, kind, turns = kind === "sleep" ? 2 + rand16() % 4 : 0) => {
+    up(battle[on]).status = { kind, turns };
+    tell("starts", on, { ailment: kind });
+    const back = kind === "toxic" ? "poison" : kind, other = OTHER[on];
+    if (!traitOf(up(battle[on])).shares?.includes(kind) || !up(battle[other]).hp || !at(on).open(other, back)) return;
+    show(on);
+    up(battle[other]).status = { kind: back, turns: 0 };
+    tell("starts", other, { ailment: back });
+  };
   const confuse = (on) => { up(battle[on]).confused = 2 + rand16() % 4; tell("starts", on, { ailment: "confusion" }); };
 
   /** Whether it gets to act: its status, flinching, a move it can't use, confusion, paralysis or love may stop it. */
   const ready = ({ by, user, does, move }) => {
     const rests = (ailment) => { tell("stops", by, { ailment }); return false; };
     if (user.status?.kind === "sleep") {
-      if (!--user.status.turns || noisy(battle)) wake(by, "sleep");
+      user.status.turns = Math.max(0, user.status.turns - (traitOf(user).wakes ?? 1));
+      if (!user.status.turns || noisy(battle, user)) wake(by, "sleep");
       else if (!rests("sleep") && !does.asleep) return false;
     }
     if (user.status?.kind === "freeze") {
       if (rand16() % 5 && !does.thaws) return rests("freeze");
       wake(by, "freeze");
     }
+    if (traitOf(user).loafs && user.now.tired) return rests("loaf");
     if (user.turn.flinch) return rests("flinch");
     const bar = !user.now.lock && barOf(battle, by, move);
     if (["disable", "taunt", "seal"].includes(bar)) { tell("barred", by, { cause: move }); return false; }
@@ -255,20 +325,21 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
     tell("lingers", by, { ailment: "love" });
     return rand16() & 1 ? true : rests("love");
   };
-  const see = (by, move) => ({ ...sight(battle, by, move, rand16), to, tell, hurt, mend, bring, send });
+  const see = (by, move) => ({ ...sight(battle, by, move, rand16), to, tell, hurt, mend, send });
   /** A turn of `by`, with the move picked for it. */
   const act = (by, picked) => {
-    const user = up(battle[by]), move = picked == null ? null : user.now.encore?.move ?? picked, x = see(by, move), at = user.mon.moves.indexOf(move);
+    const user = up(battle[by]), move = picked == null ? null : user.now.encore?.move ?? picked, x = see(by, move), place = user.mon.moves.indexOf(move);
     delete user.now.bond;
     delete user.now.grudge;
-    const costs = at >= 0 && user.now.lock?.move !== move, awake = ready(x), able = awake && !(costs && !user.pp[at]);
+    const costs = place >= 0 && user.now.lock?.move !== move, awake = ready(x), able = awake && !(costs && !user.pp[place]);
     if (awake && !able) tell("spent", by, { cause: move }); // Spite took the last ones
-    if (able && costs) user.pp[at]--;
+    if (able && costs) user.pp[place] -= Math.min(user.pp[place], x.flags.includes("T") && traitOf(x.target).presses ? 2 : 1);
     if (able) user.now.last = move;
     const worked = able && perform(x);
     if (!worked) delete user.now.lock;
     for (const run of ["rage", "fury", "guard"]) if (!worked || x.does.builds !== run) delete user.now[run];
     user.turn.over = true;
+    adjust();
   };
   /** Uses a move, one of its own or one that another calls; whether it worked. */
   const perform = (x) => {
@@ -282,13 +353,15 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
     }
     if (target.turn.coat && flags.includes("M")) { delete target.turn.coat; return taken("bounces"); }
     if (target.turn.snatch && flags.includes("S")) { delete target.turn.snatch; return taken("snatches"); }
+    const { accuracy } = traitOf(user), { hides } = traitOf(target);
+    const times = (accuracy?.({ physical: strikes(x) && isPhysical(x.type) }) ?? 1) * (hides && hides === skyOf(battle) ? 0.8 : 1);
     const misses = () => !target.now.aimed && x.accuracy > 0 && rand16() % 100 >= (does.steady ? x.accuracy
-      : f(x.accuracy * HIT_RATE[inStages(user.stages[ACCURACY] - (target.now.seen ? 0 : target.stages[EVASION])) + TOP] / 100));
+      : f(x.accuracy * times * HIT_RATE[inStages(user.stages[ACCURACY] - (target.now.seen ? 0 : target.stages[EVASION])) + TOP] / 100));
     const worked = (strikes(x) ? strike : trick)(x, used, misses);
     if (worked && aimed && flags.includes("R")) target.now.struck = move;
     return worked;
   };
-  const crash = (x) => { if (effectOn(x.type, x.target)) hurt(x.by, "crash", Math.min(part(x.target, 2), Math.max(1, f(damageOf(x, roll()) / 2)))); };
+  const crash = (x) => { if (effectOn(x.type, x.target) && x.user.hp) hurt(x.by, "crash", Math.min(part(x.target, 2), Math.max(1, f(damageOf(x, roll()) / 2)))); };
   /** An attack; whether it got through. */
   const strike = (x, used, misses) => {
     const { by, foe, theirs, user, target, does, type } = x;
@@ -302,12 +375,14 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
       if (!failed && does.foresees) { theirs.fx.future = { turns: 3, move: x.move, damage: baseOf(x, false, 0) }; tell("starts", by, { ailment: "future", cause: x.move }); }
       return !failed;
     }
+    const shuns = !missed && shunned(x);
+    if (shuns) { rounds.push({ ...used, missed: false, failed: "trait", ...shuns }); traitOf(target).soaked?.(at(foe)); return false; }
     const hits = does.hits?.(x) ?? 1, odds = CRIT_RATE[(does.crit ?? 0) + (user.now.focus ? 2 : 0)];
     const chart = effectOn(type, target), effect = does.typeless ? 1 : does.fixed ? Math.min(1, Math.ceil(chart)) : chart;
     let total = 0, landed = 0, shielded = false;
     for (let n = 0; n < hits && user.hp && (target.hp || !n); n++) {
       if (n && does.each && misses()) break;
-      const luck = !missed && effect > 0 && !does.even && !does.fixed, crit = luck && !battle.plain && rand16() % odds === odds - 1, { sub } = target.now;
+      const luck = !missed && effect > 0 && !does.even && !does.fixed, crit = luck && !battle.plain && !traitOf(target).plated && rand16() % odds === odds - 1, { sub } = target.now;
       let damage = missed ? 0 : damageOf(x, luck || battle.plain ? roll() : 100, crit, n);
       const endures = !sub && damage >= target.hp && (does.spares || target.turn.endure);
       shielded = !!sub;
@@ -322,28 +397,41 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
       target.now.hitBy = type;
       if (shielded) { tell(sub.hp ? "lingers" : "ends", foe, { ailment: "sub" }); if (!sub.hp) delete target.now.sub; continue; }
       if (endures && !does.spares) tell("lingers", foe, { ailment: "endure" });
-      target.turn[PHYSICAL.has(type) || !type ? "physical" : "special"] = lost.damage;
+      target.turn[isPhysical(type) ? "physical" : "special"] = lost.damage;
       if (target.now.lock?.left) target.now.lock.hurt += lost.damage;
       if (target.now.rage && target.hp && bend(target, ATTACK, 1)) { target.stages[ATTACK]++; tell("starts", foe, { ailment: "rage" }); }
+      if (target.hp && x.move != null) traitOf(target).struck?.(at(foe), type);
+      if (x.flags.includes("C") && lost.damage && user.hp) traitOf(target).touched?.(at(foe));
     }
     if (does.hits && landed) tell("times", foe, { n: landed });
     if (does.always) bring(x, does.always);
     if (missed && does.crash) crash(x);
     if (!landed) return false;
     if (type === "fire" && !shielded && target.status?.kind === "freeze") wake(foe, "freeze");
-    if (does.side && (does.sure || percent(x.chance)) && (!shielded || does.side.self)) bring(x, does.side, true);
+    const chance = x.chance * (traitOf(user).graced ? 2 : 1), kept = shielded || (traitOf(target).dusty && !does.side?.trap);
+    if (does.side && (does.sure || percent(chance)) && (!kept || does.side.self)) bring(x, does.side, true);
     if (does.lock && !user.now.lock) { user.now.lock = { move: x.move, turns: does.lock(x), tires: does.tires, loud: does.loud }; if (does.loud) tell("starts", by, { ailment: "uproar" }); }
     does.after?.(x);
-    if (does.drain) { user.hp = Math.min(user.stats[0], user.hp + Math.max(1, f(total / 2))); tell("drains", by, { hp: user.hp }); }
-    if (does.recoil) hurt(by, "recoil", Math.max(1, f(total / does.recoil)));
+    if (does.drain) sip(by, Math.max(1, f(total / 2)), !does.pure && traitOf(target).oozes, "drains");
+    if (does.recoil && user.hp && (x.move == null || !traitOf(user).hard)) hurt(by, "recoil", Math.max(1, f(total / does.recoil)));
     if (!target.hp && target.now.grudge && user.now.last != null) { user.pp[user.mon.moves.indexOf(user.now.last)] = 0; tell("grudge", by, { cause: user.now.last }); }
     if (!target.hp && target.now.bond && user.hp) hurt(by, "bond", user.hp);
     return true;
   };
+  /** `on` takes in HP it drew from the other, unless that has Liquid Ooze. */
+  const sip = (on, much, oozes, what) => {
+    const who = up(battle[on]);
+    if (!who.hp) return;
+    if (oozes) { show(OTHER[on]); hurt(on, "ooze", much); return; }
+    who.hp = Math.min(who.stats[0], who.hp + much);
+    tell(what, on, { hp: who.hp });
+  };
   /** A status move; whether it worked. */
   const trick = (x, used, misses) => {
     const why = stops(x), failed = why === "idle" ? null : why, missed = !failed && !x.does.self && misses();
-    rounds.push({ ...used, missed, failed });
+    const shuns = failed === "trait" && shunned(x), owner = x.does.self ? x.by : x.foe;
+    rounds.push({ ...used, missed, failed, ...(failed === "trait" ? shuns || { ability: up(battle[owner]).ability, owner } : {}) });
+    if (shuns) traitOf(x.target).soaked?.(at(x.foe));
     if (failed || missed) return false;
     if (x.does.calls) return perform(see(x.by, x.called));
     bring(x, x.does);
@@ -362,36 +450,39 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
     if (heal) mend(on, heal(x));
     if (cost) { who.hp -= part(who, 2); tell("cost", on, { hp: who.hp }); }
     for (const [stat, by] of stages ?? []) {
-      if (!self && by < 0 && (fx.mist || who.now.sub)) continue;
-      const steps = bend(who, stat, by);
-      who.stages[stat] += steps;
-      if (steps || !side) tell("stage", on, { stat, steps, up: by > 0 });
+      if (self || by > 0 || !who.now.sub) shift(on, stat, by, { foes: !self, quiet: side });
     }
-    if (brings.confuse && !who.confused && !fx.safeguard) confuse(on);
-    if (flinch) who.turn.flinch = true;
+    if (brings.confuse && !who.confused && !fx.safeguard && !immune(who, "confusion")) confuse(on);
+    if (flinch && !immune(who, "flinch")) who.turn.flinch = true;
     if (trap && !who.now.trap) { who.now.trap = { move, turns: 3 + rand16() % 4 }; tell("starts", on, { ailment: "trap", cause: move }); }
     if (sets) who.now[sets] = true;
     if (clear) { user.stages.fill(0); target.stages.fill(0); tell("clear", on); }
     if (copy) { user.stages = [...target.stages]; tell("copy", on); }
-    if (weather) { battle.weather = { kind: weather, turns: 5 }; tell("weather", null, { weather, phase: "starts" }); }
+    if (weather) brew(weather);
     if (says) tell(says, on);
   };
-  const blow = () => {
+  /** The weather, and `each`, which goes through both sides. */
+  const blow = (each) => {
     const { kind, turns } = battle.weather, { hurts } = WEATHER[kind], over = turns === 1;
     battle.weather = over ? null : { kind, turns: turns - 1 };
     tell("weather", null, { weather: kind, phase: over ? "ends" : "lingers" });
-    if (!over && hurts) each((on) => { if (!WEATHER[kind].spares.some((type) => up(battle[on]).types.includes(type))) hurt(on, hurts, part(up(battle[on]), 16)); });
+    adjust();
+    if (over || !hurts || !weatherOf(battle)) return;
+    each((on) => { const who = up(battle[on]); if (traitOf(who).hides !== kind && !WEATHER[kind].spares.some((type) => who.types.includes(type))) hurt(on, hurts, part(who, 16)); });
   };
   /** What goes on with `on` at the end of a turn. */
   const windDown = (on) => {
-    const who = up(battle[on]), { status, now } = who, { trap, lock } = now;
+    const who = up(battle[on]), { now } = who, { trap, lock } = now;
     if (now.root && who.hp < who.stats[0]) mend(on, part(who, 16));
+    traitOf(who).ends?.(at(on));
+    if (traitOf(who).loafs && now.fresh < 2) now.tired = !now.tired;
     if (now.seed && up(battle[OTHER[on]]).hp) {
-      const { hp } = who;
+      const { hp } = who, { oozes } = traitOf(who);
       hurt(on, "seed", part(who, 8));
-      mend(OTHER[on], hp - who.hp);
+      sip(OTHER[on], hp - who.hp, oozes, "heals");
     }
     if (!who.hp) return;
+    const { status } = who;
     if (status?.kind === "toxic") hurt(on, "toxic", part(who, 16) * (status.turns = Math.min(15, status.turns + 1)));
     else if (status?.kind === "poison" || status?.kind === "burn") hurt(on, status.kind, part(who, 8));
     if (now.hex && who.hp) hurt(on, "hex", part(who, 4));
@@ -433,12 +524,27 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
     if (rand16() % 100 < MOVE_STATS[future.move][2]) hurt(on, "future", f(future.damage * roll() / 100), { cause: future.move });
     else tell("avoids", on, { cause: future.move });
   };
+  return { send, settle, act, windDown, passBy, blow, arrive, perish };
+}
+
+/**
+ * One turn, which changes `battle`: yours uses `move` (null for Struggle; Baton Pass hands over to `to`), or without one
+ * `to`, a place in your team, comes in, which takes your turn unless the last one fainted, or you use `item` on `to`, one it helps. The foe does as `foesTurn` says, and its next one comes in when one faints.
+ * Returns the rounds, in order: { by: "mine" | "foe", species, slot, move, damage, effect, missed, target, targetSlot,
+ * hp, maxHp, fainted, crit, note } for an attack, hp the target's after the hit; { by, species, slot, move, missed, failed } for
+ * a status move or an attack that fails; { sent: true, by, mon, hp, maxHp, status } for one that comes in; and { what, on,
+ * … }, a key of SAYS or of an ailment and whom it happens to, for everything else, `hp` what it has then, `cause` the
+ * move behind it. `by`, `slot` and `fainted` are there whatever makes one faint: who was out against it.
+ */
+export function takeTurn(battle, { move, to = null, item = null }, rand16, foesTurn = foeMove) {
+  const { mine, foe } = battle, rounds = [], { send, settle, act, windDown, passBy, blow, arrive, perish } = field(battle, rounds, rand16, to);
+  for (const side of [mine, foe]) up(side).turn = {};
   const treat = () => {
     const who = mine.team[to], { heal, cure, revive, pp } = ITEMS[item], before = who.hp;
     if (heal || revive) who.hp = Math.min(who.stats[0], who.hp + (heal ?? part(who, 2)));
     if (cure) { who.status = null; who.confused = 0; }
     if (pp) who.pp = who.pp.map((left, i) => Math.min(fullPp(who.mon.moves[i]), left + pp));
-    tell("item", "mine", { item, species: who.mon.species, healed: who.hp - before, ...(to === mine.out ? { hp: who.hp, status: who.status?.kind ?? null } : {}) });
+    rounds.push({ what: "item", on: "mine", item, species: who.mon.species, healed: who.hp - before, ...(to === mine.out ? { hp: who.hp, status: who.status?.kind ?? null } : {}) });
   };
   const swaps = to != null && item == null && move === undefined;
   if (swaps && mustSwitch(battle)) { send("mine", to, { fresh: 1 }); return rounds; }
@@ -456,19 +562,19 @@ export function takeTurn(battle, { move, to = null, item = null }, rand16, foesT
     if (up(mine).hp) send("mine", to);
     if (!chased && both()) act("foe", picks.foe);
   } else {
-    const quicker = speedOf(up(mine)) - speedOf(up(foe)) || (rand16() & 1) - 0.5, [ours, theirs] = ["mine", "foe"].map((by) => sight(battle, by, picks[by]).priority);
+    const quicker = leadOf(battle) || (rand16() & 1) - 0.5, [ours, theirs] = ["mine", "foe"].map((by) => sight(battle, by, picks[by]).priority);
     if ((ours - theirs || quicker) < 0) order = ["foe", "mine"];
     const second = battle[order[1]].out;
     act(order[0], picks[order[0]]);
     // One that was driven out has no turn left; one that Baton Pass brought in leaves the other's.
     if (both() && battle[order[1]].out === second) act(order[1], picks[order[1]]);
   }
-  const lead = speedOf(up(mine)) - speedOf(up(foe)); // speed alone from here on
+  const lead = leadOf(battle); // speed alone from here on
   if (lead) order = lead > 0 ? ["mine", "foe"] : ["foe", "mine"];
   // Both may faint here; whoever loses the last one first has lost.
   const each = (step) => { for (const on of order) if (wonBattle(battle) == null && up(battle[on]).hp) step(on); };
   for (const on of order) if (wonBattle(battle) == null) passBy(on);
-  if (battle.weather && wonBattle(battle) == null) blow();
+  if (battle.weather && wonBattle(battle) == null) blow(each);
   for (const step of [windDown, arrive, perish]) each(step);
   while (up(foe).hp === 0 && nextOf(foe) >= 0) send("foe", nextOf(foe));
   for (const side of [mine, foe]) up(side).now.fresh--;
@@ -504,6 +610,7 @@ const SAYS = {
   stock: ({ n }, name) => `${name} 蓄力了 ${n} 次！`,
   types: ({ type }, name) => `${name} 變成了${TYPE_LABELS[type]}屬性！`,
   ability: ({ ability }, name) => `${name} 的特性變成了 ${ABILITY_NAMES[ability]}！`,
+  trait: ({ ability }, name) => `${name} 的特性「${ABILITY_NAMES[ability]}」發動了！`,
   becomes: ({ mon }, name) => `${name} 變身成了 ${monLabel(mon.species)}！`,
   learns: ({ cause }, name) => `${name} 學會了 ${moveLabel(cause)}！`,
   center: (_, name) => `${name} 變得引人注目了！`,
@@ -523,7 +630,8 @@ const SAYS = {
 
 const CRITICAL = "擊中了要害！";
 const FAILS = { failed: () => "但是失敗了！", full: (name) => `${name} 的體力是滿的！`, immune: (_, name) => `對${name} 沒有效果……`,
-  guarded: (_, name) => `${name} 保護了自己！`, mist: (_, name) => `${name} 正受到白霧的保護！`, safeguard: (_, name) => `${name} 正受到神秘守護的保護！` };
+  guarded: (_, name) => `${name} 保護了自己！`, mist: (_, name) => `${name} 正受到白霧的保護！`, safeguard: (_, name) => `${name} 正受到神秘守護的保護！`,
+  trait: (name, other, { by, owner, ability }) => `${owner === by ? name : other} 的特性「${ABILITY_NAMES[ability]}」讓招式沒有效果！` };
 
 /**
  * `rounds` as the game shows them: beats in order, { kind, by, at, len, text, round, mine, foe }, times in ms. `mine` and
@@ -566,7 +674,7 @@ export function beatsOf({ rounds, won, out: before }, title, moveMs) {
     const used = `${nameOf(by)} 使出了 ${move == null ? "掙扎" : moveLabel(move)}！`;
     beat("move", missed || failed ? 700 : moveMs(round), used, { by, round });
     if (missed) { beat("miss", 900, "沒有打中！", { by }); continue; }
-    if (failed) { beat("miss", 900, FAILS[failed](nameOf(by), out[other] && nameOf(other)), { by }); continue; }
+    if (failed) { beat("miss", 900, FAILS[failed](nameOf(by), out[other] && nameOf(other), round), { by }); continue; }
     if (damage == null) continue; // what a status move does follows
     if (effect === 0) { beat("miss", 1100, `對${nameOf(other)} 沒有效果……`, { by }); continue; }
     out[other].hp = hp;

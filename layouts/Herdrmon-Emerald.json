@@ -7,6 +7,10 @@
     19
   ],
   "theme": "Herdrmon-Emerald",
+  "colors": {
+    "background": "#10241e00",
+    "canvas": "#18684000"
+  },
   "font": "Andale Mono",
   "ui_font": "JetBrains Mono",
   "terminal_padding": [
@@ -268,7 +272,7 @@
                   ]
                 }
               ],
-              "background": "#303030"
+              "background": "#10241e"
             }
           ],
           "min": 200

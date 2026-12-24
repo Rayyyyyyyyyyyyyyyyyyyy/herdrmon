@@ -727,6 +727,11 @@ function bake(source, badges) {
     manifest.mons[name] = bakeMon(name, iconPal);
     if (shouldReport(i + 1, species.length, 50)) progress.step("Pokémon", i + 1, species.length);
   }
+  if (ed.egg) {
+    const egg = png(ed.egg);
+    recolor(egg, pal(`graphics/pokemon/icon_palettes/icon_palette_${iconPal.egg}.pal`));
+    manifest.mons.egg = { icon: save("mons/egg-icon.png", bakeIconSheet(keyOut(egg))), iconCols: 2 };
+  }
   for (const [map, pool] of waterWild ?? []) {
     for (const { species } of pool.slots) {
       if (!Object.hasOwn(manifest.mons, species)) throw new Error(`missing water encounter sprite for ${map}: ${species}`);

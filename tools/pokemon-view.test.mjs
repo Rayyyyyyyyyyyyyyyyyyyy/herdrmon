@@ -48,7 +48,7 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
   const globals = {
     ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
-    towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species), clip: (v) => v, front: (_X, species) => div().child(species),
+    towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species ?? mon), clip: (v) => v, front: (_X, species) => div().child(species),
     effect: (_X, key, id) => div().id(id).child(key), renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
     roster: () => state.own, saveRoster: (next) => { state.own = next; }, shinyOdds: () => 0,
     music: { loadIndex: async () => null, sfx: (name) => state.sounds.push(name) },
@@ -350,6 +350,19 @@ test("an egg comes first, can be taken once, and the button says which room is m
   assert.ok(!full.can("hm-mon-egg"));
   assert.match(full.text(), /寶可夢已經有 420 隻，/);
   assert.doesNotMatch(full.text(), /隊伍滿了/);
+});
+
+test("an egg is a picture in all three tabs, or the word with older art", () => {
+  const egg = (id) => ({ ...Growth.makeMon({ id, species: "aron", level: 5, how: "egg", at: 0, shiny: true }, lcg(9)), egg: 20 });
+  const own = { ...withBox([]), team: ["1", "5"] }, all = { ...own, mons: { ...own.mons, 5: egg("5"), 6: egg("6") }, daycare: { ids: [], egg: egg("7") } };
+  const seen = (art) => {
+    const f = fixture({ own: all });
+    Object.assign(f.X.art.mons, art);
+    const show = (tab, id) => { f.click(`hm-mon-tab-${tab}`); return textOf(f.find(id)).trim().split(" ")[0]; };
+    return [show("team", "hm-mon-t-5"), show("bag", "hm-mon-b-6"), show("daycare", "hm-mon-found")];
+  };
+  assert.deepEqual(seen({ egg: { icon: "mons/egg-icon.png", iconCols: 2 } }), ["egg", "egg", "egg"]);
+  assert.deepEqual(seen({}), ["蛋", "蛋", "蛋"]);
 });
 
 test("a move's tooltip has its type, power, accuracy and text, also when one has to go", () => {

@@ -216,10 +216,10 @@ export default class Pokemon {
       .child(button("hm-mon-next", "▸", go(1), { on: this.page < pages - 1 }));
   }
 
-  /** A Pokémon's icon or an egg, `s` px per game pixel. */
+  /** A Pokémon's icon or an egg's, `s` px per game pixel; the word where the art was baked before eggs had one. */
   face(mon, id, s, hop = false) {
-    return mon.egg ? div().w(32 * s).h(32 * s).flex().items_center().justify_center().child(txt("蛋", { size: 10 * s, color: P.paper, shadow: P.line, scale: false }))
-      : icon(this.X, mon.species, hop, id, s, mon.shiny);
+    return mon.egg && !this.X.art.mons.egg ? div().w(32 * s).h(32 * s).flex().items_center().justify_center().child(txt("蛋", { size: 10 * s, color: P.paper, shadow: P.line, scale: false }))
+      : icon(this.X, mon.egg ? "egg" : mon.species, hop, id, s, mon.shiny);
   }
 
   /** The buttons that sort and filter the PC, for the 電腦 tab and the Day Care. */

@@ -41,7 +41,9 @@ export function partyMenu(X, own, size, { ids, pick = null, selected = null }) {
       .when(!!pick, (e) => e.cursor_pointer().on_click(pick(mon)));
     if (!mon) return lead ? el.w(w).h_full() : el.h(h);
     if (!pick) el.tooltip(ownTip(mon, onDuty(own, mon.id)));
-    const face = mon.egg ? small("蛋", P.paper, pick ? 24 : 13) : partnerIcon(X, mon, false, iconId, icon);
+    // The left column keeps the word, as does art baked before eggs had an icon.
+    const word = mon.egg && !(pick && X.art.mons.egg);
+    const face = word ? small("蛋", P.paper, pick ? 24 : 13) : partnerIcon(X, mon.egg ? "egg" : mon, false, iconId, icon);
     const name = txt(pick ? `${nameOf(mon)}${mon.shiny ? " ★" : ""}` : clip(nameOf(mon), lead ? 6 : 7), { size: 14, ...slotText(kind) });
     const level = (look) => mon.egg ? [] : [txt(pick ? `${genderMark(mon)} Lv${mon.level}` : `${mon.learn.length ? "!" : ""}Lv${mon.level}`, { size: 13, ...look })];
     const exp = () => mon.egg ? [] : [div().h(5).p(1).bg(G.slate).rounded(2).child(div().h_full().w(`${Math.round(100 * expRatio(mon))}%`).bg("#41cdff"))];
@@ -51,7 +53,7 @@ export function partyMenu(X, own, size, { ids, pick = null, selected = null }) {
         .child(div().relative().h(room).overflow_hidden().child(face)).child(div().relative().child(name))
         .child(div().relative().w_full().flex().flex_col().items_center().gap(6).children(level({ color: G.dark, shadow: P.paper })).children(exp().map((bar) => bar.w_full())).children(state))
       : el.h(h).flex().items_center().gap(5).pl(3).pr(6)
-        .child(div().relative().w(room[0]).h(room[1]).flex_none().overflow_hidden().child(div().mt(mon.egg ? 3 : -3).child(face)))
+        .child(div().relative().w(room[0]).h(room[1]).flex_none().overflow_hidden().child(div().mt(word ? 3 : -3).child(face)))
         .child(div().relative().flex_1().min_w(0).flex().flex_col().gap(1)
           .child(div().flex().justify_between().child(name).children(level(slotText(kind)))).children(exp()).children(state));
   };

@@ -5,6 +5,11 @@ import { GROWTH, MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { LEADERS, MOVE_STATS, ROAD_WILD, TYPE_CHART } from "../mods/herdrmon/editions/battle-data.js";
 import { monTypes, POKEDEX } from "../mods/herdrmon/editions/pokedex.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
+import * as B from "../mods/herdrmon/battle.js";
+import * as G from "../mods/herdrmon/growth.js";
+import * as L from "../mods/herdrmon/league.js";
+import * as R from "../mods/herdrmon/roster.js";
+import { lcg, winRate } from "./battle-balance.mjs";
 
 const stats = (move) => MOVE_STATS[MOVES.indexOf(move)];
 
@@ -26,4 +31,81 @@ test("battle data matches Emerald, and saved move indexes still name the same mo
   for (const { party } of LEADERS) for (const { species, moves } of party) assert.ok(GROWTH[species] && moves.length && moves.every((move) => MOVES[move]), species);
   assert.deepEqual(Object.keys(ROAD_WILD).sort(), emerald.towns.map(({ route }) => route).sort());
   assert.deepEqual(ROAD_WILD.route101, ["wurmple", "poochyena", "zigzagoon"]);
+});
+
+const mon = (species, level, moves, extra = {}) => ({ species, level, moves: moves.map((move) => MOVES.indexOf(move)), pid: 0, ivs: Array(6).fill(31), evs: Array(6).fill(0), ...extra });
+
+test("damage, types, speed and accuracy follow Gen 3", () => {
+  // Lv 100 Charizard, Sp. Atk 317, on Venusaur, Sp. Def 236 and 301 HP: 109 × 1.5 same type × 2 = 326 at the highest roll.
+  const charizard = mon("charizard", 100, ["slash", "flamethrower"], { evs: [0, 0, 0, 0, 252, 0] });
+  const venusaur = mon("venusaur", 100, ["razor_leaf"]), [spa, spd] = [G.statsOf(charizard)[4], G.statsOf(venusaur)[5]];
+  assert.deepEqual([spa, spd], [317, 236]);
+  const roll = (n) => () => n, [hit] = B.fight([charizard], [{ ...venusaur, evs: [252, 0, 0, 0, 0, 0] }], roll(0)).rounds;
+  assert.deepEqual([hit.by, MOVES[hit.move], hit.damage, hit.effect, hit.hp, hit.maxHp, hit.fainted], ["mine", "flamethrower", Math.floor(326 * 0.85), 2, 364 - 277, 364, false]);
+  const quake = mon("groudon", 50, ["earthquake", "scratch"]), bird = mon("pidgeot", 50, ["growl"]);
+  const rounds = B.fight([quake], [bird], roll(0)).rounds, ours = rounds.filter(({ by }) => by === "mine"), theirs = rounds.filter(({ by }) => by === "foe");
+  assert.equal(rounds[0].by, "foe", "the faster one goes first");
+  assert.ok(ours.every(({ move }) => MOVES[move] === "scratch"), "Ground does nothing to a bird");
+  assert.ok(theirs.length && theirs.every(({ move, damage }) => move === null && damage > 0), "Struggle, when it knows nothing useful");
+  const wild = B.fight([mon("machamp", 50, ["dynamic_punch"])], [mon("snorlax", 50, ["growl"])], lcg(3)).rounds.filter(({ by }) => by === "mine");
+  assert.ok(wild.some(({ missed, damage }) => missed && damage === 0) && wild.some(({ missed }) => !missed));
+});
+
+test("a fight goes in order to the last one standing, always ends, and changes nobody", () => {
+  const mine = [{ ...mon("zubat", 5, ["leech_life"]), egg: 3 }, mon("magikarp", 5, ["splash"]), mon("mewtwo", 70, ["psychic"])], foes = [mon("geodude", 12, ["tackle"]), mon("nosepass", 15, ["rock_throw"])];
+  const before = JSON.stringify([mine, foes]), { won, rounds } = B.fight(mine, foes, lcg(1));
+  assert.equal(JSON.stringify([mine, foes]), before);
+  assert.ok(won && rounds.every(({ by, species }) => by === "foe" || species !== "zubat"), "eggs stay out");
+  assert.deepEqual(rounds.filter(({ fainted }) => fainted).map(({ target }) => target), ["magikarp", "geodude", "nosepass"]);
+  const hp = {};
+  for (const { by, targetSlot, hp: left, maxHp, damage } of rounds) { const key = `${by}${targetSlot}`; assert.equal(left, (hp[key] ?? maxHp) - damage); hp[key] = left; }
+  assert.equal(B.fight([mon("magikarp", 5, ["splash"])], [mon("milotic", 60, ["surf"])], lcg(1)).won, false);
+  assert.deepEqual(B.fight([], foes, lcg(1)), { won: false, rounds: [] });
+  const stall = B.fight([mon("shuckle", 100, ["growl"])], [mon("shuckle", 100, ["growl"], { evs: [255, 0, 255, 0, 0, 0] })], () => 1);
+  assert.ok(stall.rounds.length <= 2 * B.TURN_CAP && !stall.won);
+});
+
+const START = Date.UTC(2026, 11, 24), env = (seed = 1) => ({ at: START, hour: 15, rand16: lcg(seed) });
+const own = (level, extra = {}) => { // an old save, without a gym
+  const { gym, ...old } = R.chooseStarter(R.readRoster(null), "mudkip", { at: 0, rand16: lcg(3) });
+  const lead = G.makeMon({ id: "1", species: level > 35 ? "swampert" : "mudkip", level, how: "starter", at: 0 }, lcg(4));
+  return R.readRoster({ ...old, mons: { 1: lead }, ...extra });
+};
+const badges = (n) => ({ gym: { badges: Object.fromEntries(L.LEAGUE.slice(0, n).map(({ key }) => [key, 1])), rest: false } });
+const task = (roster) => ["working", "done"].reduce((r, status) => R.settle(r, [{ key: "a:1", role: "main", status, fainted: false,
+  foe: () => ({ species: "zigzagoon", shiny: false, ball: "poke" }) }], { ...env(), shiny: () => false, reachable: () => true }).roster, roster);
+
+test("leaders come one after another, each badge is won once, and pays EXP and a prize", () => {
+  const start = own(60);
+  assert.deepEqual([L.leaderBlock(start, "roxanne"), L.leaderBlock(start, "brawly")], [null, "locked"]);
+  assert.equal(L.challenge(start, "brawly", env()).roster, start);
+  const { roster, battle } = L.challenge(start, "roxanne", env());
+  assert.ok(battle.won && battle.rounds.length >= 3);
+  assert.deepEqual([roster.gym, L.badgeCount(roster), roster.items], [{ badges: { roxanne: START }, rest: false }, 1, L.LEAGUE[0].items]);
+  const gained = L.LEAGUE[0].party.reduce((n, { species, level }) => n + Math.floor(Math.floor(GROWTH[species].exp * level / 7) * 1.5), 0);
+  assert.equal(roster.mons[1].exp - start.mons[1].exp, gained, "half as much again as in the wild");
+  assert.equal(L.challenge(roster, "roxanne", env()).roster, roster, "once");
+  assert.deepEqual([L.leaderBlock(roster, "roxanne"), L.leaderBlock(roster, "brawly"), L.nextLeader(roster).key], ["won", null, "brawly"]);
+  assert.deepEqual(R.readRoster(JSON.parse(JSON.stringify(roster))), roster, "state survives a save");
+  const strong = { mons: { 1: { ...own(60).mons[1], level: 100, exp: G.expAt("swampert", 100) } } };
+  const balls = (n) => { const r = L.challenge(own(60, { ...badges(n), ...strong }), L.LEAGUE[n].key, env(9)); return r.battle.won && (r.roster.items.master_ball ?? 0); };
+  assert.deepEqual([6, 7, 8].map(balls), [0, 1, 0], "the eighth Badge brings a Master Ball");
+  let last;
+  for (let seed = 1; !last?.battle.won; seed++) last = L.challenge(own(60, { ...badges(12), ...strong,
+    mons: Object.fromEntries([1, 2, 3, 4, 5, 6].map((id) => [id, { ...strong.mons[1], id: String(id) }])), team: ["1", "2", "3", "4", "5", "6"] }), "wallace", env(seed));
+  assert.deepEqual([last.roster.items.master_ball, L.nextLeader(last.roster)], [1, undefined], "so does the Champion");
+});
+
+test("after a loss the party rests until a task is done", () => {
+  const start = own(5), { roster, battle } = L.challenge(start, "roxanne", env());
+  assert.equal(battle.won, false);
+  assert.deepEqual([roster.gym, roster.mons, roster.items], [{ badges: {}, rest: true }, start.mons, {}]);
+  assert.equal(L.leaderBlock(roster, "roxanne"), "rest");
+  assert.equal(L.challenge(roster, "roxanne", env()).roster, roster);
+  assert.equal(L.leaderBlock(task(roster), "roxanne"), null);
+});
+
+test("a fair party has a real fight with Roxanne; levels decide it", () => {
+  const [low, fair, high] = [-5, 0, 15].map((by) => winRate(L.LEAGUE[0], by, 600));
+  assert.ok(fair >= 0.4 && fair <= 0.95 && low < fair - 0.3 && high > 0.97, `${low} ${fair} ${high}`);
 });

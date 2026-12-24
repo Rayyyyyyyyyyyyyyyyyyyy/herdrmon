@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import * as Battle from "../mods/herdrmon/battle.js";
+import * as League from "../mods/herdrmon/league.js";
 import * as Balls from "../mods/herdrmon/balls.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as Roster from "../mods/herdrmon/roster.js";
@@ -33,7 +35,7 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Balls, ...Growth, ...Scenes, ...Roster, ...Dex, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -123,4 +125,47 @@ test("Master Balls show beside each foe while you have one, and milestones are c
   f.click("hm-mon-master-9");
   assert.match(f.text(), /抓到了/);
   assert.ok(f.state.own.dex.caught.mewtwo && !f.state.own.items.master_ball);
+});
+
+/** Run the timers of a playing view, `ms` apart, until none is left. */
+const play = (f, ms, seen = () => {}) => {
+  for (let i = 0; f.state.timers.length && i < 999; i++) { f.state.now += ms; f.state.timers.splice(0).forEach((fn) => fn({ notify() {}, timer: { after: (_ms, next) => f.state.timers.push(next) } })); seen(); }
+};
+const strong = (level) => {
+  const own = withBox([]), lead = Growth.makeMon({ id: "1", species: "swampert", level, how: "starter", at: 0 }, lcg(4));
+  return { ...own, mons: { 1: lead } };
+};
+
+test("a Gym battle is saved on the press, plays back one attack at a time, and can be skipped", () => {
+  const f = fixture({ own: strong(60), animate: true });
+  f.click("hm-mon-tab-gym");
+  assert.match(f.text(), /徽章 0 \/ 8.*Roxanne RUSTBORO CITY · 第 1 枚徽章.*要先打贏 Roxanne.*Wallace EVER GRANDE CITY · 冠軍/);
+  assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
+  f.click("hm-mon-challenge-roxanne");
+  assert.ok(f.state.own.gym.badges.roxanne, "saved already");
+  assert.match(f.text(), /挑戰 Roxanne.*Swampert.*VS.*Geodude Lv 12.*使用/);
+  assert.ok(f.find("hm-mon-hp-mine") && !f.find("hm-mon-gym-roxanne"));
+  let frames = 0;
+  play(f, 500, () => { if (f.find("hm-mon-hp-foe")) frames++; });
+  assert.ok(frames >= 2);
+  assert.match(f.text(), /打贏了 Roxanne！得到.*徽章 1 \/ 8.*已取得徽章/);
+  const saved = f.state.own;
+  f.click("hm-mon-challenge-brawly");
+  f.click("hm-mon-skip");
+  assert.match(f.text(), /打贏了 Brawly.*徽章 2 \/ 8/);
+  play(f, 500);
+  assert.equal(Object.keys(f.state.own.gym.badges).length, 2);
+  assert.notEqual(f.state.own, saved);
+});
+
+test("without animations a Gym battle shows its result at once, and a loss says when to come back", () => {
+  const f = fixture({ own: strong(5) });
+  f.click("hm-mon-tab-gym");
+  f.click("hm-mon-challenge-roxanne");
+  assert.match(f.text(), /挑戰 Roxanne 輸了.*完成任一個任務後才能再挑戰/);
+  assert.ok(!f.can("hm-mon-challenge-roxanne"));
+  const demo = fixture({ demo: true, own: strong(60) });
+  demo.click("hm-mon-tab-gym");
+  demo.click("hm-mon-challenge-roxanne");
+  assert.deepEqual(demo.state.own.gym.badges, {});
 });

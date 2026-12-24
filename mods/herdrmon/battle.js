@@ -1,0 +1,73 @@
+// A trainer battle by Gen 3's damage rules, worked out at once: the caller saves the result and
+// replays `rounds`. Pure, and it leaves the Pokémon it is given untouched.
+// shortcut: no stat changes, status, abilities, weather or held items, and multi-hit moves hit once; add
+// them here when a leader's strategy has to matter.
+import { statsOf } from "./growth.js";
+import { MOVE_STATS, TYPE_CHART } from "./editions/battle-data.js";
+import { monTypes } from "./editions/pokedex.js";
+
+export const TURN_CAP = 200;
+const PHYSICAL = new Set(["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel"]);
+const STRUGGLE = { move: null, type: null, power: 50, accuracy: 0 }; // when nothing it knows does damage
+const f = Math.floor;
+
+const effectOn = (type, target) => target.types.reduce((by, other) => by * (TYPE_CHART[type]?.[other] ?? 1), 1);
+
+function damageOf(user, target, { type, power }, roll) {
+  const physical = !type || PHYSICAL.has(type), attack = user.stats[physical ? 1 : 4], defense = target.stats[physical ? 2 : 5];
+  const base = f(f(f(2 * user.mon.level / 5 + 2) * power * attack / defense) / 50) + 2;
+  const effect = effectOn(type, target);
+  return effect && Math.max(1, f(f(f(base * (user.types.includes(type) ? 1.5 : 1)) * effect) * roll / 100));
+}
+
+/** The move that does the most on average. */
+function choose(user, target) {
+  let best = STRUGGLE, most = 0;
+  for (const move of user.mon.moves) {
+    const [type, power, accuracy] = MOVE_STATS[move] ?? [];
+    const mean = power ? damageOf(user, target, { type, power }, 100) * (accuracy || 100) : 0;
+    if (mean > most) { best = { move, type, power, accuracy }; most = mean; }
+  }
+  return best;
+}
+
+/**
+ * `mine` against `foes`, each in order, the next one in when one faints; eggs stay out. Returns
+ * { won, rounds }, one entry per attack: { by: "mine" | "foe", species, slot, move, damage, effect, missed,
+ * target, targetSlot, hp, maxHp, fainted }. `move` is null for Struggle; slots index the lists given; hp is
+ * the target's after the hit.
+ */
+export function fight(mine, foes, rand16) {
+  const side = (by, list) => ({ by, left: list.flatMap((mon, slot) => {
+    if (mon.egg) return [];
+    const stats = statsOf(mon);
+    return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0] }];
+  }) });
+  const a = side("mine", mine), b = side("foe", foes), rounds = [];
+  const attack = (from, to) => {
+    const user = from.left[0], target = to.left[0], { move, type, power, accuracy } = choose(user, target);
+    const missed = accuracy > 0 && rand16() % 100 >= accuracy;
+    const damage = missed ? 0 : Math.min(target.hp, damageOf(user, target, { type, power }, 85 + rand16() % 16));
+    target.hp -= damage;
+    rounds.push({ by: from.by, species: user.mon.species, slot: user.slot, move, damage, effect: effectOn(type, target), missed,
+      target: target.mon.species, targetSlot: target.slot, hp: target.hp, maxHp: target.stats[0], fainted: target.hp === 0 });
+    if (target.hp === 0) to.left.shift();
+    return target.hp > 0;
+  };
+  for (let turn = 0; turn < TURN_CAP && a.left.length && b.left.length; turn++) {
+    const lead = a.left[0].stats[3] - b.left[0].stats[3], first = (lead || (rand16() & 1) - 0.5) > 0;
+    const [quick, slow] = first ? [a, b] : [b, a];
+    if (attack(quick, slow)) attack(slow, quick);
+  }
+  return { won: a.left.length > 0 && !b.left.length, rounds };
+}
+
+/** Who faces whom at rounds[i], once that attack has landed: { mine, foe }, each { mon, hp, maxHp }. */
+export function sceneAt({ rounds, mine, foes }, i) {
+  const now = rounds[i], side = (by, list) => {
+    const slot = now.by === by ? now.slot : now.targetSlot, maxHp = statsOf(list[slot])[0];
+    const hit = rounds.slice(0, i + 1).filter((other) => other.by !== by && other.targetSlot === slot).at(-1);
+    return { mon: list[slot], hp: hit?.hp ?? maxHp, maxHp };
+  };
+  return { mine: side("mine", mine), foe: side("foe", foes) };
+}

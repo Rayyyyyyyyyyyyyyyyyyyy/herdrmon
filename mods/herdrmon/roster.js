@@ -59,7 +59,7 @@ export function readRoster(raw) {
     daycare: { ids: (raw.daycare?.ids ?? []).filter(known), egg: raw.daycare?.egg ?? null },
     duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
     wild: raw.wild ?? [], log: raw.log ?? [], logged: raw.logged ?? 0,
-    prizes: raw.prizes ?? [],
+    prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false },
   };
 }
 export const hasRoster = (roster) => Object.keys(roster.mons).length > 0;
@@ -88,8 +88,8 @@ export const dutyMon = (roster, key) => {
 };
 export const nameOf = (mon) => mon.egg ? "蛋" : monLabel(mon.species);
 
-const edit = (roster, change) => { const next = JSON.parse(JSON.stringify(roster)); return change(next) === false ? roster : next; };
-const say = (r, text, at) => { r.log = [...r.log, { n: ++r.logged, text, at }].slice(-LOG_SIZE); };
+export const edit = (roster, change) => { const next = JSON.parse(JSON.stringify(roster)); return change(next) === false ? roster : next; };
+export const say = (r, text, at) => { r.log = [...r.log, { n: ++r.logged, text, at }].slice(-LOG_SIZE); };
 const caught = (r, species, at) => { r.dex.seen[species] ??= at; r.dex.caught[species] ??= at; };
 /** A new party member; callers make sure there is room. */
 function add(r, mon, at) {
@@ -134,20 +134,22 @@ export const cancelMonEvolution = (roster, id) => edit(roster, (r) => record(r.m
 
 // ---- one finished task = one battle and 256 steps ------------------------------------------------
 
+/** `mon` beat a foe worth `exp`: levels, moves and evolutions follow, for the party too. */
+export function reward(r, mon, species, exp, env, ctx) {
+  const share = (m, amount) => {
+    trainEvs(m, species);
+    afterLevels(r, m, gainExp(m, Math.max(1, amount) * (m.item === "lucky_egg" ? 1.5 : 1)), env, ctx);
+  };
+  share(mon, exp);
+  // The party grows together: the others get half, or all of it with an EXP Share.
+  const others = r.team.includes(mon.id) ? r.team.map((id) => r.mons[id]).filter((m) => m !== mon && !m.egg) : [];
+  for (const m of others) share(m, m.item === "exp_share" ? exp : Math.floor(exp / 2));
+}
+
 function battle(r, mon, foe, env, ctx) {
   const wildLevel = foe.level ?? foeLevel(mon?.level ?? 5, env.rand16());
   r.dex.seen[foe.species] ??= env.at;
-  if (mon) {
-    const exp = battleExp(foe.species, wildLevel);
-    const share = (m, amount) => {
-      trainEvs(m, foe.species);
-      afterLevels(r, m, gainExp(m, Math.max(1, amount) * (m.item === "lucky_egg" ? 1.5 : 1)), env, ctx);
-    };
-    share(mon, exp);
-    // The party grows together: the others get half, or all of it with an EXP Share.
-    const others = r.team.includes(mon.id) ? r.team.map((id) => r.mons[id]).filter((m) => m !== mon && !m.egg) : [];
-    for (const m of others) share(m, m.item === "exp_share" ? exp : Math.floor(exp / 2));
-  }
+  if (mon) reward(r, mon, foe.species, battleExp(foe.species, wildLevel), env, ctx);
   // A species you already have only waits now and then, so the list doesn't fill with Zigzagoon.
   if (foe.stays || foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0) {
     r.wild.push({ id: String(r.nextId++), species: foe.species, level: wildLevel, shiny: !!foe.shiny, ball: foe.ball, at: env.at });
@@ -241,6 +243,7 @@ export function settle(roster, actors, env) {
       if (finished) {
         battle(r, r.mons[duty.mon] ?? null, actor.foe(), env, ctx);
         walk(r, env);
+        r.gym.rest = false;
       }
     }
   });
@@ -369,7 +372,7 @@ export const decideMove = (roster, id, slot) => edit(roster, (r) => {
   if (slot != null) mon.moves[slot] = move;
 });
 
-const gain = (r, items) => { for (const [key, n] of Object.entries(items)) r.items[key] = (r.items[key] ?? 0) + n; };
+export const gain = (r, items) => { for (const [key, n] of Object.entries(items)) r.items[key] = (r.items[key] ?? 0) + n; };
 export const caughtCount = (roster) => Object.keys(roster.dex.caught).length;
 /** The first milestone you haven't collected, reached or not; null when all are. */
 export const nextMilestone = (roster) => MILESTONES.find(({ need }) => !roster.prizes.includes(need)) ?? null;

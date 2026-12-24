@@ -121,6 +121,8 @@ export function assertRequiredMapWalks(manifest, edition = ed) {
 
 // Every move's animation as tools/move-films recorded it, and the pictures it needs.
 export const readFilms = () => JSON.parse(gunzipSync(readFileSync(new URL("./emerald-films.json.gz", import.meta.url))));
+// Rayquaza's cutscene as tools/ray-scene recorded it (see lib/ray-scene.mjs).
+export const readRayScene = () => JSON.parse(gunzipSync(readFileSync(new URL("./emerald-ray-scene.json.gz", import.meta.url))));
 const films = readFilms(), ANIMS = "graphics/battle_anims";
 const LEAGUE_ART = { ...Object.fromEntries(["roxanne", "brawly", "wattson", "flannery", "norman", "winona", "tate_and_liza", "juan"].map((key) => [key, `leader_${key}`])),
   ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake"].map((key) => [key, `elite_four_${key}`])), wallace: "champion_wallace" };

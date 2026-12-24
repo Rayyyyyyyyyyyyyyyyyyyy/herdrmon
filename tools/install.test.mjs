@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import emerald, { encounterMapOf, readWaterWild } from "./editions/emerald.mjs";
-import { blank, crop, decode, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
+import emerald, { encounterMapOf, readRayScene, readWaterWild } from "./editions/emerald.mjs";
+import { blank, crop, decode, encodeIndexed, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
+import { VIEW, drawScene, rgbOf } from "./lib/ray-scene.mjs";
 import { isWaterMon } from "../mods/herdrmon/editions/pokedex.js";
 import { walkerCols, walkerFrames } from "../mods/herdrmon/walker-frames.js";
 import { STORY } from "../mods/herdrmon/story.js";
@@ -345,6 +346,34 @@ test("local Emerald bake keeps Surf connected to dry land without changing event
     }
     assert.equal(Buffer.compare(crop(baked, 0, 0, rgba.w, rgba.h).data, rgba.data), 0);
   }
+});
+
+test("the Rayquaza cutscene's recording names pictures and holds none of them", () => {
+  const { pics, scenes } = readRayScene();
+  assert.deepEqual(scenes.map((frames) => frames.length), [126, 159, 146, 173, 60, 331], "every third frame of six scenes");
+  for (const spec of pics) assert.match(spec, /^graphics\/rayquaza_scene\/scene_\d\/\w+\.(png:(4bpp|8bpp|colors)|pal:colors|bin:map)$/);
+  for (const frames of scenes) {
+    const loads = frames.flatMap(({ v = [] }) => v), colors = frames.flatMap(({ c = [] }) => c);
+    assert.ok(loads.length <= 12, "whole pictures, not a tilemap spelled out in pieces");
+    for (const [, pic] of [...loads, ...colors]) assert.ok(pic === -1 || pics[pic]);
+  }
+});
+
+test("a recorded frame is drawn from its pictures: backgrounds, sprites, fades, and registers that change by line", () => {
+  const RED = [255, 0, 0], BLUE = [0, 0, 255], GREEN = [0, 255, 0];
+  // Tile 1: its left half is colour 1, the rest colour 2.
+  const files = { "tiles.png": encodeIndexed({ w: 16, h: 8, index: Uint8Array.from({ length: 128 }, (_, i) => i % 16 < 8 ? 0 : i % 16 < 12 ? 1 : 2), palette: [GREEN, RED, BLUE] }),
+    "map.bin": Buffer.from(Uint16Array.from({ length: 1024 }, () => 1 | 0x400).buffer) };
+  const split = Array.from({ length: VIEW.h }, (_, line) => line < 50 ? 0 : 4), sprite = [VIEW.top, 0, 1];
+  const [first, dark, gone] = [...drawScene({ pics: ["tiles.png:4bpp", "map.bin:map", "tiles.png:colors"], scenes: [[
+    { r: [[0, 0x1100], [4, 31 << 8], [8, split]], v: [[0, 0, 0, 32], [0x7c00, 1, 0, 1024], [0x8000, 0, 0, 32]], c: [[0, 2, 0, 3, 0, 0], [256, 2, 0, 3, 0, 0]], o: [[0, ...sprite]] },
+    { c: [[0, 2, 0, 3, 0, 8]] }, { r: [[0, 0]] },
+  ]] }, 0, (file) => files[file])].map((view) => (x, y) => rgbOf(view[y * VIEW.w + x]));
+  assert.deepEqual([first(0, 0), first(7, 0)], [RED, BLUE], "the sprite in front");
+  assert.deepEqual([first(8, 0), first(15, 0)], [BLUE, RED], "the background, its tiles mirrored");
+  assert.deepEqual([first(8, 49), first(8, 50)], [BLUE, RED], "moved by half a tile from line 50 on");
+  assert.deepEqual([dark(0, 0), dark(15, 0)], [RED, [123, 0, 0]], "the background fades, the sprite does not");
+  assert.deepEqual(gone(0, 0), [0, 123, 0], "nothing but the backdrop");
 });
 
 test("white silhouette RGB changes only on visible pixels and preserves every alpha", () => {

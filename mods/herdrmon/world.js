@@ -59,6 +59,7 @@ const SWIMMER_ARRIVAL_MS = 480;
 const DOOR_FADE_MS = 260;
 const DOOR_RUN_DELAY_MS = 120;
 const FILM_AHEAD = 20; // pictures of the cutscene read before they are on: a second's worth
+const FILM_HELD_MS = 500; // a double-click on 好 mustn't skip the cutscene, which never plays again
 const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
@@ -1458,7 +1459,11 @@ export default class World {
       return null;
     }
     const zoom = Number(settings()?.zoom ?? 1) || 1, vw = this.size.width / zoom, vh = this.size.height / zoom, s = Math.min(vw / w, vh / h);
-    const skip = (_e, cx) => { this.endFilm(); cx.notify(); };
+    const skip = (_e, cx) => {
+      if (Date.now() - film.at < FILM_HELD_MS) return;
+      this.endFilm();
+      cx.notify();
+    };
     return div().id("hm-world").relative().size_full().overflow_hidden().bg("#000000").cursor_pointer().on_click(skip)
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .children(readAhead(this.X, frames.slice(at + 1, at + 1 + FILM_AHEAD).map(file)))

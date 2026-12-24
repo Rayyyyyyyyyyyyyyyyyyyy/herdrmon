@@ -856,8 +856,13 @@ test("the cutscene reads its pictures a little ahead, not all at once", () => {
 test("the cutscene ends at a click, in another space, with the World hidden, and when an agent starts to wait", () => {
   for (const id of ["hm-world", "hm-film-skip"]) {
     const f = afterSky();
+    f.state.now = 10499;
     f.id(id).props.on_click(null, f.cx);
-    f.render(f.world, 10050);
+    f.render(f.world);
+    assert.ok(f.playing(), "the second press of a double-click on 好 doesn't end it");
+    f.state.now = 10500;
+    f.id(id).props.on_click(null, f.cx);
+    f.render(f.world);
     f.back();
   }
   const moved = afterSky();

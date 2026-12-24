@@ -8,8 +8,8 @@ import { P, front, icon, txt, uiFont, uiSz, upper } from "./kit.js";
 import { roster, saveRoster, shinyOdds } from "./model.js";
 import { monLabel } from "./editions/pokedex.js";
 import {
-  ITEMS, ROSTER_CAP, TEAM_SIZE, applyItem, bagOf, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, moveUp, nameOf,
-  onDuty, readRoster, release, takeEgg, takeItem, toBag, toDaycare, toTeam,
+  ITEMS, ROSTER_CAP, TEAM_SIZE, applyItem, bagOf, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, midTask, moveUp, nameOf,
+  onDuty, readRoster, release, swapIn, takeEgg, takeItem, toBag, toDaycare, toTeam,
 } from "./roster.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
@@ -174,13 +174,18 @@ export default class Pokemon {
     const inTeam = own.team.includes(mon.id), boarded = own.daycare.ids.includes(mon.id), out = onDuty(own, mon.id);
     const actions = div().flex().flex_wrap().gap(5)
       .when(inTeam, (e) => e.child(act("up", "往前排", moveUp, { on: own.team[0] !== mon.id }))
-        .child(act("bag", "放進背包", toBag, { on: !out, tip: out ? "上場中，等 session 結束再換" : null })))
+        .child(act("bag", "放進背包", toBag, { on: !out, tip: out ? "上場中，請到背包選一隻來替換牠" : null })))
       .when(!inTeam && !boarded, (e) => e.child(act("team", "加入隊伍", toTeam, { on: !out && own.team.length < TEAM_SIZE }))
         .when(!mon.egg, (e2) => e2.child(act("care", "寄放", toDaycare, { on: !out && own.daycare.ids.length < 2 })))
         .child(button("hm-mon-a-free", this.releasing === mon.id ? "確定野放？無法復原" : "野放", (_e, cx) => {
           if (this.releasing === mon.id) this.save(release(this.own, mon.id), cx);
           else { this.releasing = mon.id; cx.notify(); }
         }, { on: !out, danger: true })))
+      .when(!inTeam && !boarded, (e) => e.child(label("替換隊伍中的：", { size: 11 }).w_full()).children(own.team.map((id) => {
+        const busy = midTask(own, id), other = own.mons[id];
+        return act(`swap-${id}`, other.egg ? "蛋" : `${nameOf(other)} Lv ${other.level}`, (r, inId) => swapIn(r, inId, id),
+          { on: !out && !busy, tip: out ? "這隻正在上場，不能換進隊伍" : busy ? "任務進行中，完成後才能替換" : null });
+      })))
       .when(boarded, (e) => e.child(act("back", "領回背包", fromDaycare)));
     if (mon.egg) return box.child(txt("蛋", { size: 17, color: P.paper, shadow: P.line })).child(label(`帶在隊伍裡再完成 ${mon.egg} 個任務就會孵化。`)).child(actions);
 

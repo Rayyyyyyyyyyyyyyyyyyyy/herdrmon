@@ -172,6 +172,25 @@ test("the player's edits refuse what would lose or misplace a Pokémon", () => {
   assert.equal(Object.keys(R.release(own, "2").mons).length, 1);
 });
 
+test("a bag Pokémon takes a party member's place and session, but never in the middle of a task", () => {
+  const base = starter();
+  const own = { ...base, mons: { ...base.mons, 2: mon("ralts", 5, { id: "2" }), 3: mon("zubat", 5, { id: "3", egg: 4 }) } };
+  assert.deepEqual(R.swapIn(own, "2", "1").team, ["2"], "even the only one");
+  const idle = step(own, [actor("a:t1", "idle")]), swapped = R.swapIn(idle, "2", "1");
+  assert.equal(R.dutyMon(swapped, "a:t1").id, "2");
+  assert.deepEqual(R.bagOf(swapped).map((m) => m.id), ["1", "3"]);
+  const busy = step(own, [actor("a:t1", "working")]);
+  assert.equal(R.swapIn(busy, "2", "1"), busy);
+  assert.equal(R.swapIn(own, "3", "1"), own, "an egg can't be the whole party");
+  const pair = { ...idle, mons: { ...idle.mons, 4: mon("abra", 5, { id: "4" }) }, team: ["1", "4"] };
+  assert.equal(R.swapIn(pair, "3", "1"), pair, "an egg can't take a session");
+  assert.deepEqual(R.swapIn(pair, "3", "4").team, ["1", "3"]);
+  const lent = step(own, [actor("s:t2", "idle", { role: "sub" })]);
+  assert.equal(R.swapIn(lent, "2", "1"), lent, "a sub-agent has it");
+  const boarded = R.toDaycare(own, "2");
+  assert.equal(R.swapIn(boarded, "2", "1"), boarded);
+});
+
 test("items: stones, candy, vitamins, held items, and nothing is spent without effect", () => {
   const at = { at: START, hour: 15 };
   let own = { ...starter(), nextId: 4, items: { rare_candy: 1, protein: 11, water_stone: 1, link_cable: 1, metal_coat: 1, everstone: 1 } };

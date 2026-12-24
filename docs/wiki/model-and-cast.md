@@ -51,6 +51,8 @@ Pokémon belong to the player and sessions only borrow them.
 - Agents take the first free party member, sub-agents the longest-rested bag member. `mon: null` is a
   rental: level 5, never grows, replaced between tasks once a mon is free. A duty ends 10 s after its
   actor disappears, and never while its machine is unreachable.
+- `swapIn()` puts a bag mon in a party member's place and hands over its session. It is refused while
+  that session is working (the task pays whoever started it), or when the bag mon is itself on duty.
 - `working → done | idle` pays once (the flag is saved, so a reload can't repeat it): EXP and effort
   from the encounter in `rolls.wild`, one catch attempt with the model's ball (1 in 8 for a species
   already caught), 1 in 4 for an item, and 256 steps for friendship, eggs, Day Care and Pokérus.

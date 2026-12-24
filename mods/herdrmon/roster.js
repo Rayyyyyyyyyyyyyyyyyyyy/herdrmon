@@ -237,6 +237,16 @@ export const toTeam = (roster, id) => edit(roster, (r) => {
   if (!movable(r, id) || r.team.includes(id) || r.daycare.ids.includes(id) || r.team.length >= TEAM_SIZE) return false;
   r.team.push(id);
 });
+export const midTask = (roster, id) => Object.values(roster.duty).some((duty) => duty.mon === id && duty.working);
+/** Put `id` from the bag in `outId`'s place, session included. Between tasks only: a task pays whoever started it. */
+export const swapIn = (roster, id, outId) => edit(roster, (r) => {
+  const slot = r.team.indexOf(outId);
+  if (slot < 0 || !movable(r, id) || r.team.includes(id) || r.daycare.ids.includes(id) || midTask(r, outId)) return false;
+  // An egg can't take over a session, nor the place of the last Pokémon that can fight.
+  if (r.mons[id].egg && (onDuty(r, outId) || !r.team.some((other) => other !== outId && !r.mons[other].egg))) return false;
+  r.team[slot] = id;
+  for (const duty of Object.values(r.duty)) if (duty.mon === outId) duty.mon = id;
+});
 export const moveUp = (roster, id) => edit(roster, (r) => {
   const i = r.team.indexOf(id);
   if (i < 1) return false;

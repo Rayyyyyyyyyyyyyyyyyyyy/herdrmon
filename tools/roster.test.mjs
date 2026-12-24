@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as G from "../mods/herdrmon/growth.js";
+import { LEAGUE } from "../mods/herdrmon/league.js";
 import * as R from "../mods/herdrmon/roster.js";
 import * as Story from "../mods/herdrmon/story.js";
 import { readFileSync } from "node:fs";
@@ -602,6 +603,13 @@ test("the story says the lines of docs/story-lines.md, word for word and in orde
   assert.equal(expected.length, 15);
   assert.deepEqual(Story.STORY.map(({ name, text }) => [name, text]), expected);
   assert.equal(new Set(Story.STORY.map(({ id }) => id)).size, 15);
+});
+
+test("each of the 13 in the League has the lines of docs/story-lines.md, word for word", () => {
+  const table = readFileSync(new URL("../docs/story-lines.md", import.meta.url), "utf8").split("## 道館、四天王與冠軍")[1];
+  const rows = [...table.matchAll(/^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)].slice(1).map(([, name, ...lines]) => [name, ...lines.map((text) => text.replaceAll("／", "\n"))]);
+  assert.equal(rows.length, 13);
+  assert.deepEqual(LEAGUE.map(({ key, name }) => [name, Story.LEAGUE_LINES[key]?.before, Story.LEAGUE_LINES[key]?.after]), rows);
 });
 
 test("the story waits for a starter and for Badges, survives a save, and only the next event can be finished", () => {

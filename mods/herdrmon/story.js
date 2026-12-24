@@ -1,4 +1,4 @@
-// The story: whoever has the next line of it stands on the road. Data and pure functions over the roster.
+// The story: whoever has the next line of it stands on the road, and the League speaks around its battles. Data and pure functions over the roster.
 import { ROAD_WILD } from "./editions/battle-data.js";
 import { hasRoster } from "./roster.js";
 import { hash } from "./shiny.js";
@@ -39,6 +39,49 @@ export const STORY = Object.freeze([
   { id: "final-2", chapter: "終章", after: "wallace", look: "wallace", name: "米可利",
     text: "米可利：從這裡開始，只有冠軍才能進來。\n這個房間會記下每一位冠軍，還有一路並肩作戰的寶可夢。\n來，把你和夥伴們的名字留在這裡吧！" },
 ]);
+
+/** What each of the League says before you battle them and once you have won, as docs/story-lines.md has it. By key of LEAGUE. */
+export const LEAGUE_LINES = Object.freeze({
+  roxanne: {
+    before: "我是杜娟。學校裡學到的東西，要在實戰裡才算數。\n讓我看看，你會怎麼戰鬥？",
+    after: "是我輸了……看來要學的還很多。\n請收下岩石徽章。去各地的道館看看吧，你會學到更多。" },
+  brawly: {
+    before: "我是藤樹！在大浪裡翻滾，在漆黑的洞窟裡修行，這就是我！\n你有多少實力，全部使出來吧！",
+    after: "哇！你這道浪比我想的還大！\n拳擊徽章給你。總有一天，你會讓所有訓練家大吃一驚！" },
+  wattson: {
+    before: "哇哈哈哈！連電門機關都攔不住你？有意思！\n那就讓老夫鐵旋，給你來點電的！",
+    after: "哇哈哈哈！輸得真痛快！\n電力徽章拿去。看到你這樣的年輕人，我就高興！" },
+  flannery: {
+    before: "歡迎……不對，小小的挑戰者，虧你能走到這裡！\n我、我是館主亞莎！雖然剛上任，爺爺教的招式可是很燙的！",
+    after: "我太想裝得像個館主了……還是做自己比較好。\n謝謝你點醒我，烈焰徽章是你的了。\n你戰鬥的樣子，有點像橙華道館的千里先生呢。" },
+  norman: {
+    before: "能和自己的孩子認真打一場，爸爸很高興。\n但我是館主，會全力求勝。你也別保留！",
+    after: "我……輸給你了？規則就是規則，天秤徽章拿去。\n身為館主很不甘心，身為父親卻很開心，真奇怪。\n有空回家看看媽媽吧。" },
+  winona: {
+    before: "我是娜琪，與鳥寶可夢一同翱翔天際。\n再艱難的戰鬥，也要贏得優雅。請欣賞我們的舞步！",
+    after: "能比我更優雅地指揮寶可夢的人，我第一次見到。\n請收下白羽徽章。我會再次飛起來的。" },
+  tate_and_liza: {
+    before: "小楓：嘿嘿，嚇到了？\n小南：呵呵，館主有兩個喔。\n小楓：不用說話，\n小南：也知道對方在想什麼。\n兩人：你贏得了我們嗎？",
+    after: "小楓：我們的默契……\n小南：被打破了！\n小楓：心靈徽章給你。\n小南：你和寶可夢，比雙胞胎還要親呢。" },
+  juan: {
+    before: "米可利的一身本領，都是我教的。\n本來已經退休了，卻又回來守這座道館。\n閒話到此為止，請欣賞水的幻影！",
+    after: "啊哈哈，精彩！你身上有耀眼的光芒。\n只是還差一點優雅……要不要借你一套衣服？開玩笑的，雨滴徽章請收下。\n八枚齊了。往東去吧，寶可夢聯盟在等你。" },
+  sidney: {
+    before: "歡迎！我是四天王花月。你的眼神不錯，我喜歡！\n來打一場只有這裡才有的對戰吧！",
+    after: "哈，輸了！不過很過癮，沒關係。\n你有資格往前走，下一個房間見真章吧。" },
+  phoebe: {
+    before: "啊哈哈！我是芙蓉，在送神山修行時和幽靈寶可夢成了好朋友。\n你碰得到牠們嗎？試試看！",
+    after: "哎呀，輸了。原來你和寶可夢的羈絆也這麼深。\n我想看看你們能走多遠，去吧！" },
+  glacia: {
+    before: "我是波妮，為了磨練冰的技巧遠道而來。\n可惜遇到的對手都太弱。你能讓我拿出全力嗎？",
+    after: "你們的靈魂燒得真熱，難怪我的冰擋不住。\n去下一個房間吧，聯盟真正的可怕還在後頭。" },
+  drake: {
+    before: "我是四天王最後一人，龍的源治！\n要和寶可夢並肩取勝，最需要的是什麼？答不出來，就贏不了我！",
+    after: "漂亮！看來你早就知道答案了，是一顆善良的心。\n去吧，冠軍在等你！" },
+  wallace: {
+    before: "歡迎。琉璃市那件事，你和寶可夢做得太華麗了。\n訓練家培育寶可夢，也被寶可夢培育。\n誰能和寶可夢舞得最美？就在這裡分曉吧！",
+    after: "身為冠軍的我輸了……優雅得讓人嫉妒！\n光榮屬於你和你的寶可夢。從今天起，你就是豐緣的新冠軍！" },
+});
 
 /** The event to read next; null before a starter, while its battle is still to be won, and after the last one. */
 export function nextStory(roster) {

@@ -181,6 +181,12 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
   }
   assert.ok(["wally", "wallace", "aqua_member_m", "aqua_member_f"].every((key) => speakers.includes(key)));
+  for (const [key, file] of [["wally", "wally"], ["maxie", "magma_leader_maxie"], ["archie", "aqua_leader_archie"]]) {
+    assert.ok(emerald.decomp.paths.includes(`/graphics/trainers/front_pics/${file}.png`), key);
+    const portrait = `battle/trainers/${key}.png`;
+    assert.equal(artManifestCurrent(schema.replace(`"${portrait}"`, ""), edition), false, `art from before ${portrait}`);
+    assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== portrait }), false, portrait);
+  }
   for (const { file } of Object.values(cast)) {
     assert.equal(artManifestCurrent(schema.replace(`"${file}"`, ""), edition), false, `art from before ${file}`);
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);

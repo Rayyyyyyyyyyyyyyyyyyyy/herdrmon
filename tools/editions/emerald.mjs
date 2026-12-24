@@ -124,8 +124,10 @@ export const readFilms = () => JSON.parse(gunzipSync(readFileSync(new URL("./eme
 // Rayquaza's cutscene as tools/ray-scene recorded it (see lib/ray-scene.mjs).
 export const readRayScene = () => JSON.parse(gunzipSync(readFileSync(new URL("./emerald-ray-scene.json.gz", import.meta.url))));
 const films = readFilms(), ANIMS = "graphics/battle_anims";
-const LEAGUE_ART = { ...Object.fromEntries(["roxanne", "brawly", "wattson", "flannery", "norman", "winona", "tate_and_liza", "juan"].map((key) => [key, `leader_${key}`])),
-  ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake"].map((key) => [key, `elite_four_${key}`])), wallace: "champion_wallace" };
+// Who waits in the League, in its order, then whom you battle in the story (`look`).
+const TRAINER_ART = { ...Object.fromEntries(["roxanne", "brawly", "wattson", "flannery", "norman", "winona", "tate_and_liza", "juan"].map((key) => [key, `leader_${key}`])),
+  ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake"].map((key) => [key, `elite_four_${key}`])), wallace: "champion_wallace",
+  wally: "wally", maxie: "magma_leader_maxie", archie: "aqua_leader_archie" };
 // Battle backgrounds: the folder and, where it isn't the folder's own, the palette. Gym leaders share one hall.
 const SCENES = { tall_grass: ["tall_grass"], water: ["water"], leader: ["building", "leader"],
   ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake", "wallace"].map((key) => [key, ["stadium", key]])) };
@@ -150,7 +152,7 @@ export default {
       "/graphics/pokemon_storage/hand_cursor.png", "/graphics/rayquaza_scene/",
       ...new Set(Object.values(SCENES).map(([dir]) => `/graphics/battle_environment/${dir}/`)),
       ...new Set([...Object.values(films.pics).flat(2), ...films.backs.flat()].filter(Boolean).map((file) => posix.normalize(`/${ANIMS}/${file}`))),
-      ...Object.values(LEAGUE_ART).map((name) => `/graphics/trainers/front_pics/${name}.png`),
+      ...Object.values(TRAINER_ART).map((name) => `/graphics/trainers/front_pics/${name}.png`),
       ...["healthbox_singles_opponent", "healthbox_singles_player", "hpbar"].map((name) => `/graphics/battle_interface/${name}.png`),
       ...["textbox.png", "textbox_0.pal", "textbox_1.pal", "textbox_map.bin"].map((name) => `/graphics/battle_interface/${name}`),
       "/graphics/party_menu/", ...["menu.png", "menu.bin", "menu_male.pal"].map((name) => `/graphics/bag/${name}`),
@@ -191,12 +193,12 @@ export default {
   // their own palettes. [icon, palette] per baked key.
   bag: { sheet: "graphics/bag/bag_male.png", pal: "graphics/bag/bag.pal", frame: 64 },
   egg: "graphics/pokemon/egg/icon.png",
-  // The battle scenes (battle-scene.js): backgrounds, move animations, and who waits in the League.
+  // The battle scenes (battle-scene.js): backgrounds, move animations, and the trainers' portraits.
   // The Badge case behind the terminals: Hoenn's eight Badges, which the game itself has only in grey, 16 px wide.
   // And the Linking Cord, an item of later games: [picture, the square of it to keep].
   sprites: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites",
     badges: [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `badges/${n}`), items: { link_cable: ["items/linking-cord", 22, 22, 84], gold_bottle_cap: ["items/gold-bottle-cap", 5, 5, 20] } },
-  battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
+  battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: TRAINER_ART },
   rayScene: readRayScene,
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
   // [frame, bg] tile counts are graphics_file_rules.mk's -num_tiles (null keeps the whole sheet).

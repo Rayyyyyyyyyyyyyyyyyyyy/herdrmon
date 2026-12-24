@@ -89,3 +89,10 @@ used=sorted({k[0] for k in looks if k[0]>1}|{k[1] for k in looks if k[1]>1})
 data={'pics':{t:[parts(short(pic[t])) if t in pic else None,short(pal[t]) if t in pal else None] for t in used},'backs':backs,'looks':[list(k) for k in looks],'films':films}
 b=json.dumps(data,separators=(',',':')).encode(); open(sys.argv[2],'wb').write(gzip.compress(b,9,mtime=0))
 print(f'{len(films)} moves, {len(looks)} looks of {len(used)} pictures; left out: {dict(lost)}')
+# The sounds, by song name; cries apart, their song being the Pokemon that uses the move.
+songs={int(v):n.lower() for n,v in re.findall(r'#define ((?:SE|MUS)_\w+)\s+(\d+)',rd('include/constants/songs.h'))}
+modes=dict(enumerate(re.findall(r'\bCRY_MODE_(\w+)',rd('include/constants/sound.h'))))
+sounds=collections.defaultdict(lambda:[None,None])
+for x in L:
+    sounds[names[x['move']]][x['by']]=[[t,p,modes[s].lower() if p==3 else {-1:'pan',-2:'stop'}.get(s) or songs[s],pan] for t,p,s,pan in x['heard']]
+open(sys.argv[3],'w').write('{\n'+',\n'.join(f'{json.dumps(m)}: {json.dumps(by,separators=(",",":"))}' for m,by in sounds.items())+'\n}\n')

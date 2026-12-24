@@ -9,11 +9,12 @@
 //   shell      → a townsperson, dressed for what runs in it (a hiker builds, a scientist tests…)
 
 import { turnAt } from "./attacks.js";
-import { agents, checking, machines, panes, spaces, terminals, shared, setShared } from "herdr";
+import { agents, checking, focused, machines, panes, spaces, terminals, shared, setShared } from "herdr";
 import { animPref, pick } from "./kit.js";
 import { shinyOddsOf } from "./shiny.js";
 import { ROLLS_KEY, WILD_SEEN_KEY, agentRollKey, ballOf, encounterPoolAt, readRolls, shinyOf, sightWild, spaceKeyOf, wildEncounter } from "./rolls.js";
 import { ballOfModel } from "./balls.js";
+import { ROADS_KEY, themeOf } from "./scenes.js";
 import { assignTowns, whereOf } from "./spaces.js";
 import { monLabel } from "./editions/pokedex.js";
 import { demoCacheKey, demoSceneCast } from "./demo-scenes.js";
@@ -175,6 +176,12 @@ export function wildFoe(X, target, person, { rolls, odds, map }, demo = false) {
 }
 
 // ---- your own Pokémon (roster.js) ----------------------------------------------------------------
+
+/** The theme of the place on show (scenes.js themeOf()), or null without a space. */
+export function themeHere(X, git = null) {
+  const all = spaces(), space = all.find(({ id }) => id === focused()?.space) ?? all.find(({ active }) => active), town = towns(X, all, git)[space?.id];
+  return town ? themeOf(X, town, shared(ROADS_KEY)?.[space.id]) : null;
+}
 
 export const roster = () => readRoster(shared(ROSTER_KEY));
 

@@ -8,12 +8,12 @@ import { P, animPref, blockShown, clip, copyText, icon, paneMode, setAnimPref, s
 import { COLORWAYS, COLORWAY_KEYS, colorway, needsCompactColorPicker } from "./appearance.js";
 import { EVO_DEMO_KEY } from "./evolution.js";
 import { SOOTOPOLIS_DEMO_KEY } from "./demo-scenes.js";
-import { netEnabled } from "./git.js";
+import { gitStore, netEnabled } from "./git.js";
 import { HOOKS_HELP, WORKTREES_KEY, agentHookState, agentLabel, installedHookAgents, loadHookAgents, setAgentsConnected, setWorktrees, worktreesEnabled } from "./agent-policy.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLES, PANEL_STYLE_KEY, readPanelShortcuts, readPanelStyle, setPanelShortcut } from "./panels.js";
 import { BATTLE_ON_KEY, battleScreenOn } from "./battle-view.js";
 import { GLOBAL_VIEWS, GLOBAL_VIEW_KEY, normalizeGlobalView } from "./pc-model.js";
-import { shinyOdds } from "./model.js";
+import { shinyOdds, themeHere } from "./model.js";
 import { AFTER_WORK_KEY } from "./rayquaza.js";
 import { RNG_REPORT_KEY, formatRngPosition, formatTrainerId, spaceKeyOf } from "./rolls.js";
 import { SPACE_SORTS } from "./spaces.js";
@@ -172,7 +172,8 @@ export default class Options {
     }
     const n = X.frameN?.() ?? 1;
     const pref = animPref();
-    const sfxOn = shared("herdrmon.sfx") === true;
+    const sfxOn = shared("herdrmon.sfx") === true, follows = music.following();
+    const follow = () => music.setFollow(this.index, !follows, themeHere(X, gitStore.snapshot())?.track);
     const netOn = netEnabled();
     const worktreesOn = worktreesEnabled();
     const hookAgents = this.demo ? null : installedHookAgents();
@@ -439,9 +440,11 @@ export default class Options {
       ],
       sound: [
         musicBlock(),
+        ...(this.index ? [row("hm-opt-follow", "配樂跟著地圖換",
+          pill("hm-opt-follow-pill", follows ? "開" : "關", (_e, cx) => { cx.stop_propagation(); follow(); }, { active: follows, tip: "播放目前地圖的主題曲，走到別的地方就換曲；道館對戰時換成對戰曲。自己選曲或換上下一首會關掉。" }), follow)] : []),
         separator(),
         row("hm-opt-sfx", "音效",
-          pill("hm-opt-sfx-pill", sfxOn ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.sfx", !sfxOn); }, { active: sfxOn, tip: "agent 完成或卡住的提示音，以及丟球、叫聲、對戰和進化的音效（要先執行 node tools/install.mjs --music game）" }),
+          pill("hm-opt-sfx-pill", sfxOn ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.sfx", !sfxOn); }, { active: sfxOn, tip: "agent 完成或卡住的提示音，以及丟球、叫聲、招式、對戰和進化的音效（要先執行 node tools/install.mjs --music game）" }),
           () => this.setPreference("herdrmon.sfx", !sfxOn)),
       ],
       tools: () => {

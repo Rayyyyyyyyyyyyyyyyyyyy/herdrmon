@@ -2,6 +2,7 @@
 // the game's animation code; build-art.mjs bakes one file per move, read the first time the move is used.
 
 export const FILM_MS = 50; // a picture every three game frames
+export const MOVE_MS = 2200; // the longest a move plays, and what its sounds are made for (tools/build-music.mjs)
 const films = new Map();
 
 /** The film of `move`: null when there is none, false while it is being read (`ready` is called after). */

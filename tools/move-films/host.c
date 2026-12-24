@@ -39,6 +39,19 @@ u16 ArcTan2(s16 x, s16 y) { return (u16)(s32)(atan2(y, x) * 32768 / 3.1415926535
 u32 GetMonData2(struct Pokemon *m, s32 f) { return f == MON_DATA_SPECIES ? 1 : f == MON_DATA_PERSONALITY ? 0 : 50; }
 bool8 IsSpeciesNotUnown(u16 s) { return TRUE; }
 
+// Sounds as they start: [frame, player (0 the song's own, 1, 2, or 3 a cry), song or cry mode, panning]; song -1 only pans, -2 stops the player.
+static int heard[4000][4], heardN, now;
+static void hear(int player, int song, int pan) { if (heardN < 4000) { int *h = heard[heardN++]; h[0] = now; h[1] = player; h[2] = song; h[3] = pan; } }
+void PlaySE(u16 song) { hear(0, song, 0); }
+void PlaySE12WithPanning(u16 song, s8 pan) { hear(0, song, pan); }
+void PlaySE1WithPanning(u16 song, s8 pan) { hear(1, song, pan); }
+void PlaySE2WithPanning(u16 song, s8 pan) { hear(2, song, pan); }
+void SE12PanpotControl(s8 pan) { hear(0, -1, pan); }
+void PlayCry_ByMode(u16 species, s8 pan, u8 mode) { hear(3, mode, pan); }
+void PlayCry_DuckNoRestore(u16 species, s8 pan, u8 mode) { hear(3, mode, pan); }
+extern struct MusicPlayerInfo gMPlayInfo_SE1, gMPlayInfo_SE2;
+void m4aMPlayStop(struct MusicPlayerInfo *player) { if (player == &gMPlayInfo_SE1) hear(1, -2, 0); if (player == &gMPlayInfo_SE2) hear(2, -2, 0); }
+
 int recBg = -1; const void *recLayer; u32 recNow;
 void DrawMainBattleBackground(void) { recBg = -1; }
 static const struct OamData monOam = { .affineMode = ST_OAM_AFFINE_NORMAL, .shape = SPRITE_SHAPE(64x64), .size = SPRITE_SIZE(64x64), .priority = 2 };
@@ -96,13 +109,16 @@ static void play(int move, int attacker) {
     static const u8 *table[1]; table[0] = gPtrs[T2_READ_32(gScript + gMovesOffset + 4 * move)];
     DoMoveAnim(0); LaunchBattleAnimation(table, 0, FALSE);
     printf("{\"move\":%d,\"by\":%d,\"f\":[", move, attacker);
-    int t = 0;
+    int t = 0; heardN = now = 0;
     for (; gAnimScriptActive && t < 1500; t++) {
+        now = t;
         gAnimScriptCallback(); AnimateSprites(); BuildOamBuffer();
         if (t % 3 == 0) snap(!t);
         TransferPlttBuffer(); UpdatePaletteFade(); RunTasks(); gMain.vblankCounter1++;
     }
-    printf("],\"len\":%d}\n", t); fflush(0);
+    printf("],\"len\":%d,\"heard\":[", t);
+    for (int i = 0; i < heardN; i++) printf("%s[%d,%d,%d,%d]", i ? "," : "", heard[i][0], heard[i][1], heard[i][2], heard[i][3]);
+    printf("]}\n"); fflush(0);
 }
 int main(int c, char **v) {
     int from = c > 1 ? atoi(v[1]) : 1, to = c > 2 ? atoi(v[2]) : from;

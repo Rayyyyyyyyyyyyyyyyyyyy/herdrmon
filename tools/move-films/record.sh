@@ -1,6 +1,7 @@
 #!/bin/sh
 # Records every move's animation by running pokeemerald's own animation code on this computer, and writes
-# tools/editions/emerald-films.json.gz: where every picture is in every third game frame, no pictures.
+# tools/editions/emerald-films.json.gz: where every picture is in every third game frame, no pictures. The sounds each one
+# starts, and when, go to emerald-move-sounds.json.
 # Run it only to change what is recorded. Needs an Apple silicon Mac with clang, python3 and tools/build-art.mjs's clone.
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"; clone="$root/.cache/pokeemerald"; work="$root/.cache/move-films"
@@ -26,4 +27,4 @@ clang -c stubs.s -o o/stubs.o; clang -w -o rec o/*.o 2>/dev/null
 for from in 1 61 121 181 241 301; do to=$((from + 59)); [ $to -gt 354 ] && to=354; ./rec $from $to > "../part-$from" & done; wait
 cd ..; cat part-1 part-61 part-121 part-181 part-241 part-301 > films.jsonl; rm part-*
 if grep '^#FAIL' films.jsonl; then exit 1; fi
-python3 "$here/pack.py" "$clone" "$root/tools/editions/emerald-films.json.gz"
+python3 "$here/pack.py" "$clone" "$root/tools/editions/emerald-films.json.gz" "$root/tools/editions/emerald-move-sounds.json"

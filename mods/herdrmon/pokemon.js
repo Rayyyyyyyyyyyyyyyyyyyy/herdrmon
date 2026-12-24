@@ -20,7 +20,7 @@ import {
 import { beatSound, beatsOf } from "./battle.js";
 import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
-import { FILM_MS, filmMs, filmOf } from "./move-films.js";
+import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
 import { LEAGUE, challenge, leaderBlock, nextLeader } from "./league.js";
 import {
@@ -34,7 +34,7 @@ const BALLS = { poke: "精靈球", great: "超級球", ultra: "高級球", maste
 const SORTS = [["recent", "最近加入"], ["level", "等級"], ["dex", "圖鑑編號"], ["ivs", "個體值合計"]];
 const TYPE_LABELS = { normal: "一般", fire: "火", water: "水", grass: "草", electric: "電", ice: "冰", fighting: "格鬥", poison: "毒", ground: "地面",
   flying: "飛行", psychic: "超能力", bug: "蟲", rock: "岩石", ghost: "幽靈", dragon: "龍", dark: "惡", steel: "鋼" };
-const MOVE_MS = 2200, SCENE = 3.5; // the longest a move plays; logical px per game pixel
+const SCENE = 3.5; // logical px per game pixel
 const GRASS = 1.6; // logical px per game pixel on a wild card
 const PAGE = { bag: 30, dex: 40 };
 const rand16 = () => Math.floor(Math.random() * 65536);
@@ -132,7 +132,7 @@ export default class Pokemon {
     const out = onDuty(own, mon.id);
     return div().id(id).w(92).flex_none().p(4).flex().flex_col().items_center().rounded(5).cursor_pointer()
       .bg(selected ? P.pick : P.seaHi).border(2).border_color(selected ? P.gold : "#5c9ee0").hover((s) => s.border_color(P.gold))
-      .on_click((_e, cx) => { this.sel = mon.id; this.releasing = null; this.note = null; cx.notify(); })
+      .on_click((_e, cx) => { if (this.live && !mon.egg && this.sel !== mon.id) music.sfx(`cry_${mon.species}`); this.sel = mon.id; this.releasing = null; this.note = null; cx.notify(); })
       .child(mon.egg ? div().h(40).flex().items_center().child(txt("蛋", { size: 20, color: P.paper })) : icon(this.X, mon.species, false, `${id}-i`, 1.25, mon.shiny))
       .child(label(`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, { size: 10.5 }).truncate())
       .child(label(mon.egg ? `還要 ${mon.egg} 個任務` : `Lv ${mon.level}${out ? " · 上場中" : ""}`, { size: 9.5, color: out ? P.gold : "#d4e8fc" }));
@@ -290,7 +290,7 @@ export default class Pokemon {
       c.notify();
       const beat = this.beat();
       if (!beat) return this.tune();
-      if (beat !== mine.heard) { mine.heard = beat; const name = beatSound(beat, mine.won); if (name) music.sfx(name); }
+      if (beat !== mine.heard) { mine.heard = beat; this.hear(beat); }
       c.timer.after(FILM_MS, tick);
     };
     const ready = () => { if (battle.rounds.map((round) => this.filmFor(round, ready)).every((film) => film !== false)) start(); };
@@ -300,6 +300,14 @@ export default class Pokemon {
 
   attackOf({ species, move }) { return pickAttack(species, false, "", move == null ? [] : [move], 0); }
   filmFor(round, ready) { return filmOf(this.X, this.attackOf(round)?.key, ready); }
+
+  /** What a beat sounds like: a move that is shown its own sounds, Hyper Voice also the user's voice. */
+  hear(beat) {
+    const { kind, by, round, len } = beat, move = kind === "move" && len > 700 && this.attackOf(round)?.key;
+    const name = move ? `move_${move}${by === "foe" ? "_foe" : ""}` : beatSound(beat, this.fight.won);
+    if (name) music.sfx(name);
+    if (move === "hyper_voice") music.sfx(`cry_${round.species}`);
+  }
 
   /** What the battle shows now, or null once it is over. */
   beat() {

@@ -92,7 +92,7 @@ export function beatsOf({ won, rounds, mine, foes }, title, moveMs) {
     out[other].hp = hp;
     beat("hit", effect === 1 ? 700 : 1100, effect > 1 ? "效果絕佳！" : effect < 1 ? "效果不太好……" : used, { by, round });
     if (!fainted) continue;
-    beat("faint", 1000, `${nameOf(other)} 倒下了！`, { by: other });
+    beat("faint", 1000, `${nameOf(other)} 倒下了！`, { by: other, fallen: out[other].mon.species });
     out[other] = null;
   }
   beat("end", 2000, won ? `打贏了 ${title}！` : "已經沒有能戰鬥的寶可夢了……");
@@ -103,7 +103,7 @@ export function beatsOf({ won, rounds, mine, foes }, title, moveMs) {
 export function beatSound({ kind, by, round, ...beat }, won) {
   if (kind === "send") return `cry_${beat[by].mon.species}`;
   if (kind === "hit") return round.effect > 1 ? "strong" : round.effect < 1 ? "weak" : "hit";
-  return kind === "faint" ? "faint" : kind === "end" && won ? "badge" : null;
+  return kind === "faint" ? `faint_${beat.fallen}` : kind === "end" && won ? "badge" : null;
 }
 
 /** A battle the World plays for a fixed time, small enough to share. `mon` is set when it isn't the agent's own. */

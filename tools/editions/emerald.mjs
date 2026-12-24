@@ -161,11 +161,12 @@ export default {
     vs_kyogre_groudon encounter_swimmer ever_grande sealed_chamber vs_regi abandoned_ship victory_road encounter_cool encounter_elite_four vs_elite_four
     encounter_champion vs_champion victory_league hall_of_fame hall_of_fame_room credits end b_frontier b_tower b_dome_lobby
     b_dome b_factory b_pike b_arena b_palace b_pyramid b_pyramid_top vs_frontier_brain littleroot_test`.trim().split(/\s+/).map((name) => `mus_${name}`),
+  moveSounds: () => JSON.parse(readFileSync(new URL("./emerald-move-sounds.json", import.meta.url), "utf8")),
   // The mod's sound effects (sfx.js): [song, seconds in, loudness] each, in step with balls.js for the throws.
   sounds: {
     catch: [["se_ball_throw", 0], ["se_ball_open", 0.2], ["se_ball_bounce_1", 0.6, 0.6], ["se_ball_bounce_1", 1, 0.6], ["se_ball_bounce_1", 1.4, 0.6], ["se_rg_ball_click", 1.8], ["mus_rg_caught_intro", 2.2, 0.8]],
     escape: [["se_ball_throw", 0], ["se_ball_open", 0.2], ["se_ball_bounce_1", 0.6, 0.6], ["se_ball_bounce_1", 1, 0.6], ["se_ball_open", 1.4]],
-    hit: [["se_effective", 0]], strong: [["se_super_effective", 0]], weak: [["se_not_effective", 0]], faint: [["se_faint", 0]],
+    hit: [["se_effective", 0]], strong: [["se_super_effective", 0]], weak: [["se_not_effective", 0]],
     badge: [["mus_obtain_badge", 0]], evolved: [["mus_evolved", 0]],
   },
   surfVariants: {

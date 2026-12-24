@@ -3,11 +3,10 @@
 
 import { div } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
-import { appHome, checking, closeOverlay, focused, props, shared, spaces } from "herdr";
+import { appHome, checking, closeOverlay, props } from "herdr";
 import { P, copyText, txt, uiFont, uiSz, upper } from "./kit.js";
-import { towns } from "./model.js";
+import { themeHere } from "./model.js";
 import * as music from "./music.js";
-import { ROADS_KEY, themeOf } from "./scenes.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
@@ -66,8 +65,7 @@ export default class Tracks {
     const cur = this.sel;
     const muted = p.muted || p.vol === 0;
     const speaker = muted ? "🔇" : p.vol < 50 ? "🔈" : "🔊";
-    const shown = spaces().find((s) => s.id === focused()?.space) ?? spaces().find((s) => s.active);
-    const town = towns(X)[shown?.id], theme = town && themeOf(X, town, shared(ROADS_KEY)?.[shown.id]);
+    const theme = themeHere(X);
     const themeIdx = music.trackIndex(ix, theme?.track);
 
     const ctrl = (id, label, onClick, { active = false, tip = null } = {}) => div().id(id)
@@ -120,7 +118,7 @@ export default class Tracks {
           .child(div().w(36).flex().justify_center().font_family(ui).text_size(uiSz(12)).text_color(muted ? "#88a8c8" : P.paper).child(`${p.vol}%`))
           .child(ctrl("hm-tr-vup", "+", (_e, c) => music.setVolume(ix, p.vol + 10, c), { tip: "調高音量" }))))
       .when(themeIdx >= 0, (e) => e.child(div().id("hm-theme").px(10).py(6).bg("#2f6dad").border_b(2).border_color(P.line).cursor_pointer().hover((s) => s.bg(P.seaHi))
-        .on_click(() => { this.sel = themeIdx; music.play(ix, themeIdx, 0, { mode: "place" }); })
+        .on_click(() => { this.sel = themeIdx; music.setFollow(ix, true, theme.track); })
         .tooltip("一直重播，換到別的地方時會跟著換曲；打道館時換成對戰曲。從下面點一首就會停止跟隨。")
         .child(txt(`▶ 播放 ${theme?.name} 的主題曲（跟著地點換）`, { size: 14, color: P.gold, shadow: P.line }))))
       .child(div().id("hm-tr-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).children(ix.tracks.map(row)));

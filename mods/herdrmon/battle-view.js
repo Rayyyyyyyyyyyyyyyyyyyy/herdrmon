@@ -5,9 +5,10 @@ import { div } from "gpui-kit";
 import { shared, window } from "herdr";
 import { P, animOn, clip, redrawEachTurn, txt } from "./kit.js";
 import { TURN_MS, pickAttack, turnAt } from "./attacks.js";
-import { FILM_MS, filmMs, filmOf } from "./move-films.js";
+import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene } from "./battle-scene.js";
 import { liveBattles } from "./battle.js";
+import { sfx } from "./music.js";
 import { monLabel } from "./editions/pokedex.js";
 import { cast, shinyOdds, wildFoe } from "./model.js";
 import { ROLLS_KEY, WILD_SEEN_KEY, readRolls } from "./rolls.js";
@@ -35,12 +36,14 @@ export default class BattleView {
   }
 
   screen({ id: key, mon, person, foe, water }, s, anim, now) {
-    const X = this.X, id = `hm-battle-${key}`, turn = turnAt(now), maxMs = TURN_MS - 3 * FILM_MS;
+    const X = this.X, id = `hm-battle-${key}`, turn = turnAt(now), maxMs = mon ? MOVE_MS : TURN_MS - 3 * FILM_MS;
     const mine = mon ? { ...mon, name: monLabel(mon.species) }
       : { ...person, species: person.visualSpecies ?? person.species, name: person.displaySpecies ?? monLabel(person.species) };
     const move = pickAttack(mine.species, mine.customFile, person?.address ?? key, mine.moves, turn);
     const film = anim ? filmOf(X, move?.key, () => { this.playing = Date.now() + FILM_MS; this.redraw?.(); }) : null;
     if (film) this.playing = Math.max(this.playing, turn * TURN_MS + filmMs(film, false, maxMs));
+    // Only a battle you started is heard: an agent at work fights every turn, for minutes.
+    if (mon && film && this.heard !== turn && now % TURN_MS < 400) { this.heard = turn; sfx(`move_${move.key}`); }
     return battleScene(X, { id, place: water ? "water" : "tall_grass", mine, foe, s, anim, play: { move, film, byFoe: false, ms: now % TURN_MS, maxMs } })
       .child(this.plate(`${id}-foe-plate`, { ...foe, name: monLabel(foe.species) }, s).left(12 * s).top(14 * s))
       .child(this.plate(`${id}-mine-plate`, mine, s, move && `使出 ${move.name}！`).right(6 * s).top(76 * s));

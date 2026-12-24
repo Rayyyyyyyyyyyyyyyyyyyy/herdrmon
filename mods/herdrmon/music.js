@@ -23,7 +23,7 @@ export async function loadIndex(edition) {
   return null;
 }
 
-export const state = () => shared(KEY) ?? { playing: false, n: 0, at: 0, since: 0, vol: 100, muted: false };
+export const state = () => shared(KEY) ?? { playing: false, n: 0, at: 0, since: 0, vol: 100, muted: false, mode: "place" };
 export const volumeOf = (s = state()) => Math.max(0, Math.min(100, Math.round(Number(s?.vol ?? 100))));
 export const isMuted = (s = state()) => !!s?.muted;
 // afplay -v is linear gain, so curve 0..100 so low steps stay quiet.
@@ -37,9 +37,9 @@ export function trackIndex(index, num) {
   return num >= 1 && num <= index.tracks.length ? num - 1 : -1;
 }
 
-/** What play() needs to go on as before: `mode` is "place" (the shown place's theme, which follows you) or
+/** What play() needs to go on as before: `mode` is "place" (the shown place's theme, which follows you; so it starts) or
  *  "battle", both round and round, else null; `back` is what a battle interrupted. */
-const kept = () => { const { mode = null, back = null } = state(); return { mode, back }; };
+const kept = () => { const { mode = "place", back = null } = state(); return { mode, back }; };
 const put = (next) => setShared(KEY, { ...kept(), ...next });
 
 /** Where the music is now: { n (0-based track), at (s into it), playing, vol, muted }, walking past track ends. */
@@ -90,6 +90,22 @@ export async function play(index, n, at = 0, { mode = null, back = null } = {}) 
     await hc(["run", "--bg", "--no-parent", "--no-notify", "--rm", "--name", NAME, "--", ...playArgs(index, n, at, g, !!mode)]);
   }
   setShared(KEY, { playing: true, n, at, since: g > 0 ? Date.now() : 0, vol, muted, mode, back });
+}
+
+export const following = () => { const { mode, back } = kept(); return (mode === "battle" ? back?.mode : mode) === "place"; };
+/** The place on show has track `num`: while the music follows you, go to it, or have it ready for ▶. */
+export async function follow(index, num) {
+  const to = trackIndex(index, num), { playing, n } = position(index);
+  if (kept().mode !== "place" || to < 0 || to === n) return;
+  if (playing) await play(index, to, 0, { mode: "place" });
+  else put({ ...state(), n: to, at: 0, since: 0 });
+}
+/** On starts the place's theme; off lets the track that plays run on into the next. */
+export async function setFollow(index, on, num) {
+  const { playing, n, at } = position(index), to = trackIndex(index, num);
+  if (on) await play(index, to < 0 ? n : to, 0, { mode: "place" });
+  else if (playing) await play(index, n, at);
+  else put({ ...state(), mode: null, back: null });
 }
 
 /** While music plays, a battle's own track, until resume(). */

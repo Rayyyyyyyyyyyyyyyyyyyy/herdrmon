@@ -5,12 +5,12 @@
 import { div, svg } from "gpui-kit";
 import { checking, focused, machines, nextCommand, notify, panes, run, setShared, shared, spaces, terminals, window } from "herdr";
 import { P, txt, uiFont, uiSz, upper, clip, frame, frameT, animPref, animOn, armOverlayToggle, blockShown, chevron, paneMode, panelFull, setAnimPref, setPaneMode, setPanelFull, cyclePaneMode, toggleOverlay } from "./kit.js";
-import { ackBlockedAgent, cast, demoSpaces, demoTown, effectiveSpaces, roster, saveRoster, shinyOdds, tabMeta, towns, weather } from "./model.js";
+import { ackBlockedAgent, cast, demoSpaces, demoTown, effectiveSpaces, roster, saveRoster, shinyOdds, tabMeta, themeHere, towns, weather } from "./model.js";
 import { syncBadgeCase } from "./badge-case.js";
 import { COLORWAY_KEYS, colorway } from "./appearance.js";
 import { gitStore, netEnabled } from "./git.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLE_KEY, panelChildId, panelChoice, readPanelStyle, panelShortcutPresentation, planBarTabs, readPanelState, resolveTabDrop, resolveTabSlotDrop, togglePanelChoice } from "./panels.js";
-import { ROADS_KEY, dayOf, fieldMapOf, landPool, resolveWorldView, resolveWorldWeather, themeOf } from "./scenes.js";
+import { ROADS_KEY, dayOf, fieldMapOf, landPool, resolveWorldView, resolveWorldWeather } from "./scenes.js";
 import { EVOLVING_KEY, EVO_REVEAL_AT, evolutionEntries } from "./evolution.js";
 import { HOENN_MAP, SPACE_SORTS } from "./spaces.js";
 import { toggleSanctuarySpace } from "./sanctuary.js";
@@ -87,12 +87,7 @@ export default class Bar {
         if (this.index && music.state().playing && (n !== this.track || ++this.syncTick % 10 === 0)) {
           music.sync(this.index).then(() => cx.notify());
         }
-        const { playing, mode } = music.state();
-        if (this.index && playing && mode === "place") { // the theme goes where you go
-          const all = spaces(), s = all.find((x) => x.id === focused()?.space) ?? all.find((x) => x.active), t = towns(X, all, gitStore.snapshot())[s?.id];
-          const to = music.trackIndex(this.index, t && themeOf(X, t, shared(ROADS_KEY)?.[s.id]).track);
-          if (to >= 0 && to !== n) music.play(this.index, to, 0, { mode });
-        }
+        if (this.index && music.following()) music.follow(this.index, themeHere(X, gitStore.snapshot())?.track); // the theme goes where you go
         if (shared(emu.EMU_KEY)?.terminal) {
           emu.syncEmulator(this.X).then(() => { try { cx.notify(); } catch {} });
         }
@@ -110,7 +105,8 @@ export default class Bar {
   hearEvolution(now = Date.now()) {
     const since = this.heardAt ?? now;
     this.heardAt = now;
-    if (Object.values(evolutionEntries(shared(EVOLVING_KEY))).some(({ at, cancelledAt }) => cancelledAt == null && at + EVO_REVEAL_AT > since && at + EVO_REVEAL_AT <= now)) music.sfx("evolved");
+    const shown = Object.values(evolutionEntries(shared(EVOLVING_KEY))).find(({ at, cancelledAt }) => cancelledAt == null && at + EVO_REVEAL_AT > since && at + EVO_REVEAL_AT <= now);
+    if (shown) { music.sfx("evolved"); music.sfx(`cry_${shown.to}`); }
   }
 
   reconcileRolls() {
@@ -348,10 +344,7 @@ export default class Bar {
     else if (c === "volume_down") music.setVolume(ix, music.position(ix).vol - 10, cx);
     else if (c === "mute") music.toggleMute(ix);
     else if (c === "theme") {
-      const s = spaces().find((x) => x.id === focused()?.space) ?? spaces().find((x) => x.active);
-      const t = towns(X, spaces(), gitStore.snapshot())[s?.id];
-      const idx = music.trackIndex(ix, t && themeOf(X, t, shared(ROADS_KEY)?.[s.id]).track);
-      if (idx >= 0) music.play(ix, idx, 0, { mode: "place" });
+      music.setFollow(ix, true, themeHere(X, gitStore.snapshot())?.track);
     }
   }
 

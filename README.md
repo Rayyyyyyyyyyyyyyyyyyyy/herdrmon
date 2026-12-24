@@ -107,7 +107,7 @@ README**. Keep your audio in `~/.config/herdr-app/herdrmon/music/` (`%APPDATA%\h
 on Windows), then index it and switch layouts to reload:
 
 ```sh
-node tools/install.mjs --music game                               # make it here from the game's data, with sound effects
+node tools/install.mjs --music game                               # make it here from the game's data, with cries and moves
 node tools/install.mjs --music <file.mp3>                         # full Emerald soundtrack file
 node tools/install.mjs --music <audio> --tracks <timestamps.txt>  # any file + "2:15 Littleroot Town" lines
 node tools/install.mjs --music <folder/>                          # one file per track ("001 Title Screen.mp3")

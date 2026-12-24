@@ -5138,7 +5138,7 @@ test("a place's theme goes round and a battle's track gives way to it again", as
   const store = new Map(), started = [], ran = [];
   let now = 1_000_000;
   const code = runtimeSource("music.js").replace(/^import [\s\S]*?;\n/gm, "").replace(/^export /gm, "");
-  const music = runInNewContext(`${code}\n({ play, pause, toggle, position, interlude, resume, state, sfx, skip })`, {
+  const music = runInNewContext(`${code}\n({ play, pause, toggle, position, interlude, resume, state, sfx, skip, follow, setFollow, following })`, {
     shared: (key) => store.get(key), setShared: (key, value) => store.set(key, value), window: () => null, settings: () => null, appHome: () => "/h", checking: () => false,
     playerRunner: () => ["sh", "play.sh"], hc: async (args) => { if (args[0] === "run") started.push(args); return { code: 0 }; }, exec: async (...args) => { ran.push(args); },
     Date: { now: () => now },
@@ -5146,6 +5146,15 @@ test("a place's theme goes round and a battle's track gives way to it again", as
   const index = { mode: "files", tracks: [1, 2, 3].map((n) => ({ n, dur: 60, file: `/m/${n}` })) };
   await music.interlude(index, 3);
   assert.equal(started.length, 0, "a battle starts no music of its own");
+  await music.follow(index, 2);
+  assert.equal(started.length, 0);
+  await music.toggle(index);
+  assert.ok(started.at(-1).includes("/m/2"), "▶ starts the theme of the place on show");
+  await music.follow(index, 3);
+  assert.equal(music.position(index).n, 2, "another place, another track");
+  await music.setFollow(index, false);
+  await music.follow(index, 1);
+  assert.ok(!music.following() && music.position(index).n === 2);
   await music.play(index, 0, 0, { mode: "place" });
   assert.ok(started.at(-1).filter((arg) => arg === "/m/1").length > 10 && !started.at(-1).includes("/m/2"));
   now += 150_000;
@@ -5175,6 +5184,16 @@ test("every track has its song, and every road and town its own theme", async ()
   const X = { ...art, art: { towns: {}, locations: Object.fromEntries(towns.map(({ route }) => [route, {}])) } };
   assert.deepEqual(themeOf(X, towns.find(({ key }) => key === "oldale"), "route101"), { name: "101 號道路", track: number("Route 101") });
   assert.deepEqual(Object.values(soundtrack.battles), [number("Gym Leader Battle"), number("Elite 4 Battle"), number("Champ Battle")]);
+});
+
+test("every move has its sounds from both sides, each with a file to play", async () => {
+  const { default: art } = await import("../tools/editions/emerald.mjs"), sounds = art.moveSounds(), { films } = art.battle.films();
+  assert.deepEqual(Object.keys(sounds).sort(), Object.keys(films).sort());
+  for (const [move, both] of Object.entries(sounds)) for (const heard of both) {
+    assert.ok(heard.length, move);
+    for (const [frame, player, name, pan] of heard) assert.ok(frame >= 0 && player <= 3 && Math.abs(pan) <= 64 && (player === 3 || name === "pan" || /^(se|mus)_/.test(name)), move);
+  }
+  assert.ok(sounds.tackle[0][0][3] > 0 && sounds.tackle[1][0][3] < 0, "heard where the target is");
 });
 
 test("the sound engine plays a note at its pitch and ends", async () => {

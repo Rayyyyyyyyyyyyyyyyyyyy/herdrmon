@@ -27,7 +27,7 @@ export function layer(parts) {
   return mix;
 }
 
-/** Reads the voices, samples and song list under `dir`: song(name, seconds), and cry(name) as recorded. */
+/** Reads the voices, samples and song list under `dir`: song(name, seconds), and cry(name, speed) as recorded; priority(name) is which sound gives way. */
 export function soundEngine(dir) {
   const text = (f) => readFileSync(join(dir, f), "utf8");
   const labels = (f) => Object.fromEntries([...text(f).matchAll(/^(\w+)::?[^\n]*(?:\n\s*\.align.*)?\n\s*\.incbin "sound\/([^"]+)"/gm)].map(([, k, v]) => [k, v]));
@@ -89,10 +89,11 @@ export function soundEngine(dir) {
   }
 
   const config = Object.fromEntries(text("songs/midi/midi.cfg").split("\n").map((l) => l.match(/^(\w+)\.mid:\s+(.*)/)).filter(Boolean).map(([, n, o]) => [n,
-    { group: o.match(/-G_?(\w+)/)?.[1], volume: Number(o.match(/-V(\d+)/)?.[1] ?? 127), reverb: Number(o.match(/-R(\d+)/)?.[1] ?? 0) }]));
+    { group: o.match(/-G_?(\w+)/)?.[1], volume: Number(o.match(/-V(\d+)/)?.[1] ?? 127), priority: Number(o.match(/-P(\d+)/)?.[1] ?? 0), reverb: Number(o.match(/-R(\d+)/)?.[1] ?? 0) }]));
 
-  /** A song as [left, right] at RATE. One that loops goes round until `limit` seconds, then fades. */
-  function song(name, limit) {
+  /** A song as [left, right] at RATE. One that loops goes round until `limit` seconds, then fades.
+   *  `pan` is what a move adds to its panning: [[seconds in, -64 left to 63 right], …]. */
+  function song(name, limit, pan = []) {
     const { group, volume, reverb } = config[name], { div, events } = midi(name), tracks = new Map(), notes = [];
     // Unroll: once through, then the loop again until `limit`.
     const from = events.find((e) => e.mark === "[")?.tick, to = events.findLast((e) => e.mark === "]")?.tick, last = events.at(-1).tick;
@@ -118,7 +119,7 @@ export function soundEngine(dir) {
     // Each of the four Game Boy channels plays one note at a time.
     const busy = {}; for (const n of notes) { const c = { square_1: 1, square_2: 2, programmable_wave: 3, noise: 4 }[n.voice.type]; if (c) { if (busy[c]) busy[c].cut = n.on; busy[c] = n; } }
     const length = Math.ceil(((limit ? Math.min(limit, time) : time) + 2) * RATE), pcm = [new Float32Array(length), new Float32Array(length)], psg = [new Float32Array(length), new Float32Array(length)];
-    for (const n of notes) voice(n, volume, pcm, psg, length);
+    for (const n of notes) voice(n, volume, pcm, psg, length, pan);
     // The engine's reverb: what it mixed seven frames ago, both sides together.
     const step = Math.round(RATE / FRAME), far = step * 7, near = step * 6;
     if (reverb) for (let i = far; i < length; i++) { const r = (pcm[0][i - far] + pcm[1][i - far] + pcm[0][i - near] + pcm[1][i - near]) * reverb / 512; pcm[0][i] += r; pcm[1][i] += r; }
@@ -127,7 +128,7 @@ export function soundEngine(dir) {
     return mix.map((side) => side.subarray(0, end).map((v, i) => v * (fade ? Math.min(1, (end - i) / fade) : 1)));
   }
 
-  function voice(n, volume, pcm, psg, length) {
+  function voice(n, volume, pcm, psg, length, pan) {
     const { voice: v, track, vel } = n, ds = v.type.startsWith("directsound"), [a, d, s, r] = v.env, start = Math.floor(n.on * RATE), cut = n.cut == null ? length : Math.floor(n.cut * RATE);
     const smp = ds ? sample(v.src) : null, tone = v.type === "programmable_wave" ? wave(v.src) : null, out = ds ? pcm : psg;
     let at = 0, li = track.log.findLastIndex((l) => l.time <= n.on + 1e-6); if (li < 0) li = 0;
@@ -138,7 +139,7 @@ export function soundEngine(dir) {
         nextFrame += frame; const now = i / RATE;
         while (track.log[li + 1]?.time <= now + 1e-6) li++;
         const l = track.log[li], ticks = (now - n.on) / l.tick - l.delay, wob = ticks > 0 && l.mod ? (() => { const p = (ticks * l.speed / 256) % 1; return l.mod * (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4); })() : 0;
-        const x = l.vol * volume / 127 * 2 * (l.type === 1 ? (wob + 128) / 128 : 1), y = Math.max(-128, Math.min(127, l.pan * 2 + (l.type === 2 ? wob : 0)));
+        const x = l.vol * volume / 127 * 2 * (l.type === 1 ? (wob + 128) / 128 : 1), y = Math.max(-128, Math.min(127, l.pan * 2 + (pan.findLast(([from]) => from <= now + 1e-6)?.[1] ?? 0) + (l.type === 2 ? wob : 0)));
         right = Math.min(255, vel * (v.drumPan + 128) * ((y + 128) * x / 256) / 16384); left = Math.min(255, vel * (127 - v.drumPan) * ((127 - y) * x / 256) / 16384);
         const key = v.sounds + l.pitch + (l.type === 0 ? wob / 16 : 0);
         if (ds) freq = v.type === "directsound_no_resample" ? 13379 : smp.freq * 2 ** ((key - 60) / 12);
@@ -187,10 +188,10 @@ export function soundEngine(dir) {
     }
   }
 
-  function cry(name) {
-    const { pcm, end, freq } = sample(`direct_sound_samples/cries/${name}.wav`), step = freq / RATE;
+  function cry(name, speed = 1) {
+    const { pcm, end, freq } = sample(`direct_sound_samples/cries/${name}.wav`), step = freq / RATE * speed;
     const side = Float32Array.from({ length: Math.floor((end - 1) / step) }, (_, i) => { const at = i * step, j = Math.floor(at); return (pcm[j] + (pcm[j + 1] - pcm[j]) * (at - j)) * 0.6; });
     return [side, side];
   }
-  return { song, cry };
+  return { song, cry, priority: (name) => config[name].priority };
 }

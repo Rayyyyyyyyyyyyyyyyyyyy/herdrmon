@@ -169,8 +169,9 @@ test("a Gym battle is saved on the press, plays back the way the game shows it, 
   play(f, 100, () => { if (f.find("hm-mon-fight")) seen.add(f.text()); if (f.find("hm-mon-hp-foe") && f.find("hm-mon-hp-mine")) seen.add("both"); });
   const said = [...seen].join("\n");
   assert.ok(seen.has("both"));
-  for (const sound of ["cry_geodude", "cry_swampert", "faint", "badge"]) assert.ok(f.state.sounds.includes(sound), sound);
+  for (const sound of ["cry_geodude", "cry_swampert", "faint_geodude", "badge"]) assert.ok(f.state.sounds.includes(sound), sound);
   assert.equal(f.state.sounds.filter((sound) => sound === "badge").length, 1);
+  assert.ok(f.state.sounds.some((sound) => sound.startsWith("move_")), "a move is heard");
   for (const line of ["派出了 小拳石！", "去吧！巨沼怪！", "巨沼怪 使出了 ", "對手的 小拳石 倒下了！", "打贏了 館主 杜娟！"]) assert.ok(said.includes(line), line);
   assert.match(f.text(), /打贏了 杜娟！得到.*徽章 1 \/ 8.*已取得徽章/);
   const saved = f.state.own;

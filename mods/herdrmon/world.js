@@ -9,7 +9,7 @@
 import { div, image } from "gpui-kit";
 import * as host from "herdr";
 import { checking, focused, hc, machines, nextCommand, openOverlay, panes, playSound, run, setAgentOrder, setShared, settings, shared, spaces, terminalRows, terminals, window } from "herdr";
-import { D, P, STATE, txt, pxSz, uiFont, uiSz, upper, clip, walker, walkerSize, icon, partnerIcon, effect, flick, koStars, renderAttack, renderBallFx, renderEvolution, shinySparkle, textWindow, frameT, front, animOn, animPref, shouldHop, blockShown, paneMode, setPaneMode, rayquazaSprite, surfStack, swimmerKey, fieldPartner, waterRipple } from "./kit.js";
+import { D, P, STATE, txt, pxSz, uiFont, uiSz, upper, clip, walker, walkerSize, icon, partnerIcon, effect, flick, foePlate, koStars, renderAttack, renderBallFx, renderEvolution, shinySparkle, textWindow, frameT, front, animOn, animPref, shouldHop, blockShown, paneMode, setPaneMode, rayquazaSprite, surfStack, swimmerKey, fieldPartner, waterRipple } from "./kit.js";
 import { pickAttack } from "./attacks.js";
 import { colorway } from "./appearance.js";
 import { extractLastAgentMessage, extractShellCommandResult } from "./speech.js";
@@ -20,13 +20,13 @@ import {
   greetingDisposition, makeGreetingSpec, greetingFocusLost, greetingTargetStale, promptSignature,
 } from "./dialogue.js";
 import { ballActorsOf, ballIsHidden, ballTickDelay, createBallState, FIELD_KEY, monBallId, subBallId, trackBallActors } from "./balls.js";
-import { cast, demoTown, towns, weather, levels, shinyOdds, START_LEVEL, roster, saveRoster } from "./model.js";
+import { cast, demoTown, towns, weather, levels, shinyOdds, START_LEVEL, roster, saveRoster, wildFoe } from "./model.js";
 import {
   EVOLVING_KEY, EVERSTONE_KEY, EVO_DEMO_KEY, EVO_LEAD_MS, EVO_REVEAL_AT, EVO_TOTAL_MS, speciesAt,
   cancelEvolution, detectEvolution, evoNextDelay, evolutionDisplay, evolutionEntries, evolutionExpiry, evolutionNotice,
   evolutionIsActive, evolutionIsStationary, evolutionState, evolutionToken, evolutionVisualSpecies, everstoneEntries,
 } from "./evolution.js";
-import { RNG_REPORT_KEY, ROLLS_KEY, encounterPoolAt, formatRngReport, readRolls, wildEncounter } from "./rolls.js";
+import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.js";
 import { monLabel } from "./editions/pokedex.js";
 import { cancelMonEvolution } from "./roster.js";
 import { gitStore } from "./git.js";
@@ -2430,9 +2430,9 @@ export default class World {
     return out;
   }
 
-  renderWildAttack(attacker, from, target, anim, id, { rolls, odds, map }) {
+  renderWildAttack(attacker, from, target, anim, id, encounters) {
     const X = this.X;
-    const encounter = wildEncounter(encounterPoolAt(X.wild, map, target), rolls, attacker, odds, this.demo);
+    const encounter = wildFoe(X, target, attacker, encounters, this.demo);
     if (!encounter) return [];
     const { species: wild, shiny: wildShiny } = encounter;
     const wx = target.x * T + (T - 32 * D) / 2;
@@ -2442,7 +2442,7 @@ export default class World {
       div().id(`${id}-g`).absolute().left(target.x * T + (T - 16 * D) / 2).top(target.y * T + 4)
         .child(target.terrain === "water" ? waterRipple(X, `${id}-ge`, anim, D, null, "water_surfacing")
           : effect(X, "tall_grass", `${id}-ge`, 600, anim)),
-      div().id(`${id}-wild`).absolute().left(wx).top(wy)
+      div().id(`${id}-wild`).absolute().left(wx).top(wy).tooltip(encounter.label)
         .child(icon(X, wild, anim ? "fast" : false, `${id}-wi`, D, wildShiny, wildFace)),
     ];
     if (wildShiny) {
@@ -2536,6 +2536,8 @@ export default class World {
     }
     if (wildActive) {
       out.push(...this.renderWildAttack(p, s, s.wildSpot, anim, id, encounters));
+      const foe = p.focused && wildFoe(X, s.wildSpot, p, encounters, this.demo);
+      if (foe) out.push(foePlate(foe.label, s, s.wildSpot, T));
     }
     // Sub-agents: placed strictly on verified walkable neighbor tiles.
     (s.subSpots ?? []).forEach((sb, i) => {

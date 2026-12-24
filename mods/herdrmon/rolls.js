@@ -1,8 +1,12 @@
 // Shared roll-state operations; storage and RNG advancement belong to Bar.
 import { ballOfEntry } from "./balls.js";
+import { foeLevel } from "./growth.js";
 import { hash, isShiny, isShinyPid, pick, shinyOddsOf, shinyThreshold, trainerIds } from "./shiny.js";
 
 export const ROLLS_KEY = "herdrmon.rolls";
+// Foes met on water, { [rollKey]: { pid, species } }: only the view that placed them knows the tile,
+// and the catch in Bar must get the same species.
+export const WILD_SEEN_KEY = "herdrmon.wildSeen";
 export const RNG_REPORT_KEY = "herdrmon.rngReport";
 export const ROLLS_CAP = 512;
 
@@ -137,7 +141,14 @@ export const ballOf = (rolls, key) => ballOfEntry(key, rolls.entries[key]);
 
 export const encounterPoolAt = (land, map, target) => target?.terrain === "water" ? map?.waterWild : land;
 
-export function wildEncounter(pool, rolls, person, odds, demo = false) {
+/** `seen` with this foe added, without foes that have left; the same object when it is already there. */
+export function sightWild(seen, rolls, key, species) {
+  const { by } = rolls.wild, current = ([k, foe]) => foe?.pid === by[k]?.pid;
+  if (!by[key] || (seen?.[key] && current([key, seen[key]]))) return seen;
+  return { ...Object.fromEntries(Object.entries(seen ?? {}).filter(current)), [key]: { pid: by[key].pid, species } };
+}
+
+export function wildEncounter(pool, rolls, person, odds, demo = false, seen = null) {
   const land = Array.isArray(pool), slots = !land && pool?.slots;
   if (!(land ? pool.length : slots?.length)) return null;
   const speciesAt = (draw16) => {
@@ -152,12 +163,14 @@ export function wildEncounter(pool, rolls, person, odds, demo = false) {
   if (demo) {
     const key = `${person.address}:0`;
     const species = land ? pick(pool, key) : speciesAt(hash(key));
-    return land || species ? { species, shiny: false } : null;
+    return land || species ? { species, shiny: false, level: foeLevel(person.level ?? 5, hash(key)) } : null;
   }
   const entry = rolls.wild.by[person.rollKey];
   if (!entry || !Number.isInteger(entry.draw16) || entry.draw16 < 0 || entry.draw16 > 0xFFFF) return null;
-  const species = speciesAt(entry.draw16);
-  return land || species ? { species, shiny: shinyOfPid(entry.pid, entry.spaceKey, rolls.salt, odds) } : null;
+  const met = seen?.[person.rollKey], species = met && met.pid === entry.pid ? met.species : speciesAt(entry.draw16);
+  return land || species ? {
+    species, shiny: shinyOfPid(entry.pid, entry.spaceKey, rolls.salt, odds), level: foeLevel(person.level ?? 5, entry.pid >>> 30),
+  } : null;
 }
 
 export const formatTrainerId = (tid) => `ID No. ${tid != null ? String(tid).padStart(5, "0") : "—"}`;

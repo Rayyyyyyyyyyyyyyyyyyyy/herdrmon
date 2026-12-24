@@ -11,7 +11,7 @@
 import { agents, checking, machines, panes, spaces, terminals, shared, setShared } from "herdr";
 import { animPref, pick } from "./kit.js";
 import { shinyOddsOf } from "./shiny.js";
-import { ROLLS_KEY, agentRollKey, ballOf, readRolls, shinyOf, spaceKeyOf } from "./rolls.js";
+import { ROLLS_KEY, WILD_SEEN_KEY, agentRollKey, ballOf, encounterPoolAt, readRolls, shinyOf, sightWild, spaceKeyOf, wildEncounter } from "./rolls.js";
 import { ballOfModel } from "./balls.js";
 import { assignTowns, whereOf } from "./spaces.js";
 import { monLabel } from "./editions/pokedex.js";
@@ -159,6 +159,18 @@ function displayPartner(partner, entry, stone, level, now) {
   if (!evoDisplay || (evoDisplay.phase === "cancelled") !== !!stopped.evolveStopped) return stopped;
   const visualSpecies = evolutionVisualSpecies(evoDisplay);
   return { ...stopped, visualSpecies, displaySpecies: monLabel(visualSpecies), evoDisplay, evolving: evolutionIsActive(evoDisplay.phase) };
+}
+
+/** The wild Pokémon `person` fights on `target`, the same one in every view and for Bar's catch. */
+export function wildFoe(X, target, person, { rolls, odds, map }, demo = false) {
+  const seen = demo ? null : shared(WILD_SEEN_KEY);
+  const foe = wildEncounter(encounterPoolAt(X.wild, map, target), rolls, person, odds, demo, seen);
+  if (!foe) return null;
+  if (!demo && !checking() && target.terrain === "water") {
+    const next = sightWild(seen, rolls, person.rollKey, foe.species);
+    if (next !== seen) setShared(WILD_SEEN_KEY, next);
+  }
+  return { ...foe, label: `野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} Lv ${foe.level}` };
 }
 
 // ---- your own Pokémon (roster.js) ----------------------------------------------------------------

@@ -41,6 +41,7 @@
 | `herdrmon.fontUiSize` | `number` (default `10`, range `9..20`) | Base UI font size scaled from the stable 12 px authored design size across sidebar, bar, and menus. |
 | `herdrmon.shinyOdds` | `number` (default `128`) | Live PID shininess odds; `0` hides shinies without stopping rolls, `1` makes every PID shiny. Tools cycles `128 → 8192 → 0`. |
 | `herdrmon.rolls` | `{ version: 1, salt, migrated, entries, wild: { minute, by } }` | Bar owns the rolls in every pane mode; `reconcileRolls()` updates entries and wild rolls, and `flySky()` may initialize salt before its first flight. `entries` holds `{ pid, ball, space, at, frame }` (the `ball` field may be absent on older saves) or `{ legacy: true, shiny, at, space? }`; `wild.by` holds `{ pid, draw16, spaceKey, frame }` separately. Salt is private and may be zero. |
+| `herdrmon.wildSeen` | `{ [rollKey]: { pid, species } }` | Foes met on water. The first of World and Sanctuary to draw one writes it (`sightWild()`); every view and `Bar`'s catch then use that species while the PID matches `rolls.wild.by`. Older notes are dropped on the next write; demo and check write nothing. |
 | `herdrmon.rngReport` | `{ tid, frame, seed, at, announce }` | Bar's latest public RNG sample; sampled on command or when opening Options. World displays announced samples for a short window; while World is hidden, Bar sends a toast. |
 | `herdrmon.skyFlight` | `{ token, at, pid, frame, spaceKey, weatherKind }` | Last transient Rayquaza flyover, written only by Bar. World and Sanctuary accept it once within 2.5 seconds and never replay a token older than the view. |
 | `herdrmon.rayquazaAfterWork` | `boolean` (default `false`) | Optional Tools preference for an additional flyover when the last regional agent stops working and none are blocked. |
@@ -90,9 +91,9 @@
   512-entry cap evicts the oldest unprotected stale entries; confirmed live keys and entries
   on loading/unavailable machines survive even when they exceed the cap. Wild minute buckets
   advance only if a working Pokémon needs a draw, after all new PID and ball draws in that batch.
-- **Surf is render-local:** `waterWild` does not add a roll key, extra draw, persistence field or
-  timer. World and Sanctuary use the shared species draw and PID; only the opponent tile
-  determines which pool is indexed. Evolution pins keep `{ x, y, terrain, presentation, token }`
+- **Surf placement is render-local:** `waterWild` does not add a roll key, extra draw or timer. World
+  and Sanctuary use the shared species draw and PID; the opponent tile determines which pool is
+  indexed, and only the resulting species is shared (`herdrmon.wildSeen`). Evolution pins keep `{ x, y, terrain, presentation, token }`
   in view memory, not shared state, and rederive the wet presentation at reveal. Water
   arrivals for shells reuse the existing World arrival ticker and greeting gate.
 - **Ball animation is render-local; presence is not:** World and Sanctuary use `balls.js` and machine readiness to distinguish spawns, exits and explicit backgrounding from turn changes and rescans. Placement and the 500 ms effects stay in view memory. The shared ledger remembers the hook signal/revision and whether a terminal last had a pane (parking); a live terminal recalled solely by v0.21.1's turn logic is restored without advancing its generation or changing its ball. Draw identities are `mon:<addr>`, `sub:<parent>:<subAddr>`, and `ko:<addr>`, never a placement index. A missing first ball uses a fallback after `BALL_WAIT_MS` (320 ms); the appearance keeps its ball without mutating its PID or shiny roll. Demo/check write no ledger. Timers run only while a travel or ball effect needs another frame.

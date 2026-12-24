@@ -64,7 +64,10 @@ Pokémon belong to the player and sessions only borrow them.
   **Stop (B)** restores the old species until the next level instead of writing `herdrmon.everstone`.
 - Differences from the games: trades use a Link Cable item, the clock is the computer's, there are no
   TMs, contests or battles that use the stats, and an Everstone does not pass on a nature.
-- Limit: beside water `World` draws a Water-type foe while the catch uses the land pool.
+- The foe on screen is the one paid out and caught: `wildEncounter()` derives its level from the PID and
+  your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which
+  settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.
+  Limit: a foe on water that no view has drawn is settled from the land pool.
 
 ## Levels & Evolutions
 

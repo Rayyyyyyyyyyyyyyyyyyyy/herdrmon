@@ -111,6 +111,8 @@ export function trainEvs(mon, foe) {
   const times = (mon.item === "macho_brace" ? 2 : 1) * (mon.pokerus ? 2 : 1);
   addEvs(mon, growthOf(foe).ev.map((n) => n * times));
 }
+/** A wild Pokémon is up to two levels below or one above yours; `roll` is any random integer. */
+export const foeLevel = (level, roll) => Math.min(MAX_LEVEL, Math.max(2, level - 2 + roll % 4));
 export const battleExp = (foe, level) => f(growthOf(foe).exp * level / 7);
 
 /** Learn a move into a free slot; with four known it waits in `learn` for the player's choice. */

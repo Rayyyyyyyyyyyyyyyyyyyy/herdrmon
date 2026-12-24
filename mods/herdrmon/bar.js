@@ -22,7 +22,7 @@ import {
 } from "./rayquaza.js";
 import {
   RNG_REPORT_KEY, ROLLS_KEY, agentRollKey, collectRollCandidates, formatRngReport,
-  legacyEntries, mergeRolls, pruneRolls, readRolls, reconcileWild, spaceKeyOf, wildEncounter,
+  legacyEntries, mergeRolls, pruneRolls, readRolls, reconcileWild, spaceKeyOf, wildEncounter, WILD_SEEN_KEY,
 } from "./rolls.js";
 import { trainerId } from "./shiny.js";
 import { hasRoster, settle } from "./roster.js";
@@ -124,7 +124,7 @@ export default class Bar {
     const next = pruneRolls(mergeRolls(cur, { salt, migrated: true, entries, wild }), liveKeys, unavailable);
     if (next !== cur) setShared(ROLLS_KEY, next);
     this.legacyState = null;
-    this.settleRoster(people, next, unavailable, now);
+    this.settleRoster(people, cur, unavailable, now);
     this.skyTick(people, now, all);
   }
 
@@ -133,12 +133,11 @@ export default class Bar {
     const cur = roster();
     if (!hasRoster(cur)) return;
     const odds = shinyOdds(), rand16 = () => this.rng.next16(now), actors = [];
-    // shortcut: the foe comes from the land pool even beside water, where World draws a water one;
-    // share the drawn encounter through state if the catch must always match the sprite.
+    // `rolls` is the state from before this tick: a new minute drops the foe of a task that just ended.
     const actor = (who, role, parent = who) => ({
       key: who.rollKey, role, status: who.rawStatus ?? who.status, fainted: !!who.ko,
       foe: () => ({
-        ...(wildEncounter(this.X.wild, rolls, who, odds) ?? { species: this.X.wild[rand16() % this.X.wild.length], shiny: false }),
+        ...(wildEncounter(this.X.wild, rolls, who, odds, false, shared(WILD_SEEN_KEY)) ?? { species: this.X.wild[rand16() % this.X.wild.length], shiny: false }),
         ball: parent.modelBall ?? "poke",
       }),
     });

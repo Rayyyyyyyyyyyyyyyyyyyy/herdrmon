@@ -22,7 +22,7 @@ import { sceneLocationFor, resolveWorldView, resolveWorldWeather } from "../mods
 import {
   RNG_REPORT_KEY, ROLLS_CAP, ROLLS_KEY, agentRollKey, ballOf, collectRollCandidates, formatRngPosition, formatRngReport,
   encounterPoolAt, formatTrainerId, hookRollKey, legacyEntries, mergeRolls, pruneRolls, readRolls, reconcileWild, shinyOf, shinyOfPid,
-  spaceKeyOf, wildEncounter,
+  spaceKeyOf, sightWild, wildEncounter, WILD_SEEN_KEY,
 } from "../mods/herdrmon/rolls.js";
 import { mergeParentSubagents } from "../mods/herdrmon/subagents-model.js";
 import * as SanctuaryModel from "../mods/herdrmon/sanctuary-model.js";
@@ -276,12 +276,19 @@ test("wild encounter reconciliation draws only for new resolved keys in an activ
   assert.equal(draws, 4);
   const state = mergeRolls(cur, { wild: first });
   assert.equal(state.entries, cur.entries);
-  assert.deepEqual(wildEncounter(["oddish", "zigzagoon"], state, { rollKey: "a:t1" }, 0), { species: "zigzagoon", shiny: false });
+  assert.deepEqual(wildEncounter(["oddish", "zigzagoon"], state, { rollKey: "a:t1", level: 20 }, 0), { species: "zigzagoon", shiny: false, level: 18 + (state.wild.by["a:t1"].pid >>> 30) });
   assert.equal(wildEncounter(["oddish"], state, { rollKey: "missing" }, 1), null);
-  assert.deepEqual(wildEncounter(["oddish"], state, { address: "demo0" }, 1, true), { species: "oddish", shiny: false });
+  assert.deepEqual(wildEncounter(["oddish"], state, { address: "demo0" }, 1, true).species, "oddish");
 });
 
 const runtimeSource = (file) => fs.readFileSync(path.join(import.meta.dirname, "..", "mods", "herdrmon", file), "utf8");
+
+/** model.js's wildFoe() over a plain Map of shared state. */
+const wildFoeOver = (store) => runInNewContext(
+  `${runtimeSource("model.js").replace(/^import [\s\S]*?;\n/gm, "").replace(/^export /gm, "")}\nwildFoe`, {
+    ...Evo, createBlockedSeenTracker: () => ({}), checking: () => false, monLabel, encounterPoolAt, wildEncounter, sightWild, WILD_SEEN_KEY,
+    shared: (key) => store.get(key), setShared: (key, value) => store.set(key, value),
+  });
 
 // Load the role class with a minimal Herdr/GPUI harness; use the actual pure helpers.
 function roleWithStubs(name, globals) {
@@ -289,7 +296,7 @@ function roleWithStubs(name, globals) {
   const className = name === "subagents" ? "SubagentsStore" : `${name[0].toUpperCase()}${name.slice(1)}`;
   return runInNewContext(`${code}\n${className}`, {
     ...Sky, ...Field, ...PcModel, renderPC: () => ({ info: "", body: null }), pcKey: () => {},
-    evolutionIsStationary: Evo.evolutionIsStationary, encounterPoolAt, wildEncounter,
+    evolutionIsStationary: Evo.evolutionIsStationary, wildEncounter, WILD_SEEN_KEY, wildFoe: wildFoeOver(new Map()), foePlate: () => null,
     SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying, EMU_KEY: "herdrmon.emu", ...globals,
   });
 }
@@ -2384,6 +2391,21 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   assert.ok(own.mons[1].exp > 135 && own.dex.caught.ralts, "the model's ball caught it");
   person.subs = [];
 
+  // A foe met on water is the one caught, even when the minute turns for the others as the task ends.
+  people.push({ kind: "agent", address: "t2", rollKey: "a:t2", status: "working", spaceKey: "s1" });
+  Object.assign(person, { rawStatus: "working", status: "working", level: 40 });
+  bar.reconcileRolls();
+  const foe = wildFoeOver(store)(bar.X, { terrain: "water" }, person,
+    { rolls: readRolls(store.get(ROLLS_KEY)), odds: 0, map: { waterWild: { slots: [{ species: "marill", rate: 100 }] } } });
+  assert.equal(foe.species, "marill");
+  assert.match(foe.label, new RegExp(`Lv ${foe.level}$`));
+  now = (Math.floor(now / 60000) + 1) * 60000;
+  Object.assign(person, { rawStatus: "done", status: "idle" });
+  bar.reconcileRolls();
+  const caught = Object.values(store.get(Roster.ROSTER_KEY).mons).find((mon) => mon.species === "marill");
+  assert.equal(caught?.level, foe.level, "caught at the level the field showed");
+  people.length = 1;
+
   const timersBefore = timerCalls, writesBefore = writes.length;
   for (const [demo, check] of [[true, false], [false, true]]) {
     checking = check;
@@ -2650,7 +2672,7 @@ test("World and Sanctuary pick Marill from the active map by opponent tile, incl
   const from = out[p.address], target = from.wildSpot;
   assert.equal(from.terrain, "water");
   assert.equal(target.terrain, "water");
-  const rolls = readRolls({ wild: { by: { [p.rollKey]: { draw16: 0 } } } });
+  const rolls = readRolls({ wild: { by: { [p.rollKey]: { draw16: 0 }, "a:dry": { draw16: 0 } } } });
   for (const name of ["world", "sanctuary"]) {
     const drawn = [], tileFx = [];
     const node = new Proxy({}, { get: () => (...args) => node });
@@ -2663,11 +2685,30 @@ test("World and Sanctuary pick Marill from the active map by opponent tile, incl
     const view = new Role();
     view.X = { wild: ["oddish"] };
     view.renderWildAttack(p, from, target, false, "surf", { rolls, odds: 0, map });
-    view.renderWildAttack({ ...p, species: "mudkip" }, from, { ...target, terrain: "land" }, false, "land", { rolls, odds: 0, map });
+    view.renderWildAttack({ ...p, rollKey: "a:dry", species: "mudkip" }, from, { ...target, terrain: "land" }, false, "land", { rolls, odds: 0, map });
     assert.equal(view.renderWildAttack(p, from, target, false, "no-pool", { rolls, odds: 0, map: {} }).length, 0);
     assert.deepEqual(drawn, ["marill", "oddish"]);
     assert.deepEqual(tileFx, ["water_surfacing", "tall_grass"]);
   }
+});
+
+test("the first view to meet a foe on water settles its species for the others, until the next foe", () => {
+  const store = new Map(), foeOf = wildFoeOver(store), X = { wild: ["oddish"] }, map = shoreMap();
+  const rollsOf = (by) => readRolls({ wild: { minute: 1, by } }), p = { rollKey: "a:1", level: 10 };
+  const first = rollsOf({ "a:1": { pid: 7, draw16: 0 }, "a:2": { pid: 8, draw16: 60 } });
+  const meet = (terrain, rolls, person = p) => foeOf(X, { terrain }, person, { rolls, odds: 0, map }).species;
+  assert.equal(meet("land", first), "oddish");
+  assert.equal(store.size, 0, "land needs no note");
+  assert.equal(meet("water", first), "marill");
+  assert.equal(meet("land", first), "marill");
+  assert.equal(meet("water", first, { rollKey: "a:2" }), "wingull");
+  const noted = store.get(WILD_SEEN_KEY);
+  meet("water", first);
+  assert.equal(store.get(WILD_SEEN_KEY), noted, "drawing it again writes nothing");
+  const next = rollsOf({ "a:1": { pid: 9, draw16: 99 } });
+  assert.equal(meet("land", next), "oddish");
+  assert.equal(meet("water", next), "goldeen");
+  assert.deepEqual(Object.keys(store.get(WILD_SEEN_KEY)), ["a:1"], "foes that left are dropped");
 });
 
 test("shore placements reserve a dry approach and distinct same-terrain wild targets for working subs", () => {

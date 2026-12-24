@@ -7,7 +7,7 @@ import {
   settings, shared, spaces, terminals, window,
 } from "herdr";
 import {
-  D, P, STATE, animOn, clearEvolutionWake, clip, effect, fieldPartner, frameT, front, icon, koStars, renderAttack,
+  D, P, STATE, animOn, clearEvolutionWake, clip, effect, fieldPartner, foePlate, frameT, front, icon, koStars, renderAttack,
   rayquazaSprite, renderBallFx, sanctuaryTabShown, setPaneMode, shinySparkle, swimmerKey, syncEvolutionWake, textWindow,
   txt, uiFont, uiSz, upper, walker, walkerSize, waterRipple,
 } from "./kit.js";
@@ -19,14 +19,14 @@ import { colorway } from "./appearance.js";
 import { pickAttack } from "./attacks.js";
 import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, placePastures } from "./field.js";
 import { fieldSpriteBox } from "./interactions.js";
-import { cast, demoSpaces, shinyOdds, weather } from "./model.js";
+import { cast, demoSpaces, shinyOdds, weather, wildFoe } from "./model.js";
 import {
   SANCTUARY_FILTERS, SANCTUARY_GROUPS, filterSanctuary, groupSanctuary,
   normalizeSanctuaryFilter, normalizeSanctuaryGroup, spatialNeighbor,
 } from "./sanctuary-model.js";
 import { extractLastAgentMessage } from "./speech.js";
 import { SANCTUARY_SPACE, sanctuarySpace } from "./spaces.js";
-import { ROLLS_KEY, encounterPoolAt, readRolls, wildEncounter } from "./rolls.js";
+import { ROLLS_KEY, readRolls } from "./rolls.js";
 import { FLIGHT_MS, SKY_FLIGHT_KEY, flightShiny, flightToShow, rayquazaMessage } from "./rayquaza.js";
 import { EMU_KEY } from "./emu.js";
 import { subagentsStore } from "./subagents.js";
@@ -460,7 +460,11 @@ export default class Sanctuary {
       const sparkle = shinySparkle(X, `${id}-shiny`, anim);
       if (sparkle) elements.push(div().absolute().left(x - 2).top(y).child(sparkle));
     }
-    if (opponent && !hidden) elements.push(...this.renderWildAttack(person, spot, opponent, anim, id, encounters));
+    if (opponent && !hidden) {
+      elements.push(...this.renderWildAttack(person, spot, opponent, anim, id, encounters));
+      const foe = selected && wildFoe(X, opponent, person, encounters, this.demo);
+      if (foe) elements.push(foePlate(foe.label, spot, opponent, T));
+    }
     for (let index = 0; index < (spot.subSpots ?? []).length; index++) {
       const sub = person.subs?.[index], subSpot = spot.subSpots[index];
       if (!sub || ballIsHidden(this.ballState, subBallId(person.address, sub.address))) continue;
@@ -485,8 +489,8 @@ export default class Sanctuary {
     return elements;
   }
 
-  renderWildAttack(person, spot, opponent, anim, id, { rolls, odds, map }) {
-    const X = this.X, encounter = wildEncounter(encounterPoolAt(X.wild, map, opponent), rolls, person, odds, this.demo);
+  renderWildAttack(person, spot, opponent, anim, id, encounters) {
+    const X = this.X, encounter = wildFoe(X, opponent, person, encounters, this.demo);
     if (!encounter) return [];
     const { species, shiny } = encounter;
     const wx = opponent.x * T + (T - 32 * D) / 2, wy = (opponent.y + 1) * T - 32 * D + 4;
@@ -494,7 +498,7 @@ export default class Sanctuary {
       div().absolute().left(opponent.x * T + 8).top(opponent.y * T + 4)
         .child(opponent.terrain === "water" ? waterRipple(X, `${id}-splash`, anim, D, null, "water_surfacing")
           : effect(X, "tall_grass", `${id}-grass`, 600, anim)),
-      div().absolute().left(wx).top(wy)
+      div().id(`${id}-foe`).absolute().left(wx).top(wy).tooltip(encounter.label)
         .child(icon(X, species, anim ? "fast" : false, `${id}-wild`, D, shiny, faceToward(opponent.x, opponent.y, spot.x, spot.y))),
     ];
     if (shiny) {

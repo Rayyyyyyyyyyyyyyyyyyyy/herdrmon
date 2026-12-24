@@ -486,6 +486,11 @@ export function renderBallFx(X, fx, now, prefix) {
   return div().absolute().left(0).top(0).children(layers);
 }
 
+/** Name and level over a wild Pokémon, or under it when its opponent stands above. `tile` is a map block. */
+export const foePlate = (text, from, target, tile) => div().absolute().left(target.x * tile + tile / 2 - 90).w(180).flex().justify_center()
+  .top(target.y > from.y && Math.abs(target.x - from.x) <= 1 ? (target.y + 1) * tile + 22 : (target.y + 1) * tile - 32 * D - 12)
+  .child(div().px(4).bg("#000000a0").child(txt(text, { size: 11, color: P.paper, shadow: "#000000" })));
+
 /** Render declarative type attack layers (native GPUI loops when `anim`). */
 export function renderAttack(move, anim = true, id = "atk", { scale = 1, mirrorX = false, vertical = 0, outline = null, minSize = 0, minOpacity = null } = {}) {
   if (!move?.layers?.length) return [];

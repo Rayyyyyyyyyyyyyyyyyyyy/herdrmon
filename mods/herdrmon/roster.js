@@ -2,7 +2,7 @@
 // Pokédex. Sessions and sub-agents only borrow them: `duty` says who is out for which actor.
 // Pure functions over one JSON value, shared("herdrmon.trainer"); every edit returns a new value.
 // Bar runs settle(); dialogs run the player's own edits. Host calls live in the callers.
-import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, MAX_LEVEL, expAt } from "./growth.js";
+import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, foeLevel, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, MAX_LEVEL, expAt } from "./growth.js";
 import { monLabel } from "./editions/pokedex.js";
 
 export const ROSTER_KEY = "herdrmon.trainer";
@@ -103,10 +103,10 @@ export const cancelMonEvolution = (roster, id) => edit(roster, (r) => record(r.m
 // ---- one finished task = one battle and 256 steps ------------------------------------------------
 
 function battle(r, mon, foe, env, ctx) {
-  const level = mon?.level ?? 5, foeLevel = Math.min(MAX_LEVEL, Math.max(2, level - 2 + env.rand16() % 4));
+  const wildLevel = foe.level ?? foeLevel(mon?.level ?? 5, env.rand16());
   r.dex.seen[foe.species] ??= env.at;
   if (mon) {
-    const exp = battleExp(foe.species, foeLevel);
+    const exp = battleExp(foe.species, wildLevel);
     const sharers = r.team.map((id) => r.mons[id]).filter((m) => m && !m.egg && m.item === "exp_share");
     const share = (m, amount) => {
       trainEvs(m, foe.species);
@@ -119,7 +119,7 @@ function battle(r, mon, foe, env, ctx) {
   // A species you already have is only worth a ball now and then, so the bag doesn't fill with Zigzagoon.
   const wanted = foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0;
   if (wanted && Object.keys(r.mons).length < ROSTER_CAP && catches(foe.species, foe.ball, env.rand16)) {
-    const got = makeMon({ id: String(r.nextId++), species: foe.species, level: foeLevel, shiny: foe.shiny, how: "wild", at: env.at }, env.rand16);
+    const got = makeMon({ id: String(r.nextId++), species: foe.species, level: wildLevel, shiny: foe.shiny, how: "wild", at: env.at }, env.rand16);
     say(r, `抓到 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} 了！放進${add(r, got, env.at)}。`, env.at);
   }
   if (env.rand16() % 4 === 0) {
@@ -161,7 +161,7 @@ function walk(r, env) {
 /**
  * Bring `duty` in line with who is working, and pay out finished tasks. Runs every Bar tick and
  * returns the same object when nothing happened.
- *   actors: [{ key, role: "main" | "sub", status, fainted, foe: () => { species, shiny, ball } }]
+ *   actors: [{ key, role: "main" | "sub", status, fainted, foe: () => { species, shiny, ball, level? } }]
  *   env:    { at, hour, rand16, shiny(), reachable(key) }
  * A task counts on working → done | idle. `working` lives in the state, so a reload or a second
  * copy of the bar can't pay twice.

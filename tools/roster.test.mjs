@@ -375,7 +375,7 @@ test("each road has its own Pokémon, and together with swarms, evolution, eggs 
   const pool = S.landPool(HOENN, "route101", quietDay("route101")), times = (species) => pool.filter((other) => other === species).length;
   assert.deepEqual([times("wurmple"), times("pikachu")], [3, 1], "a road's own come more often than its guests");
   assert.equal(S.landPool(HOENN, "gym", DAY), emerald.wild, "off the roads everyone lives everywhere");
-  assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "treecko")], [["ROUTE 113"], []]);
+  assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "treecko")], [["113 號道路"], []]);
 });
 
 test("a swarm fills half of one road for a local day, and every species has its turn before one returns", () => {

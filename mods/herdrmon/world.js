@@ -1140,7 +1140,7 @@ export default class World {
         restorePaneMode: cmd.restorePaneMode ?? null,
         rayAnnounced: false,
       };
-      this.say("巨獸的對決在 Sootopolis 展開了！", now, { demo: true });
+      this.say("巨獸的對決在琉璃市展開了！", now, { demo: true });
       if (animated) {
         const tickStep = (c) => {
           if (this.sootopolisDemo?.gen !== gen) return;
@@ -1199,14 +1199,14 @@ export default class World {
         : this.renderSceneActor(item.sceneActor, anim)))
       .children(this.renderSceneEffects(frame, anim));
     const msg = this.demo ? { text: stage.phase === "ray"
-      ? "RAYQUAZA 從天而降！天氣放晴了！" : "巨獸的對決在 Sootopolis 展開了！" } : this.messageAt(now, true);
+      ? "RAYQUAZA 從天而降！天氣放晴了！" : "巨獸的對決在琉璃市展開了！" } : this.messageAt(now, true);
     const ui = uiFont();
     return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
       .on_size_change((size, c) => { this.size = size; c.notify(); })
       .child(mapEl)
       .when(frame.weather === "rain", (e) => e.children(this.rain(vw, vh, anim, false)))
       .child(div().id("hm-sootopolis-demo-badge").absolute().left(10).top(10).px(8).py(4).bg("#000000c0").border(2).border_color(P.gold)
-        .child(txt("SOOTOPOLIS · 傳說（展示）", { size: 13, color: P.paper, shadow: P.line })))
+        .child(txt("琉璃市 · 傳說（展示）", { size: 13, color: P.paper, shadow: P.line })))
       .child(div().id("hm-sootopolis-demo-controls").absolute().right(10).top(10).flex().items_center().gap(6)
         .child(div().id("hm-sootopolis-demo-replay").px(8).py(3).rounded(3).bg(P.seaLo).border(2).border_color(P.gold).cursor_pointer()
           .hover((s) => s.bg(P.seaHi))
@@ -2182,7 +2182,7 @@ export default class World {
     const doorOpacity = this.doorFade && now < this.doorFade.until
       ? Math.max(0, Math.min(0.94, ((this.doorFade.until - now) / DOOR_FADE_MS) * 0.94))
       : 0;
-    const sceneLabel = ambientSootopolis ? "SOOTOPOLIS CITY" : locationInfo?.name;
+    const sceneLabel = ambientSootopolis ? "琉璃市" : locationInfo?.name;
     return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .child(anim ? mapEl.transition("left", { duration: 700, easing: "ease-out" }).transition("top", { duration: 700, easing: "ease-out" }) : mapEl)

@@ -9,21 +9,21 @@ import { dayOf, landPool } from "./scenes.js";
 import { hash, pick } from "./shiny.js";
 
 const place = (name, town, items) => ({ name, town, items });
-const HALL = "EVER GRANDE CITY";
+const HALL = "彩幽市";
 const PLACES = {
-  roxanne: place("Roxanne", "RUSTBORO CITY", { rare_candy: 1, protein: 1 }),
-  brawly: place("Brawly", "DEWFORD TOWN", { rare_candy: 1, macho_brace: 1 }),
-  wattson: place("Wattson", "MAUVILLE CITY", { rare_candy: 2, thunder_stone: 1 }),
-  flannery: place("Flannery", "LAVARIDGE TOWN", { rare_candy: 2, fire_stone: 1 }),
-  norman: place("Norman", "PETALBURG CITY", { rare_candy: 2, exp_share: 1 }),
-  winona: place("Winona", "FORTREE CITY", { rare_candy: 3, carbos: 2 }),
-  tate_and_liza: place("Tate & Liza", "MOSSDEEP CITY", { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
-  juan: place("Juan", "SOOTOPOLIS CITY", { master_ball: 1, water_stone: 1 }),
-  sidney: place("Sidney", HALL, { rare_candy: 3, link_cable: 1 }),
-  phoebe: place("Phoebe", HALL, { rare_candy: 3, link_cable: 1 }),
-  glacia: place("Glacia", HALL, { rare_candy: 3, link_cable: 1 }),
-  drake: place("Drake", HALL, { rare_candy: 3, dragon_scale: 1 }),
-  wallace: place("Wallace", HALL, { master_ball: 1, rare_candy: 5, lucky_egg: 1 }),
+  roxanne: place("杜娟", "卡那茲市", { rare_candy: 1, protein: 1 }),
+  brawly: place("藤樹", "武鬥鎮", { rare_candy: 1, macho_brace: 1 }),
+  wattson: place("鐵旋", "紫堇市", { rare_candy: 2, thunder_stone: 1 }),
+  flannery: place("亞莎", "釜炎鎮", { rare_candy: 2, fire_stone: 1 }),
+  norman: place("千里", "橙華市", { rare_candy: 2, exp_share: 1 }),
+  winona: place("娜琪", "茵鬱市", { rare_candy: 3, carbos: 2 }),
+  tate_and_liza: place("楓與南", "綠嶺市", { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
+  juan: place("亞當", "琉璃市", { master_ball: 1, water_stone: 1 }),
+  sidney: place("花月", HALL, { rare_candy: 3, link_cable: 1 }),
+  phoebe: place("芙蓉", HALL, { rare_candy: 3, link_cable: 1 }),
+  glacia: place("波妮", HALL, { rare_candy: 3, link_cable: 1 }),
+  drake: place("源治", HALL, { rare_candy: 3, dragon_scale: 1 }),
+  wallace: place("米可利", HALL, { master_ball: 1, rare_candy: 5, lucky_egg: 1 }),
 };
 /** Everyone in order: { key, name, town, items, party: mons for battle.js }. */
 export const LEAGUE = Object.freeze(LEADERS.map(({ key, party }) => ({ key, ...PLACES[key],

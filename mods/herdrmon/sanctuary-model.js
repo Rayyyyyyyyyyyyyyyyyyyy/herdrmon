@@ -20,7 +20,7 @@ export function groupSanctuary(people, grouping) {
   if (selected === "none") return [{ key: "all", label: "所有寶可夢", people: [...(people ?? [])] }];
   const groups = new Map();
   for (const person of people ?? []) {
-    const key = String(selected === "space" ? (person.spaceName ?? person.space ?? "SPACE") : (person.town ?? "HOENN"));
+    const key = String(selected === "space" ? (person.spaceName ?? person.space ?? "SPACE") : (person.town ?? "豐緣"));
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(person);
   }

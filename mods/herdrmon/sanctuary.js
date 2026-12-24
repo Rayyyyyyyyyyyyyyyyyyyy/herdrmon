@@ -598,7 +598,7 @@ export default class Sanctuary {
     if (checking()) {
       this.ballState = createBallState();
       return div().id("hm-sanctuary").size_full().flex().flex_col().bg("#4f9f58").border(2).border_color(P.line)
-        .child(div().px(10).py(6).bg(P.versionLo).child(txt("POKéMON SANCTUARY · ROUTE 117", { size: 15, color: P.paper, shadow: P.line })))
+        .child(div().px(10).py(6).bg(P.versionLo).child(txt("寶可夢保護區 · 117 號道路", { size: 15, color: P.paper, shadow: P.line })))
         .child(div().id("hm-check-sanctuary-agent").m(12).w(140).h(78).bg("#75bd68").border(2).border_color(P.gold)
           .child(txt("TREECKO · WORKING", { size: 12, color: P.paper, shadow: P.line })));
     }
@@ -616,7 +616,7 @@ export default class Sanctuary {
         const space = allSpaces.find((item) => item.id === person.space);
         const rawTown = this.demo ? null : (shared("herdrmon.towns") ?? {})[person.space];
         const townEntry = typeof rawTown === "number" ? X.towns[rawTown] : X.towns.find((item) => item.key === rawTown);
-        return { ...person, spaceName: space?.name ?? "SPACE", town: townEntry?.name ?? "HOENN", townKey: townEntry?.key ?? null };
+        return { ...person, spaceName: space?.name ?? "SPACE", town: townEntry?.name ?? "豐緣", townKey: townEntry?.key ?? null };
       });
     this.updateFlights(termList, fullHerd);
     const filter = normalizeSanctuaryFilter(this.demo ? "all" : shared(FILTER_KEY));

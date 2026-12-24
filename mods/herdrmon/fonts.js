@@ -16,8 +16,8 @@ const BUNDLED = [...new Set([DEFAULT_REGION_FONT, DEFAULT_PIXEL_FONT, DEFAULT_UI
 const MAX_VISIBLE = 80;
 
 const TARGETS = [
-  { key: "region", label: "地區標題", desc: "左欄標題（例如 HOENN）", def: DEFAULT_REGION_FONT, defSize: DEFAULT_REGION_SIZE, min: 8, max: 28, sharedKey: "herdrmon.fontRegion", sizeKey: "herdrmon.fontRegionSize", sample: "HOENN" },
-  { key: "pixel", label: "像素文字", desc: "城鎮、寶可夢、天氣、對話", def: DEFAULT_PIXEL_FONT, defSize: DEFAULT_PIXEL_SIZE, min: 10, max: 24, sharedKey: "herdrmon.fontPixel", sizeKey: "herdrmon.fontPixelSize", sample: "LITTLEROOT TOWN" },
+  { key: "region", label: "地區標題", desc: "左欄標題（例如 豐緣）", def: DEFAULT_REGION_FONT, defSize: DEFAULT_REGION_SIZE, min: 8, max: 28, sharedKey: "herdrmon.fontRegion", sizeKey: "herdrmon.fontRegionSize", sample: "豐緣" },
+  { key: "pixel", label: "像素文字", desc: "城鎮、寶可夢、天氣、對話", def: DEFAULT_PIXEL_FONT, defSize: DEFAULT_PIXEL_SIZE, min: 10, max: 24, sharedKey: "herdrmon.fontPixel", sizeKey: "herdrmon.fontPixelSize", sample: "未白鎮 LITTLEROOT" },
   { key: "ui", label: "介面文字", desc: "空間、分支、曲目、選單", def: DEFAULT_UI_FONT, defSize: DEFAULT_UI_SIZE, min: 9, max: 20, sharedKey: "herdrmon.fontUi", sizeKey: "herdrmon.fontUiSize", sample: "feat/sound-effects · 3 working" },
   { key: "terminal", label: "終端機", desc: "終端機的字型與大小（會更新 layout JSON）", def: DEFAULT_TERM_FONT, defSize: DEFAULT_TERM_SIZE, min: 9, max: 28, sharedKey: null, sizeKey: null, sample: "const mon = 'Treecko';" },
 ];

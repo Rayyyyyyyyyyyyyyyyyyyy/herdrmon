@@ -62,7 +62,7 @@ test("the 野生 tab names today's swarm and takes the space to its road", () =>
   const f = fixture(), today = Scenes.outbreakOn(f.X, Scenes.dayOf(NOON));
   f.state.town = f.X.towns.find(({ route }) => route !== today.road);
   f.click("hm-mon-tab-wild");
-  assert.match(f.text(), new RegExp(`今天 ${today.road.toUpperCase().replace("ROUTE", "ROUTE ")}.* 有大量的 ${Dex.monLabel(today.species)} 出沒`));
+  assert.match(f.text(), new RegExp(`今天 ${today.road.replace("route", "")} 號道路.* 有大量的 ${Dex.monLabel(today.species)} 出沒`));
   f.state.store.set(Scenes.ROADS_KEY, { closed: "route101" });
   f.click("hm-mon-swarm");
   assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: today.road });
@@ -77,7 +77,7 @@ test("the Pokédex says where a species lives once you have seen it", () => {
   assert.match(f.tip("hm-mon-d-charmander"), /只在大量出沒時出現\n→ 火恐龍/);
   assert.equal(f.tip("hm-mon-d-squirtle"), undefined);
   f.click("hm-mon-next");
-  assert.match(f.tip("hm-mon-d-oddish"), /出沒道路：ROUTE 117.*ROUTE 110.*ROUTE 120.*ROUTE 121/);
+  assert.match(f.tip("hm-mon-d-oddish"), /出沒道路：117 號道路.*110 號道路.*120 號道路.*121 號道路/);
 });
 
 /** The starter plus `list` ([species, level, extra]) in the PC, with ids from 2. */
@@ -142,22 +142,22 @@ const strong = (level) => {
 test("a Gym battle is saved on the press, plays back the way the game shows it, and can be skipped", () => {
   const f = fixture({ own: strong(60), animate: true });
   f.click("hm-mon-tab-gym");
-  assert.match(f.text(), /徽章 0 \/ 8.*Roxanne RUSTBORO CITY · 第 1 枚徽章.*要先打贏 Roxanne.*Wallace EVER GRANDE CITY · 冠軍/);
+  assert.match(f.text(), /徽章 0 \/ 8.*杜娟 卡那茲市 · 第 1 枚徽章.*要先打贏 杜娟.*米可利 彩幽市 · 冠軍/);
   assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
   f.click("hm-mon-challenge-roxanne");
   assert.ok(f.state.own.gym.badges.roxanne, "saved already");
-  assert.match(f.text(), /館主 Roxanne 要求對戰！/);
+  assert.match(f.text(), /館主 杜娟 要求對戰！/);
   assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-hp-mine") && !f.find("hm-mon-gym-roxanne"));
   const seen = new Set();
   play(f, 100, () => { if (f.find("hm-mon-fight")) seen.add(f.text()); if (f.find("hm-mon-hp-foe") && f.find("hm-mon-hp-mine")) seen.add("both"); });
   const said = [...seen].join("\n");
   assert.ok(seen.has("both"));
-  for (const line of ["派出了 小拳石！", "去吧！巨沼怪！", "巨沼怪 使出了 ", "對手的 小拳石 倒下了！", "打贏了 館主 Roxanne！"]) assert.ok(said.includes(line), line);
-  assert.match(f.text(), /打贏了 Roxanne！得到.*徽章 1 \/ 8.*已取得徽章/);
+  for (const line of ["派出了 小拳石！", "去吧！巨沼怪！", "巨沼怪 使出了 ", "對手的 小拳石 倒下了！", "打贏了 館主 杜娟！"]) assert.ok(said.includes(line), line);
+  assert.match(f.text(), /打贏了 杜娟！得到.*徽章 1 \/ 8.*已取得徽章/);
   const saved = f.state.own;
   f.click("hm-mon-challenge-brawly");
   f.click("hm-mon-skip");
-  assert.match(f.text(), /打贏了 Brawly.*徽章 2 \/ 8/);
+  assert.match(f.text(), /打贏了 藤樹.*徽章 2 \/ 8/);
   play(f, 500);
   assert.equal(Object.keys(f.state.own.gym.badges).length, 2);
   assert.notEqual(f.state.own, saved);
@@ -167,7 +167,7 @@ test("without animations a Gym battle shows its result at once, and a loss says 
   const f = fixture({ own: strong(5) });
   f.click("hm-mon-tab-gym");
   f.click("hm-mon-challenge-roxanne");
-  assert.match(f.text(), /挑戰 Roxanne 輸了.*完成任一個任務後才能再挑戰/);
+  assert.match(f.text(), /挑戰 杜娟 輸了.*完成任一個任務後才能再挑戰/);
   assert.ok(!f.can("hm-mon-challenge-roxanne"));
   const demo = fixture({ demo: true, own: strong(60) });
   demo.click("hm-mon-tab-gym");

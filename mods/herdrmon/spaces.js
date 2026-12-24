@@ -17,21 +17,21 @@ export const HOENN_MAP = Object.freeze({
     [11, 7, 13, 7], [13, 7, 13, 5],
   ],
   towns: {
-    littleroot: { x: 3, y: 8, short: "LITTLEROOT" },
-    oldale: { x: 3, y: 6, short: "OLDALE" },
-    petalburg: { x: 1, y: 6, short: "PETALBURG" },
-    rustboro: { x: 0, y: 4, short: "RUSTBORO" },
-    dewford: { x: 1, y: 9, short: "DEWFORD" },
-    slateport: { x: 6, y: 7, short: "SLATEPORT" },
-    mauville: { x: 6, y: 4, short: "MAUVILLE" },
-    verdanturf: { x: 4, y: 4, short: "VERDANTURF" },
-    fallarbor: { x: 2, y: 1, short: "FALLARBOR" },
-    lavaridge: { x: 4, y: 2, short: "LAVARIDGE" },
-    fortree: { x: 8, y: 1, short: "FORTREE" },
-    pacifidlog: { x: 11, y: 7, short: "PACIFIDLOG" },
+    littleroot: { x: 3, y: 8, short: "未白" },
+    oldale: { x: 3, y: 6, short: "古辰" },
+    petalburg: { x: 1, y: 6, short: "橙華" },
+    rustboro: { x: 0, y: 4, short: "卡那茲" },
+    dewford: { x: 1, y: 9, short: "武鬥" },
+    slateport: { x: 6, y: 7, short: "凱那" },
+    mauville: { x: 6, y: 4, short: "紫堇" },
+    verdanturf: { x: 4, y: 4, short: "綠蔭" },
+    fallarbor: { x: 2, y: 1, short: "秋葉" },
+    lavaridge: { x: 4, y: 2, short: "釜炎" },
+    fortree: { x: 8, y: 1, short: "茵鬱" },
+    pacifidlog: { x: 11, y: 7, short: "暮水" },
   },
   destinations: {
-    sootopolis: { key: "sootopolis", locationKey: "legends", x: 13, y: 5, short: "SOOTOPOLIS", name: "SOOTOPOLIS CITY" },
+    sootopolis: { key: "sootopolis", locationKey: "legends", x: 13, y: 5, short: "琉璃", name: "琉璃市" },
   },
 });
 
@@ -75,7 +75,7 @@ export function flyDestinations({ query = "", townFilter = null, legendsActive =
       ? "傳說對決進行中"
       : visitingSootopolis
         ? "正在造訪 · 晴朗"
-        : "Hoenn 的火山口城市 · 晴朗",
+        : "豐緣的火山口城市 · 晴朗",
     active: Boolean(visitingSootopolis || legendsActive),
     legendsActive: Boolean(legendsActive),
   }];
@@ -157,7 +157,7 @@ export const memberKey = (r) => r?.g?.repo ?? JSON.stringify([r?.w?.machine ?? n
 /** Deterministic Hoenn route label for a linked worktree. */
 export function routeName(space) {
   const n = 101 + (hashStr(space?.id || space?.folder || space?.name) % 34);
-  return `Route ${n}`;
+  return `${n} 號道路`;
 }
 
 /**
@@ -464,7 +464,7 @@ export function filterBlocks(blocks, query, townOf, prOf) {
   const match = (r) => {
     const t = townOf?.(r.w);
     const pr = prOf?.(r);
-    return [r.w.name, r.g?.name, r.g?.branch, r.w.branch, t?.name, r.route, pr ? `#${pr.number} ${pr.title}` : ""]
+    return [t?.key, r.w.name, r.g?.name, r.g?.branch, r.w.branch, t?.name, r.route, pr ? `#${pr.number} ${pr.title}` : ""]
       .some((v) => v && String(v).toLowerCase().includes(q));
   };
   const out = [];

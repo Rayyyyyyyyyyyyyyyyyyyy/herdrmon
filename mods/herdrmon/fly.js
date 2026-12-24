@@ -182,7 +182,7 @@ export default class Fly {
         .border(2).border_color(visitingSootopolis || legendsActive ? P.paper : P.line).rounded(2)
         .cursor_pointer().hover((s) => s.border_color(P.gold))
         .on_click(() => this.flyToSootopolis())
-        .tooltip(legendsActive ? "SOOTOPOLIS CITY · 傳說對決進行中" : "SOOTOPOLIS CITY · 飛往 Sootopolis"));
+        .tooltip(legendsActive ? "琉璃市 · 傳說對決進行中" : "飛往琉璃市"));
 
     const ui = uiFont();
     const prToneColor = { merged: "#c084fc", closed: P.blocked, draft: "#9aa4b2", pass: P.working, pending: P.gold, fail: P.blocked, open: "#78c0f8", gold: P.gold, dim: "#9aa4b2" };
@@ -244,7 +244,7 @@ export default class Fly {
             .when(!!tail, (e) => e.child(div().min_w(0).truncate().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child(tail)))
             .when(!!gb, (e) => e.child(div().px(4).rounded(3).bg(P.line).font_family(ui).text_size(uiSz(10)).text_color(prToneColor[gb.tone] ?? P.paper).child(gb.text))))
           .child(div().font_family(ui).text_size(uiSz(11)).text_color("#a8c0d8").truncate()
-            .child(r.ghost ? "未開啟 · 飛過去會開啟終端機" : `${t?.name ?? "HOENN"}${route ? ` · ${route}` : ""}`)))
+            .child(r.ghost ? "未開啟 · 飛過去會開啟終端機" : `${t?.name ?? "豐緣"}${route ? ` · ${route}` : ""}`)))
         .when(!!w.status, (e) => e.child(spaceStatus(X, w.status, `hm-flst-${w.id}`, anim)));
     };
 

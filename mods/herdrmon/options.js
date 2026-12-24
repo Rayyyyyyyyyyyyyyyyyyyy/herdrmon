@@ -472,21 +472,21 @@ export default class Options {
             }, { active: true, tip: "預覽異色 Treecko 進化成 Grovyle" }), () => this.startEvolutionDemo())
             .tooltip("預覽進化，不會改動你的夥伴"),
           separator(),
-          row("hm-opt-sootopolis-demo", "播放 Sootopolis 展示",
+          row("hm-opt-sootopolis-demo", "播放琉璃市展示",
             (() => {
               const demoActive = !this.demo && shared("herdrmon.sootopolisDemo")?.action === "play";
               return div().flex().items_center().gap(4)
                 .child(pill("hm-opt-sootopolis-play", demoActive ? "重播" : "播放", (_e, cx) => {
                   cx.stop_propagation();
                   this.startSootopolisDemo();
-                }, { active: true, tip: "播放 Groudon／Kyogre／Rayquaza 的 Sootopolis 劇情" }))
+                }, { active: true, tip: "播放 Groudon／Kyogre／Rayquaza 的琉璃市劇情" }))
                 .when(demoActive, (e) => e.child(pill("hm-opt-sootopolis-stop", "停止", (_e, cx) => {
                   cx.stop_propagation();
                   this.stopSootopolisDemo();
                 }, { tip: "離開展示，回到原本的畫面" })));
             })(),
             () => this.startSootopolisDemo())
-            .tooltip("播放忠於原作的 Sootopolis 傳說展示，不影響終端機"),
+            .tooltip("播放忠於原作的琉璃市傳說展示，不影響終端機"),
           separator(),
           row("hm-opt-emu", "玩 ROM…",
             div().font_family(ui).text_size(uiSz(11)).text_color(activeEmu?.terminal ? P.gold : "#d4e8fc")

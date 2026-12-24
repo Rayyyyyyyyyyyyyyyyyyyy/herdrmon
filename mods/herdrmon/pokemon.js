@@ -41,6 +41,7 @@ const button = (id, text, onClick, { on = true, active = false, danger = false, 
   .when(on, (e) => e.cursor_pointer().hover((s) => s.border_color(P.gold)).on_mouse_down("left", stop).on_click(onClick))
   .child(label(text, { size: 11.5 }));
 
+const dateOf = (at) => { const d = new Date(at); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
 const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 const ordinary = (own) => own.wild.filter((foe) => !foe.balls).map((foe) => foe.id);
 
@@ -232,7 +233,7 @@ export default class Pokemon {
       .child(div().flex().flex_wrap().gap(6).children(all.slice(from, from + PAGE.dex).map((species, i) => {
         const seen = own.dex.seen[species] != null, got = own.dex.caught[species] != null;
         return div().id(`hm-mon-d-${species}`).w(98).h(74).flex_none().p(4).flex().flex_col().items_center().rounded(5).bg(got ? P.seaHi : P.seaLo).border(2).border_color(got ? P.gold : P.line)
-          .when(seen, (e) => e.tooltip([got ? `${monLabel(species)} · ${new Date(own.dex.caught[species]).toLocaleDateString()}` : `${monLabel(species)} · 還沒抓到`,
+          .when(seen, (e) => e.tooltip([got ? `${monLabel(species)} · ${dateOf(own.dex.caught[species])}` : `${monLabel(species)} · 還沒抓到`,
             this.homes(species), ...(got ? this.hints(species) : [])].filter(Boolean).join("\n")))
           .child(seen ? div().opacity(got ? 1 : 0.35).child(icon(this.X, species, false, `hm-mon-di-${species}`, 1.1)) : div().h(35).flex().items_center().child(txt("?", { size: 18, color: P.shade })))
           .child(label(`#${String(from + i + 1).padStart(3, "0")} ${seen ? monLabel(species) : "———"}`, { size: 9.5 }).truncate());
@@ -307,7 +308,7 @@ export default class Pokemon {
       .child(label(`整支隊伍依順序上場。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .children(LEAGUE.map((leader, i) => {
         const block = leaderBlock(own, leader.key), badge = i < BADGES;
-        const status = { won: `${badge ? "已取得徽章" : "已打贏"} · ${new Date(own.gym.badges[leader.key]).toLocaleDateString()}`, locked: `要先打贏 ${next?.name}`,
+        const status = { won: `${badge ? "已取得徽章" : "已打贏"} · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
           rest: "隊伍在休息，完成任一個任務後才能再挑戰" }[block] ?? `獎勵：${itemsText(leader.items)}`;
         return div().id(`hm-mon-gym-${leader.key}`).flex().items_center().gap(8).p(6).rounded(5).bg(block === "won" ? P.seaHi : P.seaLo).border(2).border_color(block === "won" ? P.gold : P.line)
           .child(div().w(190).flex_none().child(label(leader.name)).child(label(`${leader.town} · ${badge ? `第 ${i + 1} 枚徽章` : i === LEAGUE.length - 1 ? "冠軍" : "四天王"}`, { size: 10, color: "#d4e8fc" })))
@@ -406,7 +407,7 @@ export default class Pokemon {
         : div().px(7).py(3).bg(P.slot).rounded(4).child(label(moveLabel(move), { size: 11.5 })))))
       .children(this.hints(mon.species).map(line))
       .child(line(`蛋群 ${growthOf(mon.species).groups.map((key) => GROUP_NAMES[key]).join("、")}`))
-      .child(line(`${MET[mon.met.how]} · ${new Date(mon.met.at).toLocaleDateString()} · 當時 Lv ${mon.met.level}`));
+      .child(line(`${MET[mon.met.how]} · ${dateOf(mon.met.at)} · 當時 Lv ${mon.met.level}`));
   }
 }
 

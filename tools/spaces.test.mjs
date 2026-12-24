@@ -3829,12 +3829,12 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const { towns } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
   assert.deepEqual(towns.map((town) => town.route).sort(), [...roads, "route117"].sort());
   const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" }, route101: { id: "walked" } } }, oldale = towns.find(({ key }) => key === "oldale");
-  assert.deepEqual(fieldMapOf({ towns, locations, art }, oldale), { key: "route103", name: "ROUTE 103", map: art.locations.route103 });
+  assert.deepEqual(fieldMapOf({ towns, locations, art }, oldale), { key: "route103", name: "103 號道路", map: art.locations.route103 });
   assert.equal(fieldMapOf({ towns, locations, art }, oldale, "route101").map, art.locations.route101);
   assert.equal(fieldMapOf({ towns, locations, art }, oldale, "gym").key, "route103", "only roads can be walked to");
   assert.deepEqual([0, 1, 2].map((roll) => SceneRoads.randomRoad({ towns, art }, "route103", roll)), ["route101", "route101", "route101"]);
   assert.equal(SceneRoads.randomRoad({ towns, art: { locations: { route103: {} } } }, "route103", 0), null);
-  assert.deepEqual(fieldMapOf({ towns, locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "OLDALE TOWN", map: art.towns.oldale });
+  assert.deepEqual(fieldMapOf({ towns, locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古辰鎮", map: art.towns.oldale });
   for (const key of arenas) {
     const zones = locations.find((location) => location.key === key).scene.zones;
     assert.deepEqual(Object.keys(zones).sort(), ["focused", "neutral", "opposing", "player"], key);
@@ -4931,7 +4931,7 @@ test("Issue #87: Sootopolis settings demo runs deterministically, respects reduc
   // Settings UI exposes Play Sootopolis demo; World ignores stale startup tokens and isolates demo state.
   const optionsSource = fs.readFileSync(path.join(root, "mods", "herdrmon", "options.js"), "utf8");
   const worldSource = fs.readFileSync(path.join(root, "mods", "herdrmon", "world.js"), "utf8");
-  assert.match(optionsSource, /hm-opt-sootopolis-demo[\s\S]*播放 Sootopolis 展示/);
+  assert.match(optionsSource, /hm-opt-sootopolis-demo[\s\S]*播放琉璃市展示/);
   assert.match(worldSource, /ignoredDemoToken/);
   assert.match(worldSource, /sootopolisDemoGen/);
   assert.match(worldSource, /hm-sootopolis-demo-replay[\s\S]*hm-sootopolis-demo-exit/);

@@ -9,7 +9,7 @@ export const MAIN_AGENTS = ["claude", "codex", "cursor", "opencode", "antigravit
 export default {
   key: "emerald",
   title: "EMERALD",
-  region: "HOENN",
+  region: "豐緣",
   money: "₽",
   pokedex: POKEDEX,
   evolutions: EVOLUTIONS,
@@ -18,38 +18,38 @@ export default {
   // Spaces become towns, in the order Herdr first sees them (a space keeps its town).
   // The field shows `route`, the wild road beside the town; the town map is the fallback.
   towns: [
-    { key: "littleroot", name: "LITTLEROOT TOWN", layout: "LAYOUT_LITTLEROOT_TOWN", route: "route101" },
-    { key: "oldale", name: "OLDALE TOWN", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
-    { key: "petalburg", name: "PETALBURG CITY", layout: "LAYOUT_PETALBURG_CITY", route: "route102", leader: "norman" },
-    { key: "rustboro", name: "RUSTBORO CITY", layout: "LAYOUT_RUSTBORO_CITY", route: "route116", leader: "roxanne" },
-    { key: "dewford", name: "DEWFORD TOWN", layout: "LAYOUT_DEWFORD_TOWN", route: "route104", leader: "brawly" },
-    { key: "slateport", name: "SLATEPORT CITY", layout: "LAYOUT_SLATEPORT_CITY", route: "route110" },
-    { key: "mauville", name: "MAUVILLE CITY", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
-    { key: "verdanturf", name: "VERDANTURF TOWN", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
-    { key: "fallarbor", name: "FALLARBOR TOWN", layout: "LAYOUT_FALLARBOR_TOWN", route: "route113" },
-    { key: "lavaridge", name: "LAVARIDGE TOWN", layout: "LAYOUT_LAVARIDGE_TOWN", route: "route112", leader: "flannery" },
-    { key: "fortree", name: "FORTREE CITY", layout: "LAYOUT_FORTREE_CITY", route: "route120", leader: "winona" },
-    { key: "pacifidlog", name: "PACIFIDLOG TOWN", layout: "LAYOUT_PACIFIDLOG_TOWN", route: "route121" },
+    { key: "littleroot", name: "未白鎮", layout: "LAYOUT_LITTLEROOT_TOWN", route: "route101" },
+    { key: "oldale", name: "古辰鎮", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
+    { key: "petalburg", name: "橙華市", layout: "LAYOUT_PETALBURG_CITY", route: "route102", leader: "norman" },
+    { key: "rustboro", name: "卡那茲市", layout: "LAYOUT_RUSTBORO_CITY", route: "route116", leader: "roxanne" },
+    { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route104", leader: "brawly" },
+    { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route110" },
+    { key: "mauville", name: "紫堇市", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
+    { key: "verdanturf", name: "綠蔭鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
+    { key: "fallarbor", name: "秋葉鎮", layout: "LAYOUT_FALLARBOR_TOWN", route: "route113" },
+    { key: "lavaridge", name: "釜炎鎮", layout: "LAYOUT_LAVARIDGE_TOWN", route: "route112", leader: "flannery" },
+    { key: "fortree", name: "茵鬱市", layout: "LAYOUT_FORTREE_CITY", route: "route120", leader: "winona" },
+    { key: "pacifidlog", name: "暮水鎮", layout: "LAYOUT_PACIFIDLOG_TOWN", route: "route121" },
   ],
 
   // Activity and interaction locations. These are independent of stable space→town assignment.
   locations: [
-    { key: "route117", name: "ROUTE 117 · DAY CARE", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
+    { key: "route117", name: "117 號道路 · 培育屋", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
     // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones.
-    { key: "route101", name: "ROUTE 101", layout: "LAYOUT_ROUTE101" },
-    { key: "route102", name: "ROUTE 102", layout: "LAYOUT_ROUTE102" },
-    { key: "route103", name: "ROUTE 103", layout: "LAYOUT_ROUTE103", crop: [0, 0, 50, 22] },
-    { key: "route104", name: "ROUTE 104", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
-    { key: "route110", name: "ROUTE 110", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
-    { key: "route112", name: "ROUTE 112", layout: "LAYOUT_ROUTE112", crop: [8, 38, 32, 22] },
-    { key: "route113", name: "ROUTE 113", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
-    { key: "route116", name: "ROUTE 116", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
-    { key: "route118", name: "ROUTE 118", layout: "LAYOUT_ROUTE118", crop: [25, 0, 55, 20] },
-    { key: "route120", name: "ROUTE 120", layout: "LAYOUT_ROUTE120", crop: [14, 38, 26, 30] },
-    { key: "route121", name: "ROUTE 121", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
+    { key: "route101", name: "101 號道路", layout: "LAYOUT_ROUTE101" },
+    { key: "route102", name: "102 號道路", layout: "LAYOUT_ROUTE102" },
+    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 0, 50, 22] },
+    { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
+    { key: "route110", name: "110 號道路", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
+    { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [8, 38, 32, 22] },
+    { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
+    { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
+    { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [25, 0, 55, 20] },
+    { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [14, 38, 26, 30] },
+    { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
     {
       key: "gym",
-      name: "RUSTBORO GYM",
+      name: "卡那茲道館",
       layout: "LAYOUT_RUSTBORO_CITY_GYM",
       town: "rustboro",
       leader: "roxanne",
@@ -66,7 +66,7 @@ export default {
     },
     {
       key: "gym_petalburg",
-      name: "PETALBURG GYM",
+      name: "橙華道館",
       layout: "LAYOUT_PETALBURG_CITY_GYM",
       town: "petalburg",
       leader: "norman",
@@ -84,7 +84,7 @@ export default {
     },
     {
       key: "gym_dewford",
-      name: "DEWFORD GYM",
+      name: "武鬥道館",
       layout: "LAYOUT_DEWFORD_TOWN_GYM",
       town: "dewford",
       leader: "brawly",
@@ -101,7 +101,7 @@ export default {
     },
     {
       key: "gym_mauville",
-      name: "MAUVILLE GYM",
+      name: "紫堇道館",
       layout: "LAYOUT_MAUVILLE_CITY_GYM",
       town: "mauville",
       leader: "wattson",
@@ -118,7 +118,7 @@ export default {
     },
     {
       key: "gym_lavaridge",
-      name: "LAVARIDGE GYM",
+      name: "釜炎道館",
       layout: "LAYOUT_LAVARIDGE_TOWN_GYM_1F",
       town: "lavaridge",
       leader: "flannery",
@@ -135,7 +135,7 @@ export default {
     },
     {
       key: "gym_fortree",
-      name: "FORTREE GYM",
+      name: "茵鬱道館",
       layout: "LAYOUT_FORTREE_CITY_GYM",
       town: "fortree",
       leader: "winona",
@@ -152,7 +152,7 @@ export default {
     },
     {
       key: "gym_mossdeep",
-      name: "MOSSDEEP GYM",
+      name: "綠嶺道館",
       layout: "LAYOUT_MOSSDEEP_CITY_GYM",
       town: "mossdeep",
       leader: "tate",
@@ -171,7 +171,7 @@ export default {
     },
     {
       key: "gym_sootopolis",
-      name: "SOOTOPOLIS GYM",
+      name: "琉璃道館",
       layout: "LAYOUT_SOOTOPOLIS_CITY_GYM_1F",
       town: "sootopolis",
       leader: "juan",
@@ -188,7 +188,7 @@ export default {
     },
     {
       key: "center",
-      name: "POKéMON CENTER",
+      name: "寶可夢中心",
       layout: "LAYOUT_POKEMON_CENTER_1F",
       compact: true,
       interior: true,
@@ -213,7 +213,7 @@ export default {
     },
     {
       key: "house",
-      name: "REST HOUSE",
+      name: "休息小屋",
       layout: "LAYOUT_HOUSE_WITH_BED",
       compact: true,
       interior: true,
@@ -231,7 +231,7 @@ export default {
     },
     {
       key: "lab",
-      name: "PROF. BIRCH'S LAB",
+      name: "小田卷博士研究所",
       layout: "LAYOUT_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB",
       compact: true,
       interior: true,
@@ -239,7 +239,7 @@ export default {
     },
     {
       key: "mart",
-      name: "POKé MART",
+      name: "友好商店",
       layout: "LAYOUT_MART",
       compact: true,
       interior: true,
@@ -247,7 +247,7 @@ export default {
     },
     {
       key: "arena",
-      name: "BATTLE ARENA",
+      name: "對戰競技場",
       layout: "LAYOUT_BATTLE_FRONTIER_BATTLE_ARENA_BATTLE_ROOM",
       compact: true,
       interior: true,
@@ -266,7 +266,7 @@ export default {
     },
     {
       key: "arena_dome",
-      name: "BATTLE DOME",
+      name: "對戰巨蛋",
       layout: "LAYOUT_BATTLE_FRONTIER_BATTLE_DOME_BATTLE_ROOM",
       compact: true,
       interior: true,
@@ -285,7 +285,7 @@ export default {
     },
     {
       key: "arena_factory",
-      name: "BATTLE FACTORY",
+      name: "對戰工廠",
       layout: "LAYOUT_BATTLE_FRONTIER_BATTLE_FACTORY_BATTLE_ROOM",
       compact: true,
       interior: true,
@@ -304,7 +304,7 @@ export default {
     },
     {
       key: "arena_tower",
-      name: "BATTLE TOWER",
+      name: "對戰塔",
       layout: "LAYOUT_BATTLE_FRONTIER_BATTLE_TOWER_BATTLE_ROOM",
       compact: true,
       interior: true,
@@ -324,7 +324,7 @@ export default {
     {
       key: "legends",
       encounterMap: "MAP_SOOTOPOLIS_CITY",
-      name: "SOOTOPOLIS · LEGENDS",
+      name: "琉璃市 · 傳說",
       layout: "LAYOUT_SOOTOPOLIS_CITY_LEGENDS_BATTLE",
       compact: true,
       scene: {

@@ -64,6 +64,8 @@ export default class PaneHead {
           .child(txt(upper(who.program?.name ?? "SHELL"), { size: 15 }));
     return div().id("hm-pane").size_full().flex().items_center().gap(8).px(8)
       .bg(isFocused ? "#1f484e" : "#16363c").border_b(1).border_color("#6aa4a4")
+      // Herdr's drag grip covers the middle of the header in a split tab: all of it stays left of that
+      .child(div().flex_1().w(0).min_w(0).flex().items_center().gap(8).overflow_hidden()
       // narrow panes: lead and tab/folder text clip instead of running under or past the buttons
       .child(div().flex().min_w(0).overflow_hidden().when(!isFocused, (e) => e.opacity(0.7)).child(plate(lead)))
       // the battle screen floats in the right corner: the buttons stay beside the title, clear of it
@@ -71,6 +73,7 @@ export default class PaneHead {
       .child(button(`hm-split-r-${pane}`, "▸", "pane.split", { pane, direction: "right" }))
       .child(button(`hm-split-d-${pane}`, "▾", "pane.split", { pane, direction: "down" }))
       .child(button(`hm-zoom-${pane}`, info?.zoomed ? "▫" : "□", "pane.zoom", { pane }))
-      .child(button(`hm-close-${pane}`, "✕", "pane.close", { pane }));
+      .child(button(`hm-close-${pane}`, "✕", "pane.close", { pane })))
+      .when(!!info?.movable, (e) => e.child(div().flex_none().w(40)).child(div().flex_1().w(0)));
   }
 }

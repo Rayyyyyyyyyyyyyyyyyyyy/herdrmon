@@ -227,17 +227,20 @@ test("items: stones, candy, vitamins, held items, and nothing is spent without e
   assert.deepEqual([swapped.mons[3].item, swapped.items.metal_coat], ["everstone", 1]);
 });
 
-test("EXP Share splits a battle and Lucky Egg stretches it", () => {
-  const gain = (items) => {
-    const own = { ...starter(), team: ["1", "2"], nextId: 3 };
+test("the party shares a battle, EXP Share gives its holder all of it, and Lucky Egg stretches it", () => {
+  const gain = (items, team = ["1", "2"], role = "main") => {
+    const own = { ...starter(), team, nextId: 3 };
     own.mons = { 1: { ...own.mons[1], item: items[0] }, 2: mon("bagon", 5, { id: "2", item: items[1] }) };
-    const next = finish(own, [actor("a:t1", "done")]);
+    const next = finish(own, [actor("a:t1", "done", { role })]);
     return [1, 2].map((id) => next.mons[id].exp - own.mons[id].exp);
   };
-  const [plain, bench] = gain([null, null]), [half, shared] = gain([null, "exp_share"]);
-  assert.equal(bench, 0);
-  assert.equal(half, Math.floor(plain / 2));
-  assert.equal(shared, half);
+  const [plain, bench] = gain([null, null]);
+  assert.ok(plain > 0);
+  assert.equal(bench, Math.floor(plain / 2));
+  assert.deepEqual(gain([null, "exp_share"]), [plain, plain]);
+  assert.deepEqual(gain([null, null], ["1"]), [plain, 0], "the PC gets nothing");
+  const [party, sub] = gain([null, null], ["1"], "sub");
+  assert.ok(party === 0 && sub > 0, "a sub-agent's battle is its own");
   assert.equal(gain(["lucky_egg", null])[0], Math.floor(plain * 1.5));
 });
 
@@ -261,7 +264,7 @@ test("the Day Care breeds the mother's family, passes three IVs, and the egg hat
   assert.ok(own.mons[2].exp > father.exp, "guests grow too");
   own = R.takeEgg({ ...own, team: ["1"] });
   assert.ok(own.team.includes(egg.id));
-  for (let i = 0; i < 20; i++) own = finish(own, [actor("a:t1", "done"), actor("a:t2", "idle")], envAt(START, { rand16 }));
+  for (let i = 0; i < 20 && own.mons[egg.id].egg; i++) own = finish(own, [actor("a:t1", "done"), actor("a:t2", "idle")], envAt(START, { rand16 }));
   assert.equal(own.mons[egg.id].egg, undefined);
   assert.equal(own.mons[egg.id].level, 5);
   assert.ok(own.dex.caught.bulbasaur);

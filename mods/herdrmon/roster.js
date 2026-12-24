@@ -22,7 +22,7 @@ export const ITEMS = Object.freeze({
   fire_stone: stone("火之石"), water_stone: stone("水之石"), thunder_stone: stone("雷之石"),
   leaf_stone: stone("葉之石"), moon_stone: stone("月之石"), sun_stone: stone("日之石"),
   link_cable: { name: "連接線", kind: STONE, weight: 4, text: "代替通訊交換，讓寶可夢進化" },
-  exp_share: { name: "學習裝置", kind: HELD, weight: 1, text: "在隊伍中就能分到一半經驗值" },
+  exp_share: { name: "學習裝置", kind: HELD, weight: 1, text: "在隊伍中待命也能拿到全部經驗值" },
   lucky_egg: { name: "幸運蛋", kind: HELD, weight: 1, text: "經驗值 ×1.5" },
   macho_brace: { name: "強制鍛鍊器", kind: HELD, weight: 1, text: "努力值 ×2" },
   soothe_bell: { name: "安撫之鈴", kind: HELD, weight: 1, text: "親密度更快上升" },
@@ -107,14 +107,14 @@ function battle(r, mon, foe, env, ctx) {
   r.dex.seen[foe.species] ??= env.at;
   if (mon) {
     const exp = battleExp(foe.species, wildLevel);
-    const sharers = r.team.map((id) => r.mons[id]).filter((m) => m && !m.egg && m.item === "exp_share");
     const share = (m, amount) => {
       trainEvs(m, foe.species);
       afterLevels(r, m, gainExp(m, Math.max(1, amount) * (m.item === "lucky_egg" ? 1.5 : 1)), env, ctx);
     };
-    const gains = new Map([[mon, sharers.length ? exp / 2 : exp]]);
-    for (const m of sharers) gains.set(m, (gains.get(m) ?? 0) + exp / 2 / sharers.length);
-    for (const [m, amount] of gains) share(m, Math.floor(amount));
+    share(mon, exp);
+    // The party grows together: the others get half, or all of it with an EXP Share.
+    const others = r.team.includes(mon.id) ? r.team.map((id) => r.mons[id]).filter((m) => m !== mon && !m.egg) : [];
+    for (const m of others) share(m, m.item === "exp_share" ? exp : Math.floor(exp / 2));
   }
   // A species you already have is only worth a ball now and then, so the bag doesn't fill with Zigzagoon.
   const wanted = foe.shiny || !r.dex.caught[foe.species] || env.rand16() % 8 === 0;

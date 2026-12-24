@@ -63,6 +63,11 @@ These core rules govern the overworld and are kept consistent across enhancement
   both; the player walks right up to a speaker, and on arrival the dialogue box opens. Reading to the last page and pressing 好
   counts; closing it (a press on the ground, another space or map) doesn't, and they stay to tell it again. A speaker without a
   baked walker doesn't appear, and trainers stand there as before. See [Model & Cast](model-and-cast.md) for the events.
+- **Battles in the story (`startDuel()`):** Four events (`battle` in `STORY`) stop before their last words, and their last page has 對戰
+  in place of 好. It leads back to the road and opens 我的寶可夢 with the [battle](model-and-cast.md), closing one that is open. World then
+  looks every `DUEL_WATCH_MS` until the battle is won and no such window is open, also when it was finished in a later window, and has
+  the speaker go on by itself, on the event's map again where it has one. That happens once: closed halfway or after a reload, a press on
+  the speaker tells the rest, without another battle. After a loss they stay and start from the beginning.
 - **Story maps and the cutscene (`startShow()`, `renderShow()`, `endShow()`):** Both take the whole World from the road for a while
   (`this.show`) and by the same rules end at once, back on the road as it was left: in another space, with the World hidden, and when
   any agent in any space begins to wait for you (one that waited all along doesn't count). World draws nothing else meanwhile, and
@@ -71,8 +76,8 @@ These core rules govern the overworld and are kept consistent across enhancement
 - **Story maps (`renderStage()`):** Events 4, 7-1 and 8-1 (`place` in `STORY`) are told where they happen: Mt. Chimney, Mt. Pyre and
   Seafloor Cavern. On arrival beside the speaker the road darkens for `DOOR_FADE_MS`, then only the map, the speaker and the player are
   there, face to face on the map's `scene.anchors`, with the box open. The camera keeps them in the part of the World the box leaves
-  free. Presses on the ground do nothing. 好 on the last page counts as ever, 離開 on the pages before it leaves without counting, and
-  both darken the map and bring the road back. If the road is still darkening, a press on its ground calls it off. Without
+  free, and left of its choices. Presses on the ground do nothing. 好 on the last page counts as ever, 離開 on the pages before it
+  (and with 對戰 where there is room) leaves without counting, and both darken the map and bring the road back. If the road is still darkening, a press on its ground calls it off. Without
   animations there is no fade; before the map is baked the event is told on the road. `herdrmon.roads` never changes.
 - **Rayquaza's cutscene (`startFilm()`, `renderFilm()`):** Pressing 好 on event 8-2 (`film` in `STORY`) saves it, then plays the
   game's own cutscene over the whole World, 43.5 s, as large as fits on black. A click anywhere or on 略過 ends it, but not in its

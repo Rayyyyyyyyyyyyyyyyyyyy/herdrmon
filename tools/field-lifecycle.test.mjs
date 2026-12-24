@@ -18,6 +18,7 @@ import * as League from "../mods/herdrmon/league.js";
 import * as Story from "../mods/herdrmon/story.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import { FILM_MS } from "../mods/herdrmon/move-films.js";
+import { createOverlayTracker } from "../mods/herdrmon/overlay-toggle.js";
 
 const source = (name) => readFileSync(new URL(`../mods/herdrmon/${name}.js`, import.meta.url), "utf8");
 const role = (name, globals) => runInNewContext(source(name)
@@ -54,7 +55,7 @@ const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).ma
 const noop = () => {};
 function fieldFixture({ demo = false, check = false } = {}) {
   const sharedState = new Map(), after = [], every = new Set();
-  const state = { now: 100, anim: true, cast: [], focus: "a", edges: [], ready: true };
+  const state = { now: 100, anim: true, cast: [], focus: "a", edges: [], ready: true, windows: [] };
   const X = { dir: ".", trainers: ["lass", "camper"], towns: [{ key: "town" }], locations: [{ key: "arena", name: "Arena", interior: true },
     { key: "gym", name: "Gym", interior: true }], frameN: () => 1,
   art: { towns: { town: map() }, locations: { arena: arena(), gym: map({ kind: "gym",
@@ -65,12 +66,16 @@ function fieldFixture({ demo = false, check = false } = {}) {
   const cx = { notify: noop, stop_propagation: noop, spawn: noop, focus_handle: () => ({ focus: () => { state.keyboard = "dialogue"; } }),
     timer: { after: (ms, fn) => { after.push({ ms, fn }); return { cancel: noop }; },
       every: (ms, fn) => { const task = { ms, fn, cancel: () => every.delete(task) }; every.add(task); return task; } } };
+  // Windows as the app has them: closing one tells the tracker, as main.js does.
+  const openOverlay = (spec) => { state.windows.push({ id: `w${after.length}-${state.windows.length}`, ...spec }); return state.windows.at(-1).id; };
+  const closeOverlay = (id) => { const at = state.windows.findIndex((w) => w.id === id), [{ props }] = state.windows.splice(at, 1); tracker.unregister(props.role, id); };
+  const tracker = createOverlayTracker({ now: () => state.now, openOverlay, closeOverlay });
   let walkSet = new Set();
   const spots = (people) => ({ out: Object.fromEntries(people.map((p, i) => [p.address, {
     x: p.x ?? 2 + i * 3, y: p.y ?? 7, trainerSpot: { x: 2 + i * 3, y: 8 },
     subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set(), reservedTiles: new Set() });
   const globals = {
-    sfx: () => {},
+    sfx: () => {}, openOverlay, closeOverlay, registerOverlay: tracker.register, armOverlayToggle: tracker.arm, isOverlayOpen: tracker.isOpen,
     ...Balls, ...Roster, ...League, ...Story, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
     div, image: (file) => div().child(file), txt: (value) => div().child(value), effect: (_x, _key, id) => div().id(id),
@@ -113,7 +118,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     return view;
   };
   let nodes = [];
-  return { state, sharedState, cx, make, X, walk(set) { walkSet = set; }, /** Timers that repeat this often go off. */ tick(ms, at) {
+  return { state, sharedState, cx, make, X, closeOverlay, register: tracker.register, walk(set) { walkSet = set; }, /** Timers that repeat this often go off. */ tick(ms, at) {
     state.now = at;
     const due = [...every].filter((task) => task.ms === ms);
     for (const task of due) task.fn(cx);
@@ -712,22 +717,38 @@ const storyRoad = (own, options) => {
     const pages = [];
     for (let i = 0; i < 99; i++) {
       pages.push(textOf(f.id("hm-dialogue-box")).replace("▼", ""));
-      if (f.has("hm-dialogue-choice-ok")) return pages.join("");
+      if (f.has("hm-dialogue-choices")) return pages.join("");
       f.id("hm-dialogue-box").props.on_click(null, f.cx);
       f.render(world, at + i + 1);
     }
     return assert.fail("the last page never comes");
   };
-  return { ...f, open, visit, read };
+  /** Press 對戰 and play it in the window that opens, as pokemon.js saves it; then close the window. */
+  const duel = (world, at, won) => {
+    f.id("hm-dialogue-choice-battle").props.on_click(null, f.cx);
+    f.render(world, at);
+    const [{ id, props, kind }, ...more] = f.state.windows, own = f.state.roster;
+    assert.deepEqual([more.length, kind, props.role, props.tab, props.story], [0, "dialog", "pokemon", "gym", Story.nextStory(own).id]);
+    const battle = League.startChallenge(own, props.story);
+    f.state.roster = League.settleChallenge(own, props.story, { ...battle, won }, { at, hour: 12, rand16: () => 7 }).roster;
+    f.tick(WATCH_MS, at + 100);
+    f.render(world, at + 1000);
+    assert.ok(!f.has("hm-dialogue") && f.has("hm-map"), "the road, while the window is open");
+    f.closeOverlay(id);
+    f.tick(WATCH_MS, at + 1100);
+    f.render(world, at + 1100);
+  };
+  return { ...f, open, visit, read, duel };
 };
+const WATCH_MS = 250;
 const newGame = () => Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
 const plain = (text) => text.replace(/\s/g, "");
 
 test("the whole story is read on the road in order, in a narrow and a usual view, across reloads", () => {
   for (const size of [{ width: 280, height: 160 }, { width: 1200, height: 320 }]) {
-    const f = storyRoad(newGame()), met = [];
+    const f = storyRoad(newGame()), met = [], fought = [];
     let at = 0;
-    for (const { name, text } of Story.STORY) {
+    for (const { id, name, text } of Story.STORY) {
       at += 20000;
       let world = f.open(at);
       while (f.id("hm-rival").props.tooltip === "路上的訓練家 · 點一下對戰") {
@@ -739,13 +760,22 @@ test("the whole story is read on the road in order, in a narrow and a usual view
       assert.equal(f.id("hm-rival").props.tooltip, `${name} · 點一下說話`);
       assert.ok(!f.has("hm-dialogue"), "nobody speaks first");
       f.visit(world, at);
-      assert.equal(plain(f.read(world, at + 9000)), plain(text));
+      let said = f.read(world, at + 9000);
+      if (f.has("hm-dialogue-choice-battle")) {
+        fought.push(id);
+        f.duel(world, at + 9200, true);
+        assert.ok(f.has("hm-dialogue"), "goes on by itself");
+        said += f.read(world, at + 10300).slice(name.length + 1);
+        at += 2000;
+      }
+      assert.equal(plain(said), plain(text));
       f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
       f.render(world, at + 9100);
       assert.ok(!f.has("hm-dialogue"));
       met.push(Object.keys(f.state.roster.gym.badges).length);
       f.state.roster = Roster.readRoster(JSON.parse(JSON.stringify(f.state.roster)));
     }
+    assert.deepEqual(fought, ["3-2", "4", "8-1", "final-1"]);
     assert.deepEqual(met, [0, 0, 1, 2, 2, 3, 4, 5, 6, 6, 7, 7, 7, 8, 13], "battles won before each event");
     f.open(at + 20000);
     assert.equal(f.id("hm-rival").props.tooltip, "路上的訓練家 · 點一下對戰", "the story is over");
@@ -790,6 +820,66 @@ test("a story talk never takes the keyboard, only counts when read to the end, a
   assert.deepEqual([f.state.roster.story, f.state.roster.items.revive], [1, 1], "on top of what was saved meanwhile");
   assert.equal(f.id("hm-rival").props.tooltip, "海洋隊手下 · 點一下說話");
   assert.equal(f.state.keyboard, undefined);
+});
+
+/** The road with the event `id` to hear, up to its battle: at 9100 the last page is on. */
+const atBattle = (id, options) => {
+  const at = Story.STORY.findIndex((event) => event.id === id), won = League.LEAGUE.slice(0, League.LEAGUE.findIndex(({ key }) => key === Story.STORY[at].after) + 1);
+  const f = storyRoad({ ...newGame(), story: at, gym: { badges: Object.fromEntries(won.map(({ key }) => [key, 1])), rest: false } }, options), world = f.open(0);
+  f.visit(world, 0);
+  f.read(world, 9000);
+  return { ...f, world, story: at };
+};
+
+test("a lost story battle leaves them on the road to try again, and a won one isn't fought twice, even after a reload", () => {
+  const f = atBattle("3-2"), { world, story } = f, wally = "滿充 · 點一下說話";
+  f.duel(world, 9100, false);
+  assert.ok(!f.has("hm-dialogue") && f.id("hm-rival").props.tooltip === wally);
+  f.visit(world, 11000);
+  assert.match(plain(f.read(world, 20000)), /^滿充：啊，是你！.*陪我打一場！$/, "from the beginning");
+  f.duel(world, 20100, true);
+  assert.match(textOf(f.id("hm-dialogue-box")), /^滿充：……輸了。/);
+  assert.equal(f.state.keyboard, undefined, "the terminal keeps the keyboard");
+  f.id("hm-map").props.on_mouse_down({ local_position: { x: 5, y: 5 }, bounds: { width: 120, height: 120 } }, f.cx);
+  f.render(world, 21400);
+  f.tick(WATCH_MS, 21700);
+  f.render(world, 30000);
+  assert.ok(!f.has("hm-dialogue"), "closed halfway, it isn't told again by itself");
+  assert.equal(f.state.roster.story, story, "nor counted");
+
+  f.state.roster = Roster.readRoster(JSON.parse(JSON.stringify(f.state.roster)));
+  const again = f.open(40000);
+  assert.ok(!f.has("hm-dialogue"));
+  f.visit(again, 40000);
+  assert.match(plain(f.read(again, 49000)), /^滿充：……輸了。我先回綠茵鎮，從頭再練起。$/);
+  f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+  f.render(again, 49900);
+  assert.equal(f.state.roster.story, story + 1);
+});
+
+test("the story goes on after a battle that was left and finished in a later window, once that one is closed too", () => {
+  const f = atBattle("final-1"), { world } = f, own = f.state.roster;
+  f.id("hm-dialogue-choice-battle").props.on_click(null, f.cx);
+  const [first] = f.state.windows;
+  f.closeOverlay(first.id);
+  f.tick(WATCH_MS, 9400);
+  f.render(world, 9400);
+  assert.ok(!f.has("hm-dialogue"), "still undecided");
+  f.state.roster = League.settleChallenge(own, "final-1", { ...League.startChallenge(own, "final-1"), won: true }, { at: 9500, hour: 12, rand16: () => 7 }).roster;
+  f.tick(WATCH_MS, 9700);
+  f.render(world, 9700);
+  assert.match(textOf(f.id("hm-dialogue-box")), /^滿充：……還是你厲害。/);
+  assert.equal(f.tick(WATCH_MS, 9900), 0, "nothing goes on in the background");
+});
+
+test("a window that is already open makes room for the battle, and a World that is gone waits for nothing", () => {
+  const f = atBattle("3-2"), { world } = f;
+  f.state.windows.push({ id: "old", props: { role: "pokemon" } });
+  f.register("pokemon", "old");
+  f.id("hm-dialogue-choice-battle").props.on_click(null, f.cx);
+  assert.deepEqual(f.state.windows.map(({ props }) => props.story), ["3-2"]);
+  world.close();
+  assert.equal(f.tick(WATCH_MS, 9400), 0);
 });
 
 test("nobody from the story stands in a demo, a check, off the roads or before a starter, and missing art leaves the trainers", () => {
@@ -915,10 +1005,10 @@ const placeMap = ({ key, crop: [, , w, h], scene }) => {
   return { ...baked, scene: Stage.compileSceneGeometry(baked, scene) };
 };
 const FADE = 260, PLACES = Story.STORY.filter(({ place }) => place);
-/** The road with `event` to hear and its map baked, the player just come to a stop beside the speaker, at 9000. */
-const atPlace = (event, change = () => {}) => {
+/** The road with `event` to hear, its battle won unless `storyWon` says otherwise, and its map baked, the player just come to a stop beside the speaker, at 9000. */
+const atPlace = (event, change = () => {}, storyWon = event.id) => {
   const at = Story.STORY.indexOf(event), won = League.LEAGUE.slice(0, League.LEAGUE.findIndex(({ key }) => key === event.after) + 1);
-  const f = storyRoad({ ...newGame(), story: at, gym: { badges: Object.fromEntries(won.map(({ key }) => [key, 1])), rest: false } });
+  const f = storyRoad({ ...newGame(), story: at, storyWon, gym: { badges: Object.fromEntries(won.map(({ key }) => [key, 1])), rest: false } });
   const place = emerald.locations.find(({ key }) => key === event.place);
   f.X.locations.push(place);
   f.X.art.locations[place.key] = placeMap(place);
@@ -936,18 +1026,22 @@ const atPlace = (event, change = () => {}) => {
     assert.ok(f.has("hm-stage") && !f.has("hm-map"));
     const { width, height } = world.size, box = f.id("hm-dialogue-box"), menu = f.id("hm-dialogue-choices"), left = f.id("hm-stage").props;
     const high = (el, lines) => 2 * el.props.p + lines, floor = height - f.id("hm-dialogue").props.bottom - high(box, Math.max(...flatten(box).map((n) => n.props.min_h ?? 0)));
+    const wide = f.has("hm-dialogue-choice-battle") ? 2 : 1;
     const people = ["hm-player", "hm-speaker"].map((id) => f.id(id).props).map((at) => ({ x: left.left + at.left, y: left.top + at.top }));
+    const leave = f.id("hm-stage-leave");
+    if (f.has("hm-dialogue-choice-battle") && height > 200) assert.ok(leave, "a way back without a battle");
+    if (leave && menu && !box.props.flex_1) assert.ok(leave.props.top + 30 <= floor - 2 - high(menu, 24), `離開 is clear of the choices in ${width} × ${height}`);
     for (const { x, y } of people) {
       assert.ok(x >= 0 && x + 32 <= width && y >= 0 && y + 48 <= floor, `${place.key} in ${width} × ${height}: ${x},${y} above ${floor}`);
-      if (menu && !box.props.flex_1) assert.ok(x + 32 <= width - 8 - high(menu, 46) || y + 48 <= floor - 2 - high(menu, 24), "beside the choices");
+      if (menu && !box.props.flex_1) assert.ok(x + 32 <= width - 8 - high(menu, 30 + 16 * wide) || y + 48 <= floor - 2 - high(menu, 24), "beside the choices");
     }
   } };
 };
 
 test("three events are told where they happen: the road darkens, the two stand face to face there, and the road comes back", () => {
   assert.deepEqual(PLACES.map(({ id }) => id), ["4", "7-1", "8-1"]);
-  for (const event of PLACES) for (const [width, height, alone] of [[280, 160, true], [280, 160, false], [460, 150, false], [1200, 320, true], [2400, 700, true]]) {
-    const f = atPlace(event, (f) => { f.state.alone = alone; }), { world } = f;
+  for (const event of PLACES) for (const fights of event.battle ? [true, false] : [false]) for (const [width, height, alone] of [[280, 160, true], [280, 160, false], [460, 150, false], [1200, 320, true], [2400, 700, true]]) {
+    const f = atPlace(event, (f) => { f.state.alone = alone; }, fights ? null : event.id), { world } = f;
     world.size = { width, height };
     f.render(world, 9000 + FADE / 2);
     assert.ok(f.dark() > 0.3 && f.dark() < 0.6 && f.has("hm-map") && !f.has("hm-dialogue"), "the road darkens first");
@@ -968,17 +1062,19 @@ test("three events are told where they happen: the road darkens, the two stand f
     for (let at = 9600; ; at += 10) {
       f.clear();
       said += textOf(f.id("hm-dialogue-box")).replace("▼", "");
-      if (f.has("hm-dialogue-choice-ok")) break;
+      if (f.has("hm-dialogue-choices")) break;
       f.id("hm-dialogue-box").props.on_click(null, f.cx);
       f.render(world, at);
     }
-    assert.equal(plain(said), plain(event.text));
+    assert.equal(plain(said), plain(Story.tellOf(f.own, event).text));
     assert.equal(f.state.roster, f.own, "not saved before 好");
-    f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+    assert.equal(f.state.windows.length, 0);
+    f.id(`hm-dialogue-choice-${fights ? "battle" : "ok"}`).props.on_click(null, f.cx);
     f.render(world, 20000);
     assert.ok(f.has("hm-stage") && !f.has("hm-dialogue") && f.dark() === 0, "the map darkens too");
     f.render(world, 20000 + FADE);
-    f.onRoad(1);
+    f.onRoad(fights ? 0 : 1);
+    assert.equal(f.state.windows.length, fights ? 1 : 0);
     assert.ok(f.dark() > 0.9);
     f.render(world, 20000 + 2 * FADE);
     assert.equal(f.dark(), 0);
@@ -1012,8 +1108,34 @@ test("Kyogre sleeps in Seafloor Cavern until just after Archie misses it", () =>
   }
 });
 
+test("a battle on a story map: the road is back behind the window, then the map again for the rest", () => {
+  for (const event of PLACES.filter(({ battle }) => battle)) for (const anim of [true, false]) {
+    const f = atPlace(event, (f) => { f.state.anim = anim; f.X.art.walkers.kyogre = {}; }, null), { world } = f, fade = anim ? FADE : 0;
+    f.render(world, 9000 + fade);
+    f.read(world, 9600);
+    assert.equal(f.has("hm-story-mon"), event.mon != null);
+    f.id("hm-dialogue-choice-battle").props.on_click(null, f.cx);
+    f.render(world, 9700);
+    f.render(world, 9700 + fade);
+    f.onRoad();
+    const [{ id }] = f.state.windows, own = f.state.roster;
+    f.state.roster = League.settleChallenge(own, event.id, { ...League.startChallenge(own, event.id), won: true }, { at: 10500, hour: 12, rand16: () => 7 }).roster;
+    f.closeOverlay(id);
+    f.tick(WATCH_MS, 11000);
+    f.render(world, 11000);
+    f.render(world, 11000 + fade);
+    assert.ok(f.has("hm-stage") && f.has("hm-dialogue"), "there again, by itself");
+    assert.equal(f.has("hm-story-mon"), event.mon != null, "Kyogre still sleeps");
+    assert.ok(plain(f.read(world, 11600)).startsWith(plain(`${event.name}：${event.battle.won}`)));
+    f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+    f.render(world, 12500);
+    f.render(world, 12500 + fade);
+    f.onRoad(1);
+  }
+});
+
 test("leaving a story map halfway leads back to the road and doesn't count, nor does a reload; the ground there is only scenery", () => {
-  const [event] = PLACES, f = atPlace(event), { world } = f, there = `${event.name} · 點一下說話`;
+  const [event] = PLACES, f = atPlace(event, undefined, null), { world } = f, there = `${event.name} · 點一下說話`;
   f.render(world, 9300);
   assert.equal(f.id("hm-stage").props.on_mouse_down, undefined);
   assert.equal(f.id("hm-world").props.on_click, undefined);
@@ -1077,7 +1199,7 @@ test("walking off while the road darkens calls the story map off", () => {
 });
 
 test("without animations the story map comes and goes with no fade; before it is baked the event is told on the road", () => {
-  const still = atPlace(PLACES[0], (f) => { f.state.anim = false; });
+  const still = atPlace(PLACES[0], (f) => { f.state.anim = false; }, null);
   still.render(still.world, 9010);
   assert.ok(still.has("hm-stage") && still.has("hm-dialogue") && still.dark() === 0);
   still.id("hm-stage-leave").props.on_click(null, still.cx);

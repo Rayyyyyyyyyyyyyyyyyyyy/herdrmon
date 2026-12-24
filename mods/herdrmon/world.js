@@ -9,7 +9,7 @@
 import { div, image } from "gpui-kit";
 import * as host from "herdr";
 import { checking, focused, hc, machines, nextCommand, openOverlay, panes, playSound, run, setAgentOrder, setShared, settings, shared, spaces, terminalRows, terminals, window } from "herdr";
-import { D, P, STATE, txt, pxSz, uiFont, uiSz, upper, clip, walker, walkerSize, icon, partnerIcon, effect, flick, foePlate, koStars, renderAttack, renderBallFx, renderEvolution, shinySparkle, textWindow, frameT, front, animOn, animPref, shouldHop, blockShown, redrawEachTurn, paneMode, setPaneMode, rayquazaSprite, surfStack, swimmerKey, fieldPartner, waterRipple } from "./kit.js";
+import { armOverlayToggle, isOverlayOpen, registerOverlay, D, P, STATE, txt, pxSz, uiFont, uiSz, upper, clip, walker, walkerSize, icon, partnerIcon, effect, flick, foePlate, koStars, renderAttack, renderBallFx, renderEvolution, shinySparkle, textWindow, frameT, front, animOn, animPref, shouldHop, blockShown, redrawEachTurn, paneMode, setPaneMode, rayquazaSprite, surfStack, swimmerKey, fieldPartner, waterRipple } from "./kit.js";
 import { pickAttack, turnAt } from "./attacks.js";
 import { colorway } from "./appearance.js";
 import { extractLastAgentMessage, extractShellCommandResult } from "./speech.js";
@@ -30,7 +30,7 @@ import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.j
 import { monLabel } from "./editions/pokedex.js";
 import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, restingTeam, wildInGrass } from "./roster.js";
 import { battleRival, rivalOn } from "./league.js";
-import { finishStory, storyOn } from "./story.js";
+import { finishStory, storyOn, tellOf } from "./story.js";
 import { FILM_MS } from "./move-films.js";
 import { readAhead } from "./battle-scene.js";
 import { playedBattle } from "./battle.js";
@@ -61,7 +61,8 @@ const DOOR_RUN_DELAY_MS = 120;
 const FILM_AHEAD = 20; // pictures of the cutscene read before they are on: a second's worth
 const FILM_HELD_MS = 500; // a double-click on 好 mustn't skip the cutscene, which never plays again
 const MON_STAYS_MS = 4000, MON_FADES_MS = 600; // a Pokémon on a story map, once the page says it is gone
-const STORY_OK = "好"; // ends a story event's last page
+const STORY_OK = "好", STORY_FIGHT = "對戰"; // end a story event's last page, or the one before its battle
+const DUEL_WATCH_MS = 250;
 const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
@@ -191,6 +192,7 @@ export default class World {
     this.visible = window()?.visible !== false;
     this.player = null;  // { spaceId, townKey, targetAddr, x, y, face, mode, path, stepMs, startedAt, tx, ty, endFace }
     this.show = null;    // what has the view instead of the road: see startShow()
+    this.duel = null;    // the story battle you went to: { id, won, timer }, `won` once its window is closed too
     this.waiting = null; // addresses of the agents that wait for you
     this.doorFade = null; // { startedAt, until } for map changes: darkest DOOR_FADE_MS before `until`, when the map changes
     this.animTimer = null;
@@ -470,7 +472,7 @@ export default class World {
     const naturalSize = compact && height < 132 ? Math.min(pxSz(16), 13) : pxSz(16);
     const row = compact && !!choices.length && dialogueCols(width, naturalSize * 0.72, inset(naturalSize, true)) >= 16;
     const size = compact && !row ? Math.min(naturalSize, 13) : naturalSize;
-    return { compact, row, padding, size, cols: dialogueCols(width, size * 0.72, inset(size, row)) };
+    return { compact, row, padding, size, menu: choices.length ? menuWidth(size) : 0, cols: dialogueCols(width, size * 0.72, inset(size, row)) };
   }
 
   dialogueSpec(spec) {
@@ -1236,6 +1238,7 @@ export default class World {
 
   close() {
     this.endShow();
+    this.endDuel();
     this.unsub?.();
     this.unsubSubs?.();
     this.stopGreetingWatch();
@@ -1430,8 +1433,8 @@ export default class World {
   }
 
   /** The player stands before someone from the story, who tells it here, or on the event's own map once the road is dark. */
-  startStory(walkTo, story, now, cx) {
-    walkTo.rival = null;
+  startStory(story, now, cx) {
+    this.endDuel();
     const map = this.X.art.locations?.[story.place], fade = animOn("world") ? DOOR_FADE_MS : 0;
     if (!map) return this.tellStory(story, now);
     this.startShow({ story, map, at: now + fade }, cx);
@@ -1441,12 +1444,32 @@ export default class World {
 
   /** Their box never takes the keyboard, which may be back in a terminal. */
   tellStory(story, now) {
-    this.showDialogue({ text: story.text, story: story.id, allowInSplit: true, focusAddress: undefined,
-      choices: [{ id: "ok", label: STORY_OK, onSelect: (cx) => {
+    const { text, battle } = tellOf(roster(), story);
+    this.showDialogue({ text, story: story.id, allowInSplit: true, focusAddress: undefined,
+      choices: [battle ? { id: "battle", label: STORY_FIGHT, onSelect: (cx) => this.startDuel(story, cx) } : { id: "ok", label: STORY_OK, onSelect: (cx) => {
         const own = roster(), next = finishStory(own, story.id);
         saveRoster(next);
         if (story.film && next !== own) this.startFilm(cx);
       } }] }, null, { now });
+  }
+
+  /** The battle in the middle of an event, in 我的寶可夢. Once it is won, there or in a later window, and no window is open,
+   *  render() has them go on. */
+  startDuel({ id }, cx) {
+    this.endDuel();
+    armOverlayToggle("pokemon"); // closes one that is open
+    registerOverlay("pokemon", openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, tab: "gym", story: id }, kind: "dialog", width: 900, height: 660 }));
+    const duel = this.duel = { id, won: false, timer: cx.timer.every(DUEL_WATCH_MS, (c) => {
+      if (isOverlayOpen("pokemon") || roster().storyWon !== id) return;
+      duel.timer.cancel();
+      duel.won = true;
+      c.notify();
+    }) };
+  }
+
+  endDuel() {
+    this.duel?.timer.cancel();
+    this.duel = null;
   }
 
   /** Rayquaza's cutscene, over the whole World. The event is saved by now, so however it ends it never plays again. */
@@ -1520,10 +1543,11 @@ export default class World {
     }
     if (now >= this.doorFade?.until) this.doorFade = null;
     const zoom = Number(settings()?.zoom ?? 1) || 1, vw = this.size.width / zoom, vh = this.size.height / zoom;
-    const { compact, padding, size, cols } = this.dialogueLayout([{ label: STORY_OK }]), [ox, oy, w, h] = map.town;
-    // The camera keeps both in the middle of what the box leaves free, with or without the box.
+    const { battle } = tellOf(roster(), story), [ox, oy, w, h] = map.town;
+    const { compact, padding, size, menu, cols } = this.dialogueLayout([{ label: battle ? STORY_FIGHT : STORY_OK }]);
+    // The camera keeps both in the middle of what the box leaves free, with or without the box, and left of its choices.
     const free = vh - (compact ? 6 : 8) - 2 * padding - Math.ceil(size * 1.4) * LINES_PER_PAGE;
-    const camX = cameraOn((speaker.x + player.x + 1) * T / 2, vw, [ox * T, w * T], map.w * T), camY = cameraOn(speaker.y * T, free, [oy * T, h * T], map.h * T);
+    const camX = cameraOn((speaker.x + player.x + 1) * T / 2 + Math.max(0, T + 8 + menu - vw / 2), vw, [ox * T, w * T], map.w * T), camY = cameraOn(speaker.y * T, free, [oy * T, h * T], map.h * T);
     const stand = (id, look, at, other) => {
       const { w: sw, h: sh } = walkerSize(X, look);
       return div().id(id).absolute().left(at.x * T + (T - sw) / 2).top((at.y + 1) * T - sh)
@@ -1540,8 +1564,9 @@ export default class World {
         .child(stand("hm-speaker", story.look, speaker, player))
         .child(stand("hm-player", playerLook(false).walkKey, player, speaker)))
       .child(placeSign(X.locations.find(({ key }) => key === story.place).name))
-      // On the last page 好 leads back, and in a narrow World it is where this button would be.
-      .when(!!dialogue && dialogue.page < dialogue.pages.length - 1, (e) => e.child(button("hm-stage-leave", "離開", (_e, cx) => this.closeDialogue(cx)).right(10).top(10)))
+      // On the last page the choice leads back, and in a narrow World it is where this button would be. Before a battle
+      // it stays if there is room above the choices (40 px), since that may be the only page.
+      .when(!!dialogue && (dialogue.page < dialogue.pages.length - 1 || (battle && free >= 2 * padding + 66)), (e) => e.child(button("hm-stage-leave", "離開", (_e, cx) => this.closeDialogue(cx)).right(10).top(10)))
       .children(this.renderDoorFade(now))
       .when(!!dialogue, (e) => e.child(this.renderDialogue(!!fade, dialogue)));
   }
@@ -2098,10 +2123,13 @@ export default class World {
     }
     if (walkTo?.rival && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
       const there = rival?.key === walkTo.rival;
-      if (there && rival.story) this.startStory(walkTo, rival.story, now, cx);
-      else if (there) this.startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx);
+      if (there && rival.story) {
+        walkTo.rival = null;
+        this.startStory(rival.story, now, cx);
+      } else if (there) this.startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx);
       playerState.face = walkTo.face;
     }
+    if (this.duel?.won && rival?.story?.id === this.duel.id && !this.dialogue) this.startStory(rival.story, now, cx);
     if (walkTo?.exit && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
       this.crossRoad(walkTo, allSpaces, now, cx);
     }

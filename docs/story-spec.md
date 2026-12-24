@@ -41,11 +41,20 @@
 ## 單元（各自測試通過、各自 commit）
 
 1. **劇情對話**
-   - 新檔 `mods/herdrmon/story.js`：事件資料 `{ id, chapter, badges, look, name, pages, choice }` 與純函式。
-   - 存檔 `herdrmon.trainer` 加 `story`（已看完的事件數），`readRoster()` 補 0；事件只能接在最後，不能插入中間。
-   - 有未看事件且徽章足夠時，NPC 取代路上訓練家的位置，沿用站位、點擊與走過去的做法（`rivalAt()`、`visitRival()`）。
-   - 最後一頁按下選項才存檔；中途關掉、換空間都不算，之後可重看。並排顯示時也能看，切換終端不會關掉。
-   - 「道館」頁一行說明目前章節與下一步（去找誰，或先打贏誰）。World 隱藏時靠這行得知。
+   - 新檔 `mods/herdrmon/story.js`，只有資料與純函式。`STORY` 是依序的陣列：`{ id, chapter, after, look, name, text }`。
+     `after` 是要先打贏的對手 key（`LEAGUE` 的 key，序章與第 1 章是 `null`）。道館一定依序打，所以不另外記徽章數。
+     台詞用 [`story-lines.md`](story-lines.md) 的原文，`／` 換成換行，開頭加「名字：」。8-2 與 8-3 合成一個事件，由米可利說；其餘一列一個，共 15 個事件。
+   - 存檔 `herdrmon.trainer` 加 `story`（已看完的事件數），`readRoster()` 補 0。事件只能接在最後，不能插入中間。
+   - `nextStory(roster)`：下一個事件，條件不足、還沒選夥伴或全部看完時是 null。
+     `finishStory(roster, id)`：只有 `id` 正是下一個事件時才加 1，否則回傳原物件，所以重複按不會跳過事件。
+   - `rivalAt()` 先看劇情 NPC，沒有才是路上訓練家。劇情 NPC 給同樣的 `{ key, look, roll }`，再帶 `story`。
+     站位、走過去、畫法沿用現有函式；走到之後開對話，不開戰。沒有道路的地圖、demo、`checking()` 一樣沒有。
+     提示文字改成「<名字> · 點一下說話」。
+   - 對話用 `showDialogue()`，`allowInSplit: true`、不綁 `focusAddress`，**不搶鍵盤焦點**：玩家可能已經回到終端打字。
+     最後一頁只有一個選項「好」，`onSelect` 讀最新存檔、`finishStory()`、存檔。中途關掉、換空間都不算，NPC 還在，可重看。
+   - 「道館」頁一行說明：有事件時寫章節與要找誰（路上），否則寫要先打贏誰，全部看完就不顯示。
+   - 走路圖加 `wally`、`wallace`、`aqua_member_m`、`aqua_member_f`（阿泉用後者）到 `tools/editions/emerald.mjs`。
+     已安裝的舊素材缺任何一張時，`artManifestCurrent()` 要判定需要重新烘焙。素材還沒更新時不能出錯，那位 NPC 先不出現，也不擋住訓練家。
 2. **道館戰前後對話**：13 位各一段開戰前與戰後台詞，在「道館」頁顯示。重複挑戰四天王時不再播。規則、獎勵、休息都不變。
 3. **烈空坐過場**
    - 先試錄 `rayquaza_scene.c` 的「蓄力」一段，輸出靜態畫面給使用者看，**同意後**才做其餘五段。
@@ -58,7 +67,7 @@
 ## 美術現況
 
 - 已烘焙走路圖：小田卷博士、大吾、水梧桐、赤焰松、千里與各館主。
-- 只有原始圖、還沒烘焙：滿充、兩隊手下。單元 1 要加進 `tools/editions/emerald.mjs`，並更新安裝程式的重新烘焙條件。
+- 只有原始圖、還沒烘焙：滿充、米可利、兩隊手下。單元 1 補上用得到的四張。
 - 八座道館、101 號道路、琉璃市傳說場景的地圖已在 `editions/emerald.js`；其餘事件地圖都沒有。
 
 ## 完成條件

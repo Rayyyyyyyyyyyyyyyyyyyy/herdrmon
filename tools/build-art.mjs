@@ -617,6 +617,40 @@ function bakeMenus() {
     bag: keep("bag/menu.png", fromTiles(png("graphics/bag/menu.png"), bagColors(), read("graphics/bag/menu.bin"), { w: 30, h: 20 })),
   };
 }
+/** The summary's pages, 240 × 160, and the types' plates, without their English words: summary-screen.js writes its own. */
+function bakeSummary({ dir, pages, types }) {
+  const sheet = png(`${dir}/tiles.png`), all = plte(`${dir}/tiles.png`), colors = Array.from({ length: 8 }, (_, i) => all.slice(i * 16, i * 16 + 16));
+  // DrawPagination() for three pages, the contest's left out: [open, passed, waiting, open and last, waiting and last].
+  const DOTS = [0x41, 0x46, 0x43, 0x4b, 0x48], dots = (on) => {
+    const palette = read(`${dir}/page_info.bin`).readUInt16LE(11 * 2) & 0xf000;
+    const map = Buffer.alloc(8 * 2 * 2);
+    for (let i = 0; i < 4; i++) for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      map.writeUInt16LE(palette | (i > 2 ? 0x4a : DOTS[i === on ? (on < 2 ? 0 : 3) : i < on ? 1 : i < 2 ? 2 : 4] + x) + 16 * y, (y * 8 + i * 2 + x) * 2);
+    }
+    return fromTiles(sheet, colors, map, { w: 8, h: 2, wide: 8 });
+  };
+  // The white letters and their shadow in the 8 rows of a heading take the colour left of them.
+  const letter = (img, i) => [0xffffff, 0x736a62].includes(img.data[i] << 16 | img.data[i + 1] << 8 | img.data[i + 2]);
+  const wipe = (img, x0, top) => { for (let y = top; y < top + 8; y++) for (let x = x0 + 8; x < img.w; x++) { const i = (y * img.w + x) * 4; if (letter(img, i)) img.data.copyWithin(i, i - 4, i); } };
+  const HEADINGS = { info: [[80, 24], [80, 64], [80, 104]], skills: [[80, 24], [80, 48], [80, 104]], moves: [[80, 24], [0, 112], [80, 112]], egg: [[80, 24], [80, 64], [80, 104]] };
+  const page = ([key, maps]) => {
+    const img = blank(240, 160);
+    for (const name of maps) blit(img, fromTiles(sheet, colors, read(`${dir}/${name}.bin`), { w: 30, h: 20 }), 0, 0);
+    if (key !== "egg") blit(img, dots(["info", "skills", "moves"].indexOf(key)), 88, 0);
+    for (const [x, y] of HEADINGS[key]) wipe(img, x, y);
+    return [key, save(`summary/${key}.png`, scale(img, K))];
+  };
+  // A word lies in rows 4 to 11 of its plate, all of the colour in row 3.
+  const plate = ([type, [name, n]]) => {
+    const img = png(`graphics/types/${name}.png`), rgb = pal(`graphics/types/move_types_${n}.pal`);
+    for (let i = 0; i < img.w * img.h; i++) {
+      const color = img.index[i] > 13 ? img.index[3 * img.w + 4] : img.index[i];
+      img.data.set(color ? [...rgb[color], 255] : [0, 0, 0, 0], i * 4);
+    }
+    return [type, save(`summary/type-${type}.png`, scale(img, K))];
+  };
+  return { pages: Object.fromEntries(Object.entries(pages).map(page)), types: Object.fromEntries(Object.entries(types).map(plate)) };
+}
 const bagColors = () => { const all = pal("graphics/bag/menu_male.pal"); return [all.slice(0, 16), all.slice(16)]; };
 const keyIndex = (img) => { for (let i = 0; i < img.w * img.h; i++) if (!img.index[i]) img.data[i * 4 + 3] = 0; return img; };
 
@@ -696,6 +730,7 @@ function bake(source, sprites) {
     manifest.pcVer = 1;
     manifest.pc = bakePc(ed.pc);
   }
+  if (ed.summary) manifest.summary = bakeSummary(ed.summary);
   if (ed.battle) {
     manifest.battleVer = 4;
     manifest.films = bakeFilms(ed.battle.anims, ed.battle.films());

@@ -5,6 +5,7 @@
 //   agent      → a trainer with a partner Pokémon; the partner's species comes from the program
 //                (or user override in shared "herdrmon.partners") and evolves with the agent's level
 //   sub-agent  → another Pokémon of that trainer, sent out of its ball
+//                Once you picked a starter, both borrow your own Pokémon instead (roster.js)
 //   shell      → a townsperson, dressed for what runs in it (a hiker builds, a scientist tests…)
 
 import { agents, checking, machines, panes, spaces, terminals, shared, setShared } from "herdr";
@@ -18,9 +19,10 @@ import { demoCacheKey, demoSceneCast } from "./demo-scenes.js";
 import { createBlockedSeenTracker } from "./blocked-seen.js";
 import { mergeParentSubagents } from "./subagents-model.js";
 import { subagentsStore } from "./subagents.js";
+import { ROSTER_KEY, dutyMon, hasRoster, partnerOfMon, readRoster } from "./roster.js";
 import {
-  EVOLVING_KEY, EVERSTONE_KEY, evolutionEntries, everstoneEntries, evolutionDisplay, evolutionExpiry,
-  evolutionIsActive, evolutionToken, evolutionVisualSpecies, everstoneFor, speciesAt,
+  EVOLVING_KEY, EVERSTONE_KEY, EVO_LEAD_MS, evolutionEntries, everstoneEntries, evolutionDisplay, evolutionExpiry,
+  evolutionIsActive, evolutionLineKey, evolutionState, evolutionToken, evolutionVisualSpecies, everstoneFor, speciesAt,
 } from "./evolution.js";
 
 export { speciesAt };
@@ -159,6 +161,31 @@ function displayPartner(partner, entry, stone, level, now) {
   return { ...stopped, visualSpecies, displaySpecies: monLabel(visualSpecies), evoDisplay, evolving: evolutionIsActive(evoDisplay.phase) };
 }
 
+// ---- your own Pokémon (roster.js) ----------------------------------------------------------------
+
+export const roster = () => readRoster(shared(ROSTER_KEY));
+
+/** Save an edited roster and start the field animation of every Pokémon that just evolved. */
+export function saveRoster(next, evolved = [], now = Date.now()) {
+  if (evolved.length && animPref()) {
+    const entries = evolutionEntries(shared(EVOLVING_KEY));
+    for (const [key, duty] of Object.entries(next.duty)) {
+      if (!evolved.includes(duty.mon) || !key.startsWith("a:")) continue;
+      const { line, partnerKey } = partnerOfMon(next.mons[duty.mon]);
+      entries[key.slice(2)] = { from: line[0], to: line[2], fromLevel: line[1] - 1, partnerKey, lineKey: evolutionLineKey(line), at: now + EVO_LEAD_MS };
+    }
+    setShared(EVOLVING_KEY, evolutionState(entries));
+  }
+  setShared(ROSTER_KEY, next);
+}
+
+/** The partner a mon on duty shows, with the Everstone that a stopped evolution leaves behind. */
+function rosterPartner(mon) {
+  const partner = partnerOfMon(mon);
+  return { partner, stone: mon.evo?.cancelled
+    ? { species: mon.evo.from, partnerKey: partner.partnerKey, lineKey: evolutionLineKey(partner.line), evolve: false, at: 0 } : null };
+}
+
 /** Everyone, for one space or all of them. */
 // Each session gets its own evolution line, hashed by address and probing past lines already
 // taken. Oldest terminal first, so a new session never changes an older one's Pokémon.
@@ -215,13 +242,15 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
       if (now < evolutionExpiry(entry)) interruptedEvolutions.set(evolutionToken(entry), evolutionExpiry(entry));
     }
   }
-  const people = [];
+  const people = [], own = live ? roster() : null, owned = !!own && hasRoster(own);
   const lineByAddr = sessionLines(X, [...agentAddrs, ...ts.filter((t) => t.labels?.["revive.agent"]).map((t) => t.address)]);
 
   for (const a of [...allAgents, ...starting]) {
     if (space && a.space !== space) continue;
-    const level = lv[a.address] ?? START_LEVEL;
-    const partner = displayPartner(ownLine(partnerOf(X, a.program, a.app, level, ov), lineByAddr.get(a.address), level), animated ? evolving[a.address] : null, stones[a.address], level, now);
+    const mon = owned ? dutyMon(own, agentRollKey(a.address)) : null, mine = mon ? rosterPartner(mon) : null;
+    const level = mon?.level ?? (owned ? START_LEVEL : lv[a.address] ?? START_LEVEL);
+    const partner = displayPartner(mine?.partner ?? ownLine(partnerOf(X, a.program, a.app, level, ov), lineByAddr.get(a.address), level),
+      animated ? evolving[a.address] : null, mine ? mine.stone : stones[a.address], level, now);
     const pane = paneById[a.pane];
     const terminal = termByAddr[a.address];
     const rollKey = agentRollKey(a.address), spaceKey = spaceKeyOf(spaceById.get(a.space));
@@ -237,7 +266,8 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
       status: blockedSeen.effectiveAgentStatus(a), rawStatus: a.status, focused: a.focused,
       name: a.pane_name ?? a.program?.name ?? "Agent", program: a.program, app: a.app ?? null,
       labels: sceneLabels(terminal?.labels), parent: null,
-      trainer: pick(X.trainers, a.address), level, ...partner, shiny: !partner.customFile && shinyOf(rollState, rollKey, odds), subs: [],
+      trainer: pick(X.trainers, a.address), level, ...partner, rental: owned && !mon,
+      shiny: mon ? mon.shiny : !partner.customFile && shinyOf(rollState, rollKey, odds), subs: [],
     });
   }
   const paneByTerminal = Object.fromEntries(ps.filter((p) => p.terminal).map((p) => [p.terminal, p]));
@@ -251,6 +281,12 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
       paneByTerminal,
       tabs,
     });
+    if (!owned) continue;
+    for (const sub of parent.subs) {
+      const mon = dutyMon(own, sub.rollKey);
+      if (mon) Object.assign(sub, { species: mon.species, shiny: mon.shiny, level: mon.level, monId: mon.id });
+      else sub.rental = true;
+    }
   }
   for (const p of ps) {
     if (!p.terminal || p.status || agentAddrs.has(p.terminal)) continue;
@@ -262,16 +298,17 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
     const reviveAgent = !p.program?.agent ? (term?.labels?.["revive.agent"] || null) : null;
     // Exiting or suspending an agent can both return to a live shell. Only a
     // core revive marker identifies a fainted partner rather than a recall.
-    const koLevel = lv[p.terminal] ?? START_LEVEL;
+    const koMon = owned && reviveAgent ? dutyMon(own, agentRollKey(p.terminal)) : null, koMine = koMon ? rosterPartner(koMon) : null;
+    const koLevel = koMon?.level ?? (owned ? START_LEVEL : lv[p.terminal] ?? START_LEVEL);
     const koPartner = reviveAgent
-      ? ownLine(partnerOf(X, { key: reviveAgent }, reviveAgent, koLevel, ov), lineByAddr.get(p.terminal), koLevel)
+      ? koMine?.partner ?? ownLine(partnerOf(X, { key: reviveAgent }, reviveAgent, koLevel, ov), lineByAddr.get(p.terminal), koLevel)
       : null;
     const rollKey = koPartner ? agentRollKey(p.terminal) : null;
     const ko = koPartner ? {
-      ...stoppedPartner(koPartner, stones[p.terminal], koLevel),
+      ...stoppedPartner(koPartner, koMine ? koMine.stone : stones[p.terminal], koLevel),
       level: koLevel,
       rollKey, ball: ballOf(rollState, rollKey),
-      shiny: !koPartner.customFile && shinyOf(rollState, rollKey, odds),
+      shiny: koMon ? koMon.shiny : !koPartner.customFile && shinyOf(rollState, rollKey, odds),
       crashedAt: Number(term?.labels?.["revive.at"]) || null,
     } : null;
     people.push({

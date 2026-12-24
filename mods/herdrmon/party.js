@@ -8,7 +8,9 @@ import { ScrollHandle } from "gpui-base";
 import { checking, focused, machines, openOverlay, panes, run, setShared, shared, spaces, window } from "herdr";
 import { P, STATE, animOn, cell, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
 import { pickAttack } from "./attacks.js";
-import { cast, demoSpaces, demoTown, effectiveSpaces, towns } from "./model.js";
+import { cast, demoSpaces, demoTown, effectiveSpaces, roster, towns } from "./model.js";
+import { TEAM_SIZE, hasRoster, nameOf, onDuty } from "./roster.js";
+import { expRatio } from "./growth.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { shortSubId, subagentsStore } from "./subagents.js";
@@ -265,6 +267,7 @@ export default class Party {
         })
         .child(div().flex_none().flex().flex_col().gap(4)
           .child(this.title("team", "隊伍", townLabel, shutTeam ? `${teamCount} 個 agent` : "這個空間的 agent", shutTeam, "icons/agent.svg"))
+          .when(!this.demo, (e) => e.child(this.ownTeam()))
           .when(!shutTeam, (e) => e.child(wrapGuide(div().id("hm-slots").flex_none().flex().flex_col().gap(4)
             .children(teamGroups.map((g) => (g.length > 1 ? this.tabGroup(g, anim) : this.slot(g[0], anim))))
             .when(!teamGroups.length, (el) => el.child(div().p(8).bg(P.seaHi).border(1).border_color("#68aaf0").rounded(6).child(small("這個空間還沒有 agent。啟動一個，它的寶可夢就會加入隊伍。", P.paper)).whitespace_normal()))))))
@@ -279,6 +282,27 @@ export default class Party {
               .on_mouse_up("left", (_e, cx) => { if (this.pressed) { this.pressed = null; this.over = null; cx.notify(); } })
               .children(spaceEls.length ? spaceEls : [div().p(8).child(small("還沒有開啟任何空間。", "#c8dcf0", 12))])))))
         .when(shutSpaces, (e) => e.child(div().flex_1())));
+  }
+
+  /** Your six, on duty or resting. Opens the full screen (pokemon.js). */
+  ownTeam() {
+    const own = roster(), open = () => run("herdrmon.pokemon", {});
+    if (!hasRoster(own)) {
+      return div().id("hm-own-start").flex_none().px(8).py(5).bg(P.pick).border(2).border_color(P.gold).rounded(6).cursor_pointer()
+        .on_click(open).child(small("選擇你的第一隻寶可夢 ▸", P.line, 12));
+    }
+    return div().id("hm-own-team").flex_none().flex().gap(2).p(3).bg(P.seaLo).border(2).border_color(P.line).rounded(4).cursor_pointer()
+      .hover((s) => s.bg(P.slot)).on_click(open)
+      .children(Array.from({ length: TEAM_SIZE }, (_, i) => {
+        const mon = own.mons[own.team[i]], cellBox = div().id(`hm-own-${i}`).flex_1().min_w(0).h(44).rounded(3).flex().flex_col().items_center();
+        if (!mon) return cellBox.bg(P.slotLo);
+        const out = onDuty(own, mon.id);
+        return cellBox.bg(out ? P.seaHi : P.slot).overflow_hidden()
+          .tooltip(mon.egg ? `蛋 · 再完成 ${mon.egg} 個任務孵化` : `${upper(nameOf(mon))}${mon.shiny ? " ★" : ""} Lv ${mon.level} · ${out ? "上場中" : "待命中"}${mon.learn.length ? " · 想學新招式" : ""}`)
+          .child(mon.egg ? div().h(28).flex().items_center().child(small("蛋", P.paper, 13)) : div().h(28).overflow_hidden().child(partnerIcon(this.X, mon, false, `hm-own-i-${i}`, 0.9)))
+          .when(!mon.egg, (e) => e.child(small(`${mon.learn.length ? "!" : ""}${mon.level}`, out ? P.gold : P.paper, 9.5))
+            .child(div().w_full().h(3).bg(P.line).child(div().h_full().w(Math.round(30 * expRatio(mon))).bg("#40c8f8"))));
+      }));
   }
 
   spacesHeader(count, shut, sortMode = "manual") {
@@ -348,7 +372,8 @@ export default class Party {
     const tip = [
       title,
       `${upper(p.displaySpecies ?? p.species)}${star} Lv ${p.level} · ${p.program?.name ?? "agent"} (${STATE[p.status]?.word ?? p.status}${move ? ` · ${move.name}` : ""})`,
-      p.evolveStopped ? "這個終端機已停止進化 · 到 Agent 圖像重設或更換夥伴即可恢復" : null,
+      p.monId && p.evolveStopped ? "已停止進化 · 下次升級會再試一次" : p.evolveStopped ? "這個終端機已停止進化 · 到 Agent 圖像重設或更換夥伴即可恢復" : null,
+      p.rental ? "租借寶可夢 · 不會升級，隊伍有空位時會換成你的" : null,
       p.model ? `Model ${p.model}` : null,
       p.subs.length ? `+${p.subs.length} 個 subagent` : null,
       `${p.address} · 窗格 ${p.pane}`,
@@ -392,7 +417,7 @@ export default class Party {
           .when(!!(p.modelBall && X.art.balls?.[p.modelBall]), (e) => e.child(
             cell(X, X.art.balls[p.modelBall], 16, 16, 3, X.art.ballFrame?.closed ?? 0, `hm-mb-${p.address}`, 1.25)))
           .when(!!p.shiny, (e) => e.child(div().font_family(uiFont()).text_size(uiSz(11)).text_color(P.gold).flex_none().child("★")))
-          .child(small(`${upper(p.displaySpecies ?? p.species)} Lv ${p.level} · ${p.program?.name ?? "agent"}`, P.paper, 11.5))));
+          .child(small(`${upper(p.displaySpecies ?? p.species)} Lv ${p.level} · ${p.rental ? "租借 · " : ""}${p.program?.name ?? "agent"}`, P.paper, 11.5))));
     if (!p.subs.length) return card;
     return div().id(`hm-slot-wrap-${p.address}`).flex_none().flex().flex_col().gap(2)
       .child(card)

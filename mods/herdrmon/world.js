@@ -20,7 +20,7 @@ import {
   greetingDisposition, makeGreetingSpec, greetingFocusLost, greetingTargetStale, promptSignature,
 } from "./dialogue.js";
 import { ballActorsOf, ballIsHidden, ballTickDelay, createBallState, FIELD_KEY, monBallId, subBallId, trackBallActors } from "./balls.js";
-import { cast, demoTown, towns, weather, levels, shinyOdds, START_LEVEL } from "./model.js";
+import { cast, demoTown, towns, weather, levels, shinyOdds, START_LEVEL, roster, saveRoster } from "./model.js";
 import {
   EVOLVING_KEY, EVERSTONE_KEY, EVO_DEMO_KEY, EVO_LEAD_MS, EVO_REVEAL_AT, EVO_TOTAL_MS, speciesAt,
   cancelEvolution, detectEvolution, evoNextDelay, evolutionDisplay, evolutionEntries, evolutionExpiry, evolutionNotice,
@@ -28,6 +28,7 @@ import {
 } from "./evolution.js";
 import { RNG_REPORT_KEY, ROLLS_KEY, encounterPoolAt, formatRngReport, readRolls, wildEncounter } from "./rolls.js";
 import { monLabel } from "./editions/pokedex.js";
+import { cancelMonEvolution } from "./roster.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
@@ -864,8 +865,8 @@ export default class World {
       if (!current || evolutionToken(current) !== person.evoDisplay.token) return false;
       const stopped = cancelEvolution(current, now);
       if (!stopped) return false;
-      const stones = everstoneEntries(shared(EVERSTONE_KEY));
-      setShared(EVERSTONE_KEY, evolutionState({ ...stones, [person.address]: stopped.everstone }));
+      if (person.monId) saveRoster(cancelMonEvolution(roster(), person.monId));
+      else setShared(EVERSTONE_KEY, evolutionState({ ...everstoneEntries(shared(EVERSTONE_KEY)), [person.address]: stopped.everstone }));
       setShared(EVOLVING_KEY, evolutionState({ ...entries, [person.address]: stopped.evolution }));
     }
     this.evoTarget = null;
@@ -944,9 +945,12 @@ export default class World {
       this.prev[p.address] = raw;
       if (was == null || was === raw) continue;
       if (was === "working" && (raw === "done" || raw === "idle")) {
+        if (p.status === "done") sfxDone = true;
+      }
+      // Once you have your own Pokémon, Bar settles finished tasks (roster.js); rentals never grow.
+      if (was === "working" && (raw === "done" || raw === "idle") && !p.monId && !p.rental) {
         const before = lv[p.address] ?? START_LEVEL, after = before + 1;
         lv[p.address] = after; changed = true;
-        if (p.status === "done") sfxDone = true;
         const label = p.line && !p.evolveStopped ? monLabel(speciesAt(p.line, before)) : p.displaySpecies ?? p.species;
         const evolution = animated ? detectEvolution(p, before, after, now) : null;
         this.say(`${upper(label)} 升到 Lv. ${after} 了！`, now, { leadUntil: evolution?.at });
@@ -960,6 +964,9 @@ export default class World {
         this.say(`${upper(p.displaySpecies ?? p.species)} 正在等待你的指令…`, now);
       }
     }
+    const { log, logged } = roster();
+    for (const { n, text } of log) if (n > (this.logSeen ?? logged)) this.say(text, now);
+    this.logSeen = logged;
     if (evoChanged) setShared(EVOLVING_KEY, evolutionState(entries));
     if (changed) setShared("herdrmon.levels", lv);
     if (sfxOn && sfxBlocked) playSound("blocked");

@@ -1,0 +1,217 @@
+// "My Pokémon": the starter choice, then your party, bag, Pokédex, items and Day Care with one
+// Pokémon's full summary beside them. Opened from the party strip, Options or herdrmon.pokemon.
+// All rules live in roster.js and growth.js; this role only draws them and saves the result.
+import { div } from "gpui-kit";
+import { ScrollHandle } from "gpui-base";
+import { checking, closeOverlay, props } from "herdr";
+import { P, front, icon, txt, uiFont, uiSz, upper } from "./kit.js";
+import { roster, saveRoster, shinyOdds } from "./model.js";
+import { monLabel } from "./editions/pokedex.js";
+import {
+  ITEMS, ROSTER_CAP, TEAM_SIZE, applyItem, bagOf, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, moveUp, nameOf,
+  onDuty, readRoster, release, takeEgg, takeItem, toBag, toDaycare, toTeam,
+} from "./roster.js";
+import {
+  MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
+  natureEffect, natureOf, statsOf,
+} from "./growth.js";
+
+const TABS = [["team", "隊伍"], ["bag", "寶可夢背包"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
+const MET = { starter: "最初的夥伴", wild: "野外捕捉", egg: "從蛋孵化" };
+const PAGE = { bag: 30, dex: 40 };
+const rand16 = () => Math.floor(Math.random() * 65536);
+const stop = (_e, cx) => cx.stop_propagation();
+const label = (s, { size = 12, color = P.paper } = {}) => div().font_family(uiFont()).text_size(uiSz(size)).text_color(color).child(String(s));
+const button = (id, text, onClick, { on = true, active = false, danger = false, tip = null } = {}) => div().id(id).flex_none().px(7).py(3).rounded(4)
+  .bg(danger ? P.pickLo : active ? P.pick : P.seaHi).border(2).border_color(active ? P.gold : P.line)
+  .when(!on, (e) => e.opacity(0.4)).when(!!tip, (e) => e.tooltip(tip))
+  .when(on, (e) => e.cursor_pointer().hover((s) => s.border_color(P.gold)).on_mouse_down("left", stop).on_click(onClick))
+  .child(label(text, { size: 11.5 }));
+
+function sample() {
+  let n = 7;
+  return chooseStarter(readRoster(null), "treecko", { at: 0, rand16: () => (n = n * 75 % 65537) & 0xFFFF });
+}
+
+export default class Pokemon {
+  init(pr, X, cx) {
+    this.X = X;
+    this.live = !pr.demo && !checking();
+    this.tab = "team"; this.sel = null; this.page = 0; this.item = null; this.releasing = null; this.note = null;
+    this.scroll = ScrollHandle.new();
+    this.focus = cx.focus_handle();
+    if (this.live) cx.timer.after(40, () => this.focus.focus());
+  }
+
+  close() { this.scroll?.release(); }
+
+  save(next, cx, { evolved = [], refused = "現在不能這麼做。" } = {}) {
+    if (!this.live) return;
+    // An edit that isn't allowed returns the roster it was given.
+    this.note = next === this.own ? refused : null;
+    if (next !== this.own) saveRoster(next, evolved);
+    this.releasing = null;
+    cx.notify();
+  }
+
+  render() {
+    const own = this.own = this.live ? roster() : sample();
+    if (this.sel && !own.mons[this.sel]) this.sel = null;
+    if (!hasRoster(own)) return this.shell(this.starters());
+    const mon = own.mons[this.sel] ?? own.mons[own.team[0]];
+    const view = { team: () => this.team(own, mon), bag: () => this.bag(own, mon), dex: () => this.dex(own), items: () => this.items(own, mon), daycare: () => this.daycare(own, mon) }[this.tab]();
+    return this.shell(div().flex_1().min_h(0).flex()
+      .child(div().id("hm-mon-list").flex_1().min_w(0).h_full().p(10).overflow_y_scroll().track_scroll(this.scroll).child(view))
+      .when(!!mon && this.tab !== "dex", (e) => e.child(this.summary(own, mon))), own);
+  }
+
+  shell(body, own) {
+    return div().id("hm-pokemon").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line).track_focus(this.focus)
+      .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); closeOverlay(props()?.overlay); } })
+      .child(div().flex_none().flex().items_center().justify_between().px(12).py(7).bg(P.versionLo).border_b(2).border_color(P.line)
+        .child(txt("我的寶可夢", { size: 16, color: P.paper, shadow: P.line }))
+        .child(div().flex().gap(5)
+          .children(own ? TABS.map(([key, name]) => button(`hm-mon-tab-${key}`, name, (_e, cx) => { this.tab = key; this.page = 0; this.note = null; cx.notify(); }, { active: this.tab === key })) : [])
+          .child(button("hm-mon-close", "關閉", () => closeOverlay(props()?.overlay)))))
+      .when(!!this.note, (e) => e.child(div().flex_none().px(12).py(4).bg(P.pickLo).child(label(this.note))))
+      .child(body);
+  }
+
+  starters() {
+    const picks = [...new Set((this.X.mainAgents ?? []).map((key) => this.X.partners[key]?.[0]).filter(Boolean))];
+    return div().flex_1().p(18).flex().flex_col().items_center().gap(14)
+      .child(txt("選擇你的第一隻寶可夢", { size: 18, color: P.paper, shadow: P.line }))
+      .child(label("牠會一直是你的：不論開哪個 session，等級、進化和招式都會留著。", { color: "#d4e8fc" }))
+      .child(div().flex().flex_wrap().justify_center().gap(10).children(picks.map((species) => div().id(`hm-mon-start-${species}`)
+        .w(130).p(8).flex().flex_col().items_center().bg(P.seaHi).border(2).border_color("#68aaf0").rounded(6).cursor_pointer().hover((s) => s.border_color(P.gold))
+        .on_click((_e, cx) => {
+          const odds = shinyOdds();
+          this.save(chooseStarter(this.own, species, { at: Date.now(), rand16, shiny: odds > 0 && rand16() % odds === 0 }), cx);
+        })
+        .child(front(this.X, species, 96)).child(label(monLabel(species))))));
+  }
+
+  card(own, mon, id, selected) {
+    const out = onDuty(own, mon.id);
+    return div().id(id).w(92).flex_none().p(4).flex().flex_col().items_center().rounded(5).cursor_pointer()
+      .bg(selected ? P.pick : P.seaHi).border(2).border_color(selected ? P.gold : "#5c9ee0").hover((s) => s.border_color(P.gold))
+      .on_click((_e, cx) => { this.sel = mon.id; this.releasing = null; this.note = null; cx.notify(); })
+      .child(mon.egg ? div().h(40).flex().items_center().child(txt("蛋", { size: 20, color: P.paper })) : icon(this.X, mon.species, false, `${id}-i`, 1.25, mon.shiny))
+      .child(label(`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, { size: 10.5 }).truncate())
+      .child(label(mon.egg ? `還要 ${mon.egg} 個任務` : `Lv ${mon.level}${out ? " · 上場中" : ""}`, { size: 9.5, color: out ? P.gold : "#d4e8fc" }));
+  }
+
+  team(own, sel) {
+    return div().flex().flex_col().gap(10)
+      .child(label("開 session 時，由上到下第一隻待命的寶可夢會上場。", { size: 11, color: "#d4e8fc" }))
+      .child(div().flex().flex_wrap().gap(8).children(own.team.map((id) => this.card(own, own.mons[id], `hm-mon-t-${id}`, id === sel?.id))))
+      .child(label(`${own.team.length} / ${TEAM_SIZE}`, { size: 11 }))
+      .children(own.log.slice(-6).reverse().map(({ n, text }) => div().id(`hm-mon-log-${n}`).child(label(text, { size: 11, color: "#d4e8fc" }))));
+  }
+
+  pager(key, total) {
+    const pages = Math.max(1, Math.ceil(total / PAGE[key]));
+    this.page = Math.min(this.page, pages - 1);
+    const go = (by) => (_e, cx) => { this.page += by; cx.notify(); };
+    return div().flex().items_center().gap(6)
+      .child(button("hm-mon-prev", "◂", go(-1), { on: this.page > 0 }))
+      .child(label(`${this.page + 1} / ${pages}`))
+      .child(button("hm-mon-next", "▸", go(1), { on: this.page < pages - 1 }));
+  }
+
+  bag(own, sel) {
+    const mons = bagOf(own), pager = this.pager("bag", mons.length), from = this.page * PAGE.bag;
+    return div().flex().flex_col().gap(8)
+      .child(div().flex().items_center().justify_between()
+        .child(label(`Subagent 會從這裡派出 · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" })).child(pager))
+      .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `hm-mon-b-${mon.id}`, mon.id === sel?.id)))
+        : label("背包還是空的。完成任務時有機會抓到野生寶可夢；隊伍滿 6 隻後，新的會放進這裡。").whitespace_normal());
+  }
+
+  dex(own) {
+    const all = this.X.pokedex, pager = this.pager("dex", all.length), from = this.page * PAGE.dex;
+    const count = (set) => Object.keys(set).length;
+    return div().flex().flex_col().gap(8)
+      .child(div().flex().items_center().justify_between()
+        .child(label(`抓到 ${count(own.dex.caught)} · 看過 ${count(own.dex.seen)} · 全部 ${all.length}`)).child(pager))
+      .child(div().flex().flex_wrap().gap(6).children(all.slice(from, from + PAGE.dex).map((species, i) => {
+        const seen = own.dex.seen[species] != null, got = own.dex.caught[species] != null;
+        return div().id(`hm-mon-d-${species}`).w(98).h(74).flex_none().p(4).flex().flex_col().items_center().rounded(5).bg(got ? P.seaHi : P.seaLo).border(2).border_color(got ? P.gold : P.line)
+          .when(got, (e) => e.tooltip([`${monLabel(species)} · ${new Date(own.dex.caught[species]).toLocaleDateString()}`, ...this.hints(species)].join("\n")))
+          .child(seen ? div().opacity(got ? 1 : 0.35).child(icon(this.X, species, false, `hm-mon-di-${species}`, 1.1)) : div().h(35).flex().items_center().child(txt("?", { size: 18, color: P.shade })))
+          .child(label(`#${String(from + i + 1).padStart(3, "0")} ${seen ? monLabel(species) : "———"}`, { size: 9.5 }).truncate());
+      })));
+  }
+
+  hints(species) { return evolutionHints(species, itemName).map(({ to, text }) => `→ ${monLabel(to)}：${text}`); }
+
+  items(own, mon) {
+    const mine = Object.keys(ITEMS).filter((key) => own.items[key] > 0);
+    return div().flex().flex_col().gap(5)
+      .child(label(`完成任務時會撿到道具。點「給牠」就用在右邊的 ${mon ? nameOf(mon) : "寶可夢"} 身上。`, { size: 11, color: "#d4e8fc" }))
+      .when(!mine.length, (e) => e.child(label("還沒有道具。")))
+      .children(mine.map((key) => div().id(`hm-mon-it-${key}`).flex().items_center().gap(8).px(8).py(5).bg(P.seaHi).border(2).border_color(P.line).rounded(4)
+        .child(div().flex_1().min_w(0).child(label(`${ITEMS[key].name} × ${own.items[key]}`)).child(label(`${ITEMS[key].kind} · ${ITEMS[key].text}`, { size: 10.5, color: "#d4e8fc" })))
+        .child(button(`hm-mon-use-${key}`, "給牠", (_e, cx) => {
+          const { roster: next, evolved } = applyItem(this.own, mon.id, key, { at: Date.now(), hour: new Date().getHours() });
+          this.save(next, cx, { evolved, refused: `${ITEMS[key].name}對${nameOf(mon)}沒有效果。` });
+        }, { on: !!mon && !mon.egg }))));
+  }
+
+  daycare(own, sel) {
+    const guests = own.daycare.ids.map((id) => own.mons[id]);
+    const chance = guests.length === 2 ? compatibility(...guests) : null;
+    return div().flex().flex_col().gap(10)
+      .child(label("寄放兩隻寶可夢，每完成一個任務各得 256 經驗值；合得來就會生蛋。從背包選一隻，再按右邊的「寄放」。", { size: 11, color: "#d4e8fc" }).whitespace_normal())
+      .child(div().flex().gap(8).children(guests.map((mon) => this.card(own, mon, `hm-mon-c-${mon.id}`, mon.id === sel?.id))))
+      .when(chance != null, (e) => e.child(label(chance ? `每個任務有 ${chance}% 機會發現蛋` : "這兩隻對彼此沒有興趣")))
+      .when(!!own.daycare.egg, (e) => e.child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx, { refused: "隊伍要先空出一格才能帶走蛋。" }), { active: true })));
+  }
+
+  summary(own, mon) {
+    const box = div().id("hm-mon-summary").w(330).flex_none().h_full().p(10).flex().flex_col().gap(6).bg(P.seaLo).border_l(2).border_color(P.line).overflow_y_scroll();
+    const act = (id, text, change, opts) => button(`hm-mon-a-${id}`, text, (_e, cx) => this.save(change(this.own, mon.id), cx), opts);
+    const inTeam = own.team.includes(mon.id), boarded = own.daycare.ids.includes(mon.id), out = onDuty(own, mon.id);
+    const actions = div().flex().flex_wrap().gap(5)
+      .when(inTeam, (e) => e.child(act("up", "往前排", moveUp, { on: own.team[0] !== mon.id }))
+        .child(act("bag", "放進背包", toBag, { on: !out, tip: out ? "上場中，等 session 結束再換" : null })))
+      .when(!inTeam && !boarded, (e) => e.child(act("team", "加入隊伍", toTeam, { on: !out && own.team.length < TEAM_SIZE }))
+        .when(!mon.egg, (e2) => e2.child(act("care", "寄放", toDaycare, { on: !out && own.daycare.ids.length < 2 })))
+        .child(button("hm-mon-a-free", this.releasing === mon.id ? "確定野放？無法復原" : "野放", (_e, cx) => {
+          if (this.releasing === mon.id) this.save(release(this.own, mon.id), cx);
+          else { this.releasing = mon.id; cx.notify(); }
+        }, { on: !out, danger: true })))
+      .when(boarded, (e) => e.child(act("back", "領回背包", fromDaycare)));
+    if (mon.egg) return box.child(txt("蛋", { size: 17, color: P.paper, shadow: P.line })).child(label(`帶在隊伍裡再完成 ${mon.egg} 個任務就會孵化。`)).child(actions);
+
+    const nature = natureEffect(natureOf(mon)), stats = statsOf(mon), next = mon.level < MAX_LEVEL ? expAt(mon.species, mon.level + 1) - mon.exp : 0;
+    const row = (cells, color) => div().flex().children(cells.map((text, i) => div().w(i ? 58 : 66).flex_none().child(label(text, { size: 11, color: color ?? P.paper }))));
+    const line = (text) => label(text, { size: 11, color: "#d4e8fc" }).whitespace_normal();
+    const sick = mon.pokerus ? mon.pokerus.until > Date.now() ? " · 寶可病毒" : " · 寶可病毒已痊癒" : "";
+    const effort = mon.evs.reduce((a, b) => a + b, 0);
+    return box
+      .child(div().flex().items_center().gap(8).child(front(this.X, mon.species, 80, mon.shiny))
+        .child(div().flex().flex_col().gap(3)
+          .child(txt(`${upper(monLabel(mon.species))}${mon.shiny ? " ★" : ""}`, { size: 16, color: P.paper, shadow: P.line }))
+          .child(label(`Lv ${mon.level} ${{ m: "♂", f: "♀" }[genderOf(mon)] ?? ""}${sick}`))
+          .child(label(`個性${NATURES[natureOf(mon)]} · 特性 ${words(abilityOf(mon))}`, { size: 10.5, color: "#d4e8fc" }))))
+      .child(div().h(7).w(306).bg(P.line).child(div().h_full().w(Math.round(306 * expRatio(mon))).bg("#40c8f8")))
+      .child(line(mon.level < MAX_LEVEL ? `經驗值 ${mon.exp} · 距離升級還差 ${next}` : `經驗值 ${mon.exp} · 已滿級`))
+      .child(actions)
+      .child(row(["能力", "數值", "個體值", "努力值"], P.gold))
+      .children(STAT_LABELS.map((name, i) => row([`${name}${nature?.up === i ? "↑" : nature?.down === i ? "↓" : ""}`, stats[i], mon.ivs[i], mon.evs[i]])))
+      .child(line(`努力值合計 ${effort} / 510 · 親密度 ${mon.friendship} / 255 · 美麗 ${mon.beauty}`))
+      .child(div().flex().items_center().gap(6).child(line(`攜帶：${mon.item ? itemName(mon.item) : "無"}`)).when(!!mon.item, (e) => e.child(act("take", "取下", takeItem))))
+      .when(mon.learn.length > 0, (e) => e.child(div().p(6).bg(P.pickLo).rounded(4).flex().flex_col().gap(4)
+        .child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal())
+        .child(act("skip", "放棄學習", (r, id) => decideMove(r, id, null)))))
+      .child(div().flex().flex_wrap().gap(4).children(mon.moves.map((move, slot) => mon.learn.length
+        ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot))
+        : div().px(7).py(3).bg(P.slot).rounded(4).child(label(moveLabel(move), { size: 11.5 })))))
+      .children(this.hints(mon.species).map(line))
+      .child(line(`蛋群 ${growthOf(mon.species).groups.map(words).join("、")}`))
+      .child(line(`${MET[mon.met.how]} · ${new Date(mon.met.at).toLocaleDateString()} · 當時 Lv ${mon.met.level}`));
+  }
+}
+
+const words = (key) => String(key).split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");

@@ -2,7 +2,7 @@
 
 Herdrmon is a single Herdr mod (`mods/herdrmon/main.js`) paired with the canonical `layouts/herdrmon.json` layout and `layouts/herdrmon.svg` preview, plus one theme (`themes/Herdrmon-Emerald.json`). `layouts/Herdrmon-Emerald.json` / `.svg` remain source-compatible aliases for existing installs and rollback paths. Every UI surface is a role class instantiated by `Herdrmon` based on `props.role` (defaulting to `PaneHead` when `props.pane` is set).
 
-When `herdr-app check mods/herdrmon` runs with no `role`, `Herdrmon` instantiates **all 20 roles at once** with `{ demo: true }`. `ROLE_NAMES` exposes the canonical inventory and each rendered root is wrapped in a stable `hm-check-role-<name>` ID. Heavy views (`Party`, `Fly`, `Keys`, `World`, `Options`, `TabsMenu`, `Sanctuary`, and `Emulator`) select compact `checking()` fixtures that still render their role roots and representative states without cumulatively exhausting QuickJS; normal and screenshot demo rendering are unchanged.
+When `herdr-app check mods/herdrmon` runs with no `role`, `Herdrmon` instantiates **all 21 roles at once** with `{ demo: true }`. `ROLE_NAMES` exposes the canonical inventory and each rendered root is wrapped in a stable `hm-check-role-<name>` ID. Heavy views (`Party`, `Fly`, `Keys`, `World`, `Options`, `TabsMenu`, `Sanctuary`, and `Emulator`) select compact `checking()` fixtures that still render their role roots and representative states without cumulatively exhausting QuickJS; normal and screenshot demo rendering are unchanged.
 
 ## Layout Grid (`layouts/herdrmon.json`)
 

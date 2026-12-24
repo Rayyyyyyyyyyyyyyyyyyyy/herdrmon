@@ -5,7 +5,7 @@
 import { div, svg } from "gpui-kit";
 import { checking, focused, machines, nextCommand, notify, panes, run, setShared, shared, spaces, terminals, window } from "herdr";
 import { P, txt, uiFont, uiSz, upper, clip, frame, frameT, animPref, animOn, armOverlayToggle, blockShown, chevron, paneMode, panelFull, setAnimPref, setPaneMode, setPanelFull, cyclePaneMode, toggleOverlay } from "./kit.js";
-import { ackBlockedAgent, cast, demoSpaces, demoTown, effectiveSpaces, tabMeta, towns, weather } from "./model.js";
+import { ackBlockedAgent, cast, demoSpaces, demoTown, effectiveSpaces, roster, saveRoster, shinyOdds, tabMeta, towns, weather } from "./model.js";
 import { COLORWAY_KEYS, colorway } from "./appearance.js";
 import { gitStore, netEnabled } from "./git.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLE_KEY, panelChildId, panelChoice, readPanelStyle, panelShortcutPresentation, planBarTabs, readPanelState, resolveTabDrop, resolveTabSlotDrop, togglePanelChoice } from "./panels.js";
@@ -22,9 +22,10 @@ import {
 } from "./rayquaza.js";
 import {
   RNG_REPORT_KEY, ROLLS_KEY, agentRollKey, collectRollCandidates, formatRngReport,
-  legacyEntries, mergeRolls, pruneRolls, readRolls, reconcileWild, spaceKeyOf,
+  legacyEntries, mergeRolls, pruneRolls, readRolls, reconcileWild, spaceKeyOf, wildEncounter,
 } from "./rolls.js";
 import { trainerId } from "./shiny.js";
+import { hasRoster, settle } from "./roster.js";
 import { subagentsStore } from "./subagents.js";
 import { syncAgentPolicy } from "./agent-policy.js";
 import * as music from "./music.js";
@@ -32,7 +33,7 @@ import * as emu from "./emu.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 const PANEL_STATE_KEY = "herdrmon.panels";
-const isCaptureCommand = (c) => c === "fly" || c === "sanctuary" || c === "sprites" || c === "emulator"
+const isCaptureCommand = (c) => c === "fly" || c === "sanctuary" || c === "sprites" || c === "pokemon" || c === "emulator"
   || c === "options" || c.startsWith("options:");
 function newRollSalt() {
   try {
@@ -123,7 +124,34 @@ export default class Bar {
     const next = pruneRolls(mergeRolls(cur, { salt, migrated: true, entries, wild }), liveKeys, unavailable);
     if (next !== cur) setShared(ROLLS_KEY, next);
     this.legacyState = null;
+    this.settleRoster(people, next, unavailable, now);
     this.skyTick(people, now, all);
+  }
+
+  /** Lend your Pokémon to whoever is running, and pay out the tasks that just finished. */
+  settleRoster(people, rolls, unavailable, now) {
+    const cur = roster();
+    if (!hasRoster(cur)) return;
+    const odds = shinyOdds(), rand16 = () => this.rng.next16(now), actors = [];
+    // shortcut: the foe comes from the land pool even beside water, where World draws a water one;
+    // share the drawn encounter through state if the catch must always match the sprite.
+    const actor = (who, role, parent = who) => ({
+      key: who.rollKey, role, status: who.rawStatus ?? who.status, fainted: !!who.ko,
+      foe: () => ({
+        ...(wildEncounter(this.X.wild, rolls, who, odds) ?? { species: this.X.wild[rand16() % this.X.wild.length], shiny: false }),
+        ball: parent.modelBall ?? "poke",
+      }),
+    });
+    for (const p of people) if (p.rollKey && (p.kind === "agent" || p.ko)) actors.push(actor(p, "main"));
+    for (const p of people) for (const sub of p.subs ?? []) if (sub.rollKey) actors.push(actor(sub, "sub", p));
+    const { roster: settled, evolved } = settle(cur, actors, {
+      at: now, hour: new Date(now).getHours(), rand16, shiny: () => odds > 0 && rand16() % odds === 0,
+      reachable: (key) => {
+        const id = key.slice(2).split(":")[0], slash = id.indexOf("/");
+        return !unavailable.has(slash < 0 ? null : id.slice(0, slash));
+      },
+    });
+    if (settled !== cur) saveRoster(settled, evolved, now);
   }
 
   skyEligible(now, people, all, summary) {
@@ -275,6 +303,7 @@ export default class Bar {
     if (c === "sanctuary") return this.openSanctuary();
     if (c === "sanctuary_space") return toggleSanctuarySpace(X, cx);
     if (c === "sprites") return this.openSprites();
+    if (c === "pokemon") return this.openPokemon();
     if (c === "fonts") return this.openFonts();
     if (c === "options") return this.openOptions();
     if (c.startsWith("options:")) return this.openOptions(c.slice(8));
@@ -334,6 +363,7 @@ export default class Bar {
 
   openSanctuary() { toggleOverlay("sanctuary", () => ({ mod: "herdrmon", props: { role: "sanctuary", edition: this.X.key, demo: this.demo, demoView: this.demo ? this.demoView : null }, kind: "dialog", width: 900, height: 580 })); }
 
+  openPokemon() { toggleOverlay("pokemon", () => ({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key, demo: this.demo }, kind: "dialog", width: 900, height: 620 })); }
   openSprites() { toggleOverlay("sprites", () => ({ mod: "herdrmon", props: { role: "sprites", edition: this.X.key, demo: this.demo }, kind: "dialog", width: 860, height: 560 })); }
 
   openFonts() { toggleOverlay("fonts", () => ({ mod: "herdrmon", props: { role: "fonts", edition: this.X.key }, kind: "dialog", width: 820, height: 540 })); }

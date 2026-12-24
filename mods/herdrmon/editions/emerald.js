@@ -394,7 +394,18 @@ export default {
     "numel", "torkoal", "spoink", "trapinch", "cacnea", "zangoose", "seviper", "lunatone", "solrock", "barboach",
     "corphish", "kecleon", "shuppet", "duskull", "tropius", "chimecho", "snorunt", "spheal", "bagon", "feebas", "lileep", "anorith"],
   wild: ["poochyena", "zigzagoon", "wurmple", "taillow", "lotad", "seedot", "ralts", "surskit", "shroomish", "nincada",
-    "whismur", "marill", "geodude", "oddish", "electrike", "gulpin", "numel", "spinda", "swablu", "tentacool", "magikarp", "wingull"],
+    "whismur", "marill", "geodude", "oddish", "electrike", "gulpin", "numel", "spinda", "swablu", "tentacool", "magikarp", "wingull",
+    // Hoenn's other routes, caves and Safari Zone.
+    "slakoth", "makuhita", "nosepass", "skitty", "sableye", "mawile", "aron", "meditite", "plusle", "minun", "roselia",
+    "carvanha", "wailmer", "torkoal", "spoink", "trapinch", "cacnea", "zangoose", "seviper", "lunatone", "solrock",
+    "barboach", "corphish", "baltoy", "shuppet", "duskull", "tropius", "chimecho", "absol", "snorunt", "spheal", "bagon",
+    "beldum", "feebas", "clamperl", "luvdisc", "relicanth", "kecleon", "castform", "volbeat", "illumise", "lileep", "anorith",
+    "abra", "machop", "zubat", "magnemite", "voltorb", "koffing", "grimer", "sandshrew", "psyduck", "goldeen", "staryu",
+    "horsea", "corsola", "chinchou", "skarmory", "phanpy", "pikachu", "jigglypuff", "vulpix", "ponyta", "rhyhorn", "doduo",
+    "girafarig", "heracross", "pinsir", "natu", "wobbuffet",
+    // Rare guests from Kanto and Johto, so every way to evolve can happen.
+    "eevee", "growlithe", "poliwag", "slowpoke", "gastly", "onix", "scyther", "porygon", "tyrogue", "togepi", "sunkern",
+    "chansey", "larvitar", "dratini", "ditto"],
 
   // The weather of the whole region follows every agent at once.
   //  drought (Groudon): several agents working at the same time;

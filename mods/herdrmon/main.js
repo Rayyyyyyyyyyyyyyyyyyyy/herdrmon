@@ -6,6 +6,7 @@
 //   pane   a pane's header: the battle name box
 //   frame  one side of the text window frame around the terminals (props.side)
 //   tracks the soundtrack's track list (a popup from the bar's player)
+//   pokemon your own party, bag, Pokédex, items and Day Care
 //   keys, fly, space-menu, sprites, fonts, options, tabs, reply, sanctuary,
 //   emulator, and emu-bar provide the remaining popups, dialogs, and emulator chrome.
 //   bag    Files / Changes as an Emerald Bag (props.pocket), when Options picks a Bag style
@@ -22,6 +23,7 @@ import Keys from "./keys.js";
 import Fly from "./fly.js";
 import SpaceMenu from "./menu.js";
 import Sprites from "./sprites.js";
+import Pokemon from "./pokemon.js";
 import FontsDialog from "./fonts.js";
 import Options from "./options.js";
 import TabsMenu from "./tabs.js";
@@ -46,7 +48,7 @@ class Frame {
   }
 }
 
-const ROLES = { bar: Bar, "party-head": PartyHead, party: Party, world: World, pane: PaneHead, frame: Frame, tracks: Tracks, keys: Keys, fly: Fly, "space-menu": SpaceMenu, sprites: Sprites, fonts: FontsDialog, options: Options, tabs: TabsMenu, reply: Reply, subagent: SubagentView, sanctuary: Sanctuary, emulator: Emulator, "emu-bar": EmuBar, bag: Bag };
+const ROLES = { bar: Bar, "party-head": PartyHead, party: Party, world: World, pane: PaneHead, frame: Frame, tracks: Tracks, keys: Keys, fly: Fly, "space-menu": SpaceMenu, sprites: Sprites, pokemon: Pokemon, fonts: FontsDialog, options: Options, tabs: TabsMenu, reply: Reply, subagent: SubagentView, sanctuary: Sanctuary, emulator: Emulator, "emu-bar": EmuBar, bag: Bag };
 export const ROLE_NAMES = Object.freeze(Object.keys(ROLES));
 
 export default class Herdrmon extends View {

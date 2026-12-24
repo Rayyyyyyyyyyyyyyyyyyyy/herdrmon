@@ -30,6 +30,7 @@ import { MOVES_BY_TYPE, pickAttack } from "../mods/herdrmon/attacks.js";
 import { extractLastAgentMessage, extractShellCommandResult, formatSpeechSnippet } from "../mods/herdrmon/speech.js";
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Evo from "../mods/herdrmon/evolution.js";
+import * as Roster from "../mods/herdrmon/roster.js";
 import { isWaterMon, monLabel, TYPES } from "../mods/herdrmon/editions/pokedex.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import { matchTrackFiles, parseAfinfoDuration, parseTimestamp, parseTracksFile, probeHeaderDuration } from "../tools/lib/music.mjs";
@@ -524,7 +525,7 @@ test("cast propagates persisted balls to agents, KO, terminal children, and hook
   const startingPane = { pane: "p2", terminal: "starting", tab: "tab", program: { key: "cursor" } };
   let startingReport = false;
   const cast = runInNewContext(`${source}\ncast`, {
-    ...Evo, checking: () => false, animPref: () => true,
+    ...Evo, ...Roster, checking: () => false, animPref: () => true,
     agents: () => [{ address: "root", status: "idle", space: "s1", tab: "tab", program: { key: "cursor" } },
       ...(startingReport ? [{ address: "starting", pane: "p2", status: "working", space: "s1", tab: "tab", program: startingPane.program }] : [])],
     panes: () => [{ terminal: "ko", tab: "tab" }, startingPane], shared: () => null,
@@ -565,7 +566,7 @@ test("actual cast keeps canonical combat identity, validated display names and t
   const X = { partners: { cursor: line }, trainers: ["may"], art: { mons: { treecko: true } }, evolutions: { treecko: line } };
   let check = false;
   const { cast, tabMeta, partnerKeyOf, customPartners } = runInNewContext(`${source}\n({ cast, tabMeta, partnerKeyOf, customPartners })`, {
-    ...Evo, checking: () => check, animPref: () => state.get("herdrmon.animations") !== false,
+    ...Evo, ...Roster, checking: () => check, animPref: () => state.get("herdrmon.animations") !== false,
     agents: () => roster, panes: () => [], shared: (key) => state.get(key),
     pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, ballOfModel: Balls.ballOfModel, agentRollKey, spaceKeyOf, mergeParentSubagents, monLabel,
     createBlockedSeenTracker: () => ({ sync() {}, effectiveAgentStatus: (agent) => agent.status }),
@@ -839,6 +840,8 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
           evolveStopped: !!stone, evolving: !!evoDisplay && Evo.evolutionIsActive(evoDisplay.phase) };
       }),
     levels: () => sharedState.get("herdrmon.levels"), START_LEVEL: 5,
+    roster: () => Roster.readRoster(sharedState.get(Roster.ROSTER_KEY)), cancelMonEvolution: Roster.cancelMonEvolution,
+    saveRoster: (next) => sharedState.set(Roster.ROSTER_KEY, next),
     RNG_REPORT_KEY, ROLLS_KEY, weather: () => ({ kind: "clear" }), resolveWorldWeather, colorway: () => ({ key: "green" }),
     resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor,
     planScene: interactionsLive ? Choreography.planScene : ({ focusedPerson }) => ({ entityTiles: [], motionActive: false, focusedPerson }),
@@ -2290,13 +2293,13 @@ test("dialogue is host-free; World tracks its keyboard handle only on the active
 
 test("Bar batches roll writes even in Max panes; late level writes do not migrate", () => {
   const store = new Map([["herdrmon.levels", { old: 15 }], ["herdrmon.shinyOdds", null]]);
-  const writes = [], toasts = [];
+  const writes = [], toasts = [], saves = [];
   let now = 0, checking = false, windowShown = false, cryptoCalls = 0, timerCalls = 0;
   const known = [{ id: "s1", active: true }];
   const person = { kind: "agent", address: "t1", status: "working", spaceKey: null };
   const people = [person];
   const Bar = roleWithStubs("bar", {
-    Date: { now: () => now },
+    Date: class extends Date { static now() { return now; } },
     checking: () => checking,
     focused: () => ({ space: "s1" }),
     spaces: () => known, terminals: () => [], machines: () => [{ layout: "ready", name: null }],
@@ -2308,7 +2311,9 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
     createRng: () => createRng({ now: () => now }),
     crypto: { getRandomValues: (buffer) => { cryptoCalls++; return buffer.fill(0); } },
     ROLLS_KEY, RNG_REPORT_KEY, formatRngReport, trainerId, spaceKeyOf, agentRollKey, collectRollCandidates, legacyEntries,
-    mergeRolls, pruneRolls, readRolls, reconcileWild, ballFromDraw16: Balls.ballFromDraw16,
+    mergeRolls, pruneRolls, readRolls, reconcileWild, ballFromDraw16: Balls.ballFromDraw16, wildEncounter,
+    shinyOdds: () => 128, settle: Roster.settle, hasRoster: Roster.hasRoster, roster: () => Roster.readRoster(store.get(Roster.ROSTER_KEY)),
+    saveRoster: (next, evolved) => { store.set(Roster.ROSTER_KEY, next); saves.push(evolved); },
   });
   const cx = { timer: { after: () => timerCalls++, every: () => timerCalls++ }, spawn() {} };
   const bar = new Bar();
@@ -2359,6 +2364,24 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   bar.command("rng", cx);
   assert.equal(toasts.length, 1);
   assert.equal(store.get(RNG_REPORT_KEY).announce, true);
+
+  // With a starter, Bar pays the task against the encounter the field was showing, once.
+  windowShown = false;
+  people.length = 1;
+  Object.assign(person, { rollKey: "a:t1", rawStatus: "working", status: "working", modelBall: "master", subs: [{ rollKey: "h:t1:x", status: "done", spaceKey: "s1" }] });
+  store.set(Roster.ROSTER_KEY, Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 1, rand16: () => 9 }));
+  bar.X = { wild: ["ralts"] };
+  bar.reconcileRolls();
+  assert.equal(saves.length, 1);
+  now += 1000;
+  Object.assign(person, { rawStatus: "done", status: "idle" });
+  bar.reconcileRolls();
+  bar.reconcileRolls();
+  assert.equal(saves.length, 2);
+  const own = store.get(Roster.ROSTER_KEY);
+  assert.deepEqual([own.duty["a:t1"].mon, own.duty["h:t1:x"].mon], ["1", null]);
+  assert.ok(own.mons[1].exp > 135 && own.dex.caught.ralts, "the model's ball caught it");
+  person.subs = [];
 
   const timersBefore = timerCalls, writesBefore = writes.length;
   for (const [demo, check] of [[true, false], [false, true]]) {
@@ -4955,4 +4978,55 @@ test("Gym and Arena scenes pick a baked map: the town's own Gym, else a stable o
   assert.equal(pick("arena", { seed: "x", available: old }), "arena");
   assert.equal(pick("gym", { available: () => false }), null);
   assert.equal(sceneLocationFor([], "gym"), null);
+});
+
+test("cast lends your Pokémon to agents, KO'd terminals and sub-agents, and marks rentals", () => {
+  const source = runtimeSource("model.js").replace(/^import [\s\S]*?;\n/gm, "").replace(/^export /gm, "");
+  const state = new Map(), program = { key: "cursor" };
+  let own = Roster.chooseStarter(Roster.readRoster(null), "charmander", { at: 1, rand16: () => 1 });
+  const extra = (id, species) => ({ ...own.mons[1], id, species, level: 9 });
+  own = { ...own, team: ["1", "2"], mons: { ...own.mons, 2: extra("2", "ralts"), 3: { ...extra("3", "aron"), shiny: true } },
+    duty: { "a:a": { mon: "1", working: false }, "a:b": { mon: null, working: false }, "a:ko": { mon: "2", working: false }, "h:a:job": { mon: "3", working: true } } };
+  const { cast, saveRoster } = runInNewContext(`${source}\n({ cast, saveRoster })`, {
+    ...Evo, ...Roster, checking: () => false, animPref: () => true, monLabel,
+    agents: () => ["a", "b"].map((address) => ({ address, status: "idle", space: "s", tab: "tab", program })),
+    panes: () => [{ terminal: "ko", tab: "tab" }], shared: (key) => state.get(key), setShared: (key, value) => state.set(key, value),
+    pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, ballOfModel: Balls.ballOfModel, agentRollKey, spaceKeyOf, mergeParentSubagents,
+    createBlockedSeenTracker: () => ({ sync() {}, effectiveAgentStatus: (agent) => agent.status }),
+    subagentsStore: { forTerminal: (address) => address === "a" ? [{ id: "job", parentTerminal: "a", status: "working" }] : [] },
+  });
+  const X = { partners: { cursor: ["treecko", 16, "grovyle"] }, trainers: ["may"], townsfolk: ["boy_1"], jobs: [], party: ["wurmple"] };
+  const people = (now = 0) => cast(X, { spaceList: [{ id: "s", tabs: [{ id: "tab" }] }], rolls: readRolls(null), now,
+    terminalList: [{ address: "a" }, { address: "b" }, { address: "ko", labels: { "revive.agent": "cursor" } }] });
+  state.set("herdrmon.levels", { a: 40, b: 40 });
+  const before = people();
+  assert.deepEqual([before[0].species, before[0].level, before[0].rental], ["grovyle", 40, false], "without a starter nothing changes");
+  state.set(Roster.ROSTER_KEY, own);
+  const [a, b, ko] = people();
+  assert.deepEqual([a.species, a.level, a.monId, a.rental], ["charmander", 5, "1", false]);
+  assert.deepEqual([a.subs[0].species, a.subs[0].shiny, a.subs[0].level], ["aron", true, 9]);
+  assert.deepEqual([b.level, b.rental, b.monId], [5, true, undefined]);
+  assert.deepEqual([ko.ko.species, ko.ko.level], ["ralts", 9]);
+
+  const grown = JSON.parse(JSON.stringify(own));
+  Object.assign(grown.mons[1], { species: "charmeleon", level: 16, evo: { from: "charmander", to: "charmeleon", level: 16 } });
+  saveRoster(grown, ["1"], 100);
+  const at = 100 + Evo.EVO_LEAD_MS;
+  assert.equal(people(at + 1)[0].visualSpecies, "charmander");
+  assert.equal(people(at + 1)[0].evolving, true);
+  assert.equal(people(at + Evo.EVO_REVEAL_AT)[0].visualSpecies, "charmeleon");
+  state.set(Evo.EVOLVING_KEY, Evo.evolutionState({ a: Evo.cancelEvolution(state.get(Evo.EVOLVING_KEY).entries.a, at + 1).evolution }));
+  saveRoster(Roster.cancelMonEvolution(grown, "1"));
+  assert.equal(people(at + 2)[0].evoDisplay.phase, "cancelled");
+  assert.deepEqual([people(at + 9999)[0].species, people(at + 9999)[0].evolveStopped], ["charmander", true]);
+});
+
+test("the default wild pool can reach every way to evolve", async () => {
+  const { GROWTH } = await import("../mods/herdrmon/editions/growth-data.js");
+  assert.equal(new Set(emerald.wild).size, emerald.wild.length);
+  const reach = new Set(emerald.wild);
+  for (const species of reach) for (const [, , to] of GROWTH[species].evo ?? []) reach.add(to);
+  const methods = (list) => new Set(list.flatMap((species) => (GROWTH[species].evo ?? []).map(([method, need]) => typeof need === "string" ? need : method)));
+  assert.deepEqual([...methods(Object.keys(GROWTH))].filter((m) => !methods([...reach]).has(m)), []);
+  for (const need of methods(Object.keys(GROWTH))) if (need.includes("_stone")) assert.ok(Roster.ITEMS[need], need);
 });

@@ -7,6 +7,7 @@
 | Key | Type / Shape | Owner / Purpose |
 |---|---|---|
 | `herdrmon.levels` | `{ [address]: number }` | Written exclusively by `World.observe()` (`START_LEVEL = 5`, +1 per `working → done \| idle`). |
+| `herdrmon.trainer` | `{ version: 1, nextId, mons, team, daycare, duty, items, dex, log, logged }` | The player's own Pokémon (`roster.js`). Written by `Bar.settleRoster()`, `World` (B during an evolution) and `pokemon.js`, always as a synchronous read–edit–write through `saveRoster()`. While it holds a mon, `herdrmon.levels` is neither read nor written. |
 | `herdrmon.partners` | `{ [programKey]: { kind: "mon", species, evolve? } \| { kind: "custom", file, name } }` | Custom per-agent sprites set in `Sprites`. |
 | `herdrmon.evolving` | `{ version: 1, entries: { [address]: { from, to, fromLevel, partnerKey, lineKey, at, cancelledAt? } } }` \| `null` | Short-lived tokens. World publishes before updating levels, records cancellation, and prunes expiry. `cast()` accepts only identity- and level-matched entries and does not write state. |
 | `herdrmon.everstone` | `{ version: 1, entries: { [address]: { species, partnerKey, lineKey, evolve: false, at } } }` \| `null` | Persistent per-terminal cancellation; Sprites clears affected entries when changing, toggling, or resetting a partner. |

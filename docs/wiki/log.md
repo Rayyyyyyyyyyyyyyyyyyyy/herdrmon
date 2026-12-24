@@ -2,6 +2,7 @@
 
 Chronological, append-only record of ingests, updates, and lint checks.
 
+- **2026-12-24 — Your own Pokémon and Gen 3 growth:** Added `roster.js`, `growth.js`, generated `editions/growth-data.js` (`tools/build-growth.mjs`), the `pokemon` role with the party strip, and `herdrmon.trainer`. Sessions borrow the party, sub-agents the bag, extras get rentals. Widened the land pool in `editions/emerald.js`. See [Model & Cast](model-and-cast.md).
 - **2026-12-01 — Bootstrap (v0.8.0):** Created `docs/wiki/` (`index.md`, `log.md`, and 6 topic pages) covering the full `herdrmon` codebase through `v0.6.0` (top-bar tabs, sorting/pinning, split-pane tab grouping, demo pane screenshot parity), `v0.7.0` (shiny Pokémon for agents, sub-agents, and wild encounters), and `v0.8.0` (music missing-soundtrack hints, `--tracks` timestamps, and `--music <folder>` support). Added `AGENTS.md`, `.cursor/rules/llm-wiki.mdc`, `.cursor/skills/wiki/SKILL.md`, and `tools/wiki-lint.mjs`.
 - **2026-12-01 — Contributing guide (#37):** Added `CONTRIBUTING.md` (local edit loop, verification checklist, adding editions, `screenshots.sh`, `.gitignore` rules, Conventional Commits + `release-please`), linked it from `README.md` and `docs/wiki/state-and-invariants.md`.
 - **2026-12-01 — GitHub Wiki sync:** Added `tools/wiki-sync.mjs` and `.github/workflows/wiki-sync.yml` to mirror `docs/wiki/` onto the repository's GitHub Wiki tab (`Home.md`, `_Sidebar.md`, and topic pages).

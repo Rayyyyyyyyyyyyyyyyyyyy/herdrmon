@@ -85,6 +85,13 @@ export default class Options {
     openOverlay({ mod: "herdrmon", props: { role: "tracks", edition: this.X.key }, kind: "popup", width: 380, height: 550 });
   }
 
+  openPokemon() {
+    if (this.demo || checking()) return;
+    const id = props()?.overlay;
+    closeOverlay(id);
+    openOverlay({ mod: "herdrmon", props: { role: "pokemon", edition: this.X.key }, kind: "dialog", width: 900, height: 620 });
+  }
+
   openSprites() {
     if (this.demo || checking()) return;
     const id = props()?.overlay;
@@ -331,6 +338,10 @@ export default class Options {
         separator(),
         row("hm-opt-trainer-color", "遊戲配色", gameColorControls, () => stepTrainerColor(1))
           .tooltip("訓練家服裝與介面的配色：綠寶石、紅寶石或藍寶石"),
+        separator(),
+        row("hm-opt-pokemon", "我的寶可夢…",
+          div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("隊伍／背包／圖鑑／道具"),
+          () => this.openPokemon()),
         separator(),
         row("hm-opt-sprites", "Agent 圖像…",
           div().font_family(ui).text_size(uiSz(11)).text_color("#d4e8fc").child("第 1–3 世代／自訂"),

@@ -485,11 +485,12 @@ test("without animations a battle tells each turn, and a loss says when to come 
 
 test("you can switch Pokémon; leaving keeps the battle, and giving up is a loss", () => {
   const own = strong(60), second = Growth.makeMon({ id: "2", species: "gengar", level: 60, how: "wild", at: 0 }, lcg(5));
-  const f = fixture({ own: { ...own, team: ["1", "2"], mons: { ...own.mons, 2: second } } });
+  const f = fixture({ own: { ...own, team: ["1", "2"], mons: { ...own.mons, 2: { ...second, item: "leftovers" } } } });
   f.click("hm-mon-tab-gym");
   f.click("hm-mon-challenge-roxanne");
   f.click("hm-mon-fight-party");
   assert.ok(!f.can("hm-mon-fight-to-0") && f.can("hm-mon-fight-to-1"), "not the one that is out");
+  assert.deepEqual(f.view.orders().options.slice(0, 2).map(({ tip }) => /^攜帶：吃剩的東西\n/.test(tip)).join(), "false,true", "what it holds");
   f.click("hm-mon-fight-to-1");
   assert.match(f.text(), /耿鬼 要做什麼？.*巨沼怪，回來吧！ 去吧！耿鬼！ /);
   f.click("hm-mon-tab-team");

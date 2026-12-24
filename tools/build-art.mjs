@@ -688,7 +688,7 @@ function bake(source, sprites) {
   const manifest = { edition: EDITION, source, scale: K, walkVer: 3, sceneVer: 5, towns: {}, locations: {}, walkers: {}, mons: {}, frames: {}, effects: {} };
   if (ed.surfVariants) manifest.surfVer = 1;
   if (ed.items) {
-    manifest.itemVer = 1;
+    manifest.itemVer = 2;
     manifest.items = Object.fromEntries(Object.entries(ed.items).map(([key, source]) => [key, bakeItem(key, source)]));
     manifest.bag = bakeBag(ed.bag);
   }

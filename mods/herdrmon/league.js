@@ -2,7 +2,8 @@
 // whoever stands on the road.
 // Pure edits of the roster, like roster.js; battle.js works out the fight.
 import { fight, openBattle } from "./battle.js";
-import { MAX_LEVEL, battleExp, evolutionOf, makeMon } from "./growth.js";
+import { MAX_LEVEL, battleExp, evolutionOf, makeMon, wildForm } from "./growth.js";
+import { monLabel } from "./editions/pokedex.js";
 import { LEADERS, ROAD_WILD } from "./editions/battle-data.js";
 import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
 import { dayOf, landPool } from "./scenes.js";
@@ -27,7 +28,7 @@ const PLACES = {
 };
 /** Everyone in order: { key, name, town, items, party: mons for battle.js }. */
 export const LEAGUE = Object.freeze(LEADERS.map(({ key, party }) => ({ key, ...PLACES[key],
-  party: party.map(({ species, level, iv, moves }) => ({ species, level, moves, pid: 0, ivs: Array(6).fill(iv), evs: Array(6).fill(0) })) })));
+  party: party.map(({ species, level, iv, moves, item = null }) => ({ species, level, moves, item, pid: 0, ivs: Array(6).fill(iv), evs: Array(6).fill(0) })) })));
 
 /** Who to challenge next; undefined once the Champion is beaten. */
 export const nextLeader = (roster) => LEAGUE.find(({ key }) => !roster.gym.badges[key]);
@@ -58,6 +59,11 @@ export function settleChallenge(roster, key, { won, mine: { team }, rounds }, en
   const mine = Object.fromEntries(team.map(({ mon, slot }) => [slot, mon]));
   const next = edit(roster, (r) => {
     for (const { species } of foes) r.dex.seen[species] ??= env.at;
+    // What was used up is gone, won or lost; what was knocked off, taken or swapped is back.
+    for (const { mon, ate } of team) if (ate && r.mons[mon.id]?.item === mon.item) {
+      r.mons[mon.id].item = null;
+      say(r, `${monLabel(mon.species)} 用掉了攜帶的${itemName(mon.item)}。`, env.at);
+    }
     if (again) {
       say(r, won ? `再次打贏了 ${leader.name}！隊伍得到了經驗值。` : `這次輸給了 ${leader.name}。可以馬上再挑戰。`, env.at);
       if (won) trainerExp(r, mine, foes, rounds, env, ctx);
@@ -102,8 +108,10 @@ export function rivalParty(X, roster, { key, road }, now) {
   const rand16 = () => hash(`${n++}:${key}`) & 0xFFFF, pool = landPool(X, road, dayOf(now));
   const levels = roster.team.map((id) => roster.mons[id]).filter((mon) => !mon.egg).map(({ level }) => level);
   const average = Math.round(levels.reduce((a, b) => a + b, 0) / levels.length);
-  return Array.from({ length: 1 + rand16() % 3 }, () =>
-    grownMon(pool[rand16() % pool.length], Math.min(MAX_LEVEL, Math.max(2, average - 3 + rand16() % 5)), rand16));
+  return Array.from({ length: 1 + rand16() % 3 }, () => {
+    const species = pool[rand16() % pool.length], level = Math.min(MAX_LEVEL, Math.max(2, average - 3 + rand16() % 5));
+    return grownMon(wildForm(species, level, rand16()), level, rand16);
+  });
 }
 
 /** Battle that trainer with everyone who isn't in the middle of a task. Same result as challenge(); battle is

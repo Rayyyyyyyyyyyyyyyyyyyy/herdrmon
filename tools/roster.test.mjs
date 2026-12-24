@@ -330,6 +330,20 @@ test("catching follows the catch rate and a Master Ball never fails", () => {
   assert.ok(hard > 0.08 && hard < 0.2 && easy > 0.7 && easier > hard, `${hard} ${easy} ${easier}`);
 });
 
+test("a wild Pokémon is of the form its level gives it, also one that was already waiting", () => {
+  const at = (species, ...levels) => levels.map((level) => G.wildForm(species, level));
+  assert.deepEqual(at("zubat", 5, 21, 22, 62), ["zubat", "zubat", "golbat", "golbat"], "Crobat needs friendship");
+  assert.deepEqual(at("golbat", 5, 22), ["zubat", "golbat"]);
+  assert.deepEqual(at("aggron", 10, 32, 42), ["aron", "lairon", "aggron"]);
+  assert.deepEqual([...at("ninjask", 19, 20), ...at("nincada", 50), ...at("shedinja", 5), ...at("raichu", 5), ...at("mewtwo", 5)], ["nincada", "ninjask", "ninjask", "shedinja", "raichu", "mewtwo"]);
+  assert.deepEqual([0, 1].map((roll) => G.wildForm("wurmple", 10, roll)).sort(), ["beautifly", "dustox"]);
+  for (const species of POKEDEX) for (const level of [2, 25, 50, 100]) { const form = G.wildForm(species, level, 1); assert.equal(G.wildForm(form, level, 0), form, `${species} ${level}`); }
+  const old = { ...starter(), wild: [{ id: "77", species: "zubat", level: 62, shiny: false, ball: "poke", at: START }] };
+  assert.deepEqual(R.readRoster(old).wild.map(({ species, level }) => [species, level]), [["golbat", 62]]);
+  const high = { ...starter() }; high.mons = { 1: { ...high.mons[1], level: 62 } };
+  assert.equal(R.wildInGrass(high, ["zubat"], { rand16: lcg(1), odds: 0 }).foe.species, "golbat");
+});
+
 test("a wild Pokémon in the grass needs no task: a free party member fights, earns EXP, and the foe waits", () => {
   const rand16 = lcg(11), own = step(starter(), [actor("a:t1", "working")]), pool = ["zigzagoon"];
   assert.equal(R.wildInGrass(R.readRoster(null), pool, { rand16, odds: 0 }), null, "not before a starter");

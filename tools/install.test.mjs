@@ -132,7 +132,7 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   const battle = Object.fromEntries(Object.keys(emerald.battle.scenes).map((key) => [key, { file: `battle/${key}.png` }]));
   const version = JSON.stringify({ mons: { egg: { icon: "mons/egg-icon.png", iconCols: 2 } }, caseVer: 2, battleVer: 4, menus: ["battle/box-says.png", "battle/box-actions.png", "battle/box-moves.png", "battle/arrow.png", "party/back.png", "bag/menu.png"], battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers, ballVer: 2, ballFrame: emerald.ballFrame, balls,
     effects: { ball_open: { file: "effects/ball_open.png" }, ball_shade: { file: "effects/ball_shade.png" }, caught_star: { file: "effects/caught_star.png" } }, iconWhite: "mons/treecko-icon-white.png",
-    itemVer: 1, items, bag: { file: "bag/bag.png", fw: 64, fh: 64, frames: 6 } });
+    itemVer: 2, items, bag: { file: "bag/bag.png", fw: 64, fh: 64, frames: 6 } });
   const schema = `${version} iconShiny iconCols walkVer brendan_red "sceneVer":5 "locations": "terrainAnchors": "entrance": "ground": "water": "scene":{"kind":"gym" fly_bird ${emerald.decomp.revision}`;
   assert.equal(artManifestCurrent(schema, edition), true);
   for (const token of ['"ballVer":2', '"ballFrame":', '"balls":', '"ball_open":', '"iconWhite":', '"effects/ball_open.png"',
@@ -142,7 +142,7 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   for (const file of ["effects/ball_open.png", "effects/ball_shade.png", "effects/caught_star.png", ...Object.values(balls), "bag/bag.png", ...Object.values(items)]) {
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
   }
-  assert.equal(artManifestCurrent(schema.replace('"itemVer":1', '"itemVer":0'), edition), false, "Bag art predates itemVer 1");
+  assert.equal(artManifestCurrent(schema.replace('"itemVer":2', '"itemVer":1'), edition), false, "Bag art predates itemVer 2");
   assert.equal(Object.keys(emerald.pc.wallpapers).length, 16, "Emerald's sixteen standard wallpapers");
   assert.equal(artManifestCurrent(schema.replace('"pcVer":1', ""), edition), false, "PC art predates pcVer 1");
   assert.equal(artManifestCurrent(schema.replace('"battleVer":4', ""), edition), false, "no arenas or move films before battleVer 4");

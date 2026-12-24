@@ -509,7 +509,7 @@ export default class Pokemon {
       items: () => [...Object.keys(ITEMS).filter((key) => forBattle(key) && this.own.items[key] > 0).map((key) => ({
         ...option(`item-${key}`, itemName(key), to({ item: key, hands: { ...this.fight.hands, party: 0 } }), team.some((_, at) => helps(battle, key, at))), key, count: this.own.items[key], about: ITEMS[key].text })),
       { ...back, text: "關閉背包", about: "回到對戰。" }],
-      party: () => [out, ...team.map((_, at) => at).filter((at) => at !== out)].map((at) => ({ id: `hm-mon-fight-to-${at}`, who: team[at], tip: team[at].mon.moves.map(moveLabel).join("、"),
+      party: () => [out, ...team.map((_, at) => at).filter((at) => at !== out)].map((at) => ({ id: `hm-mon-fight-to-${at}`, who: team[at], tip: [team[at].item && `攜帶：${itemName(team[at].item)}`, team[at].mon.moves.map(moveLabel).join("、")].filter(Boolean).join("\n"),
         on: item ? helps(battle, item, at) : team[at].hp > 0 && at !== out, go: (cx) => this.choose(item ? { item, to: at } : pass != null ? { move: pass, to: at } : { to: at }, cx) })).concat(fallen ? [] : [back]),
     }[menu]() };
   }
@@ -593,7 +593,7 @@ export default class Pokemon {
       .when(!mine.length, (e) => e.child(label("還沒有道具。")))
       .children(mine.map((key) => div().id(`hm-mon-it-${key}`).flex().items_center().gap(8).px(8).py(5).bg(P.seaHi).border(2).border_color(P.line).rounded(4)
         .child(picture(this.X, this.X.art.items?.[key], 32))
-        .child(div().flex_1().min_w(0).child(label(`${ITEMS[key].name} × ${own.items[key]}`)).child(label(`${ITEMS[key].kind} · ${ITEMS[key].text}`, { size: 10.5, color: "#d4e8fc" })))
+        .child(div().flex_1().min_w(0).child(label(`${ITEMS[key].name} × ${own.items[key]}`)).child(label(`${ITEMS[key].kind} · ${ITEMS[key].text}`, { size: 10.5, color: "#d4e8fc" }).whitespace_normal()))
         .when(forMon(key), (e) => e.child(button(`hm-mon-use-${key}`, "給牠", (_e, cx) => {
           const { roster: next, evolved } = applyItem(this.own, mon.id, key, { at: Date.now(), hour: new Date().getHours() });
           this.save(next, cx, { evolved, refused: `${ITEMS[key].name}對${nameOf(mon)}沒有效果。` });

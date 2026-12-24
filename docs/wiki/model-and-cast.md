@@ -58,6 +58,7 @@ Pokémon belong to the player and sessions only borrow them.
 - `working → done | idle` pays once (the flag is saved, so a reload can't repeat it): EXP and effort
   from the encounter in `rolls.wild`, the foe joins `wild` (1 in 8 for a species
   already caught), 1 in 4 for an item, and 256 steps for friendship, eggs, Day Care and Pokérus.
+- A wild Pokémon's form fits its level (`wildForm()` in `growth.js`), in the field, on the road's trainers and in `wild`; `readRoster()` corrects foes of older saves. Only evolutions by level count.
 - Nothing is caught by itself. `wild` holds up to `WILD_CAP = 10` foes with the ball of the agent's model
   (`poke` when unknown); beyond that the oldest non-shiny one leaves. The 野生 tab throws one ball at one or
   all of them (`throwBalls()`: caught ones go to the PC, never the party) or lets them go (`letGo()`). The
@@ -103,13 +104,16 @@ Pokémon belong to the player and sessions only borrow them.
   or only Struggle. `heldBy()` says why it can't be called back, and `passesOn()` whether Baton Pass asks whom to. Moves go by priority, then by speed.
 - Attacks follow Gen 3's damage formula: `statsOf()`, physical or special by type, same-type bonus, both of the target's types, critical hits, the 85–100% roll and accuracy.
 - **What moves do (`battle-rules.js`):** all 339 work, each by its effect's entry in the table `EFFECTS`; `battle.js` never asks for a move or an ability by name. `AILMENTS` has the status conditions and
-  everything else that lasts, with the words for each phase, and `WEATHER` rain, sun, sandstorm and hail. A new rule is a new entry there. Moves without a use one against one (Teleport, Helping Hand, Trick, Recycle) fail.
-- **Abilities (`ABILITIES`, same file):** 70 of the 76, from both sides' `abilityOf()`; the other six have no use here, and `tools/battle.test.mjs` lists why. `traitOf()` is the one way to ask for one.
+  everything else that lasts, with the words for each phase, and `WEATHER` rain, sun, sandstorm and hail. A new rule is a new entry there. Moves without a use one against one (Teleport, Helping Hand) fail.
+- **Abilities (`ABILITIES`, same file):** 71 of the 76, from both sides' `abilityOf()`; the other five have no use here, and `tools/battle.test.mjs` lists why. `traitOf()` is the one way to ask for one.
   Those that act on entry run from `opening()` and on every switch, once both sides have one out. A fainted owner's ability still acts but isn't named.
 - **What lasts how long:** `status` and `pp` last the battle; types, ability, `stages`, `confused` and `now` until it leaves the field, when badly poisoned starts over; `turn` one turn; a side's `fx` (Reflect, Spikes, Wish…)
   whoever is out. Transform, Mimic and Sketch keep what it was in `own`. Nothing of it is saved. At the end of a turn come walls and Wish, the weather, each one's own damage and healing, Future Sight, Perish Song and then
   the foe's next one. Both may faint in one; whoever loses the last one first has lost.
-- **Left out:** held items. Moves that take two turns take one at half the power, except Solar Beam in the sun, and nobody faints of its own Explosion.
+- **Held items (`HOLDS`, same file):** every one with a use in battle works for both sides, and leaders hold what they hold in Emerald (`item` in `LEADERS`). `heldOf()` is the one way to ask. `consume()` (`battle.js`) lets those that
+  act by themselves do so: status berries and herbs at once, the others at the end of a turn. What was used up (`ate`) is taken from the save by `settleChallenge()`, won or lost; what was knocked off, stolen or swapped goes back.
+  Only you can take or swap items, as in the games' trainer battles. The 56 marked `gear` in `ITEMS` drop together, about one find in five.
+- **Left out:** moves that take two turns take one at half the power, except Solar Beam in the sun, and nobody faints of its own Explosion.
 - **The foe (`foeMove()`):** its move with the highest expected damage, or Struggle. When that can't make yours faint at once, half the time a status move that would do something and that it hasn't used.
 - **Items for battles (`kind` 對戰用 in `ITEMS`, `roster.js`):** Super and Hyper Potion, Full Heal, Revive and Elixir drop like any other and can't be given to a Pokémon. `helps()` says where one does anything.
   `choose()` (`pokemon.js`) takes it from the newest save with `useUp()` before the turn, so a restart doesn't bring it back.

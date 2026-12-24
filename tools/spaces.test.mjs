@@ -2423,12 +2423,12 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   bar.reconcileRolls();
   const foe = wildFoeOver(store)(bar.X, { terrain: "water" }, person,
     { rolls: readRolls(store.get(ROLLS_KEY)), odds: 0, map: { waterWild: { slots: [{ species: "marill", rate: 100 }] } } });
-  assert.equal(foe.species, "marill");
+  assert.equal(foe.species, "azumarill", "Marill at this level");
   assert.match(foe.label, new RegExp(`Lv ${foe.level}$`));
   now = (Math.floor(now / 60000) + 1) * 60000;
   Object.assign(person, { rawStatus: "done", status: "idle" });
   bar.reconcileRolls();
-  const waiting = store.get(Roster.ROSTER_KEY).wild.find((met) => met.species === "marill");
+  const waiting = store.get(Roster.ROSTER_KEY).wild.find((met) => met.species === "azumarill");
   assert.equal(waiting?.level, foe.level, "at the level the field showed");
   people.length = 1;
 
@@ -2687,11 +2687,12 @@ const shoreMap = () => ({ town: [0, 0, 20, 20], walk: terrainRect(4, 11, 8, 6),
 const wetAgent = (extra = {}) => ({ address: "surfer", kind: "agent", status: "working", species: "mudkip",
   demoTerrain: "water", subs: [], ...extra });
 
+// Pelipper has the slots 95 to 98, but at these levels it is still a Wingull.
 test("water encounter draws preserve Gen 3 slot boundaries and land uses the exact old modulo", () => {
   const land = ["oddish", "zigzagoon", "poochyena"], map = shoreMap();
   const p = { address: "demo1", rollKey: "a:test", species: "venusaur" };
   for (const [draw16, species] of [[0, "marill"], [59, "marill"], [60, "wingull"], [89, "wingull"], [90, "tentacool"],
-    [94, "tentacool"], [95, "pelipper"], [98, "pelipper"], [99, "goldeen"], [100, "marill"], [65535, "marill"]]) {
+    [94, "tentacool"], [95, "wingull"], [98, "wingull"], [99, "goldeen"], [100, "marill"], [65535, "marill"]]) {
     const r = readRolls({ wild: { by: { [p.rollKey]: { draw16 } } } });
     assert.equal(wildEncounter(encounterPoolAt(land, map, { terrain: "water" }), r, p, 0).species, species);
     assert.equal(wildEncounter(encounterPoolAt(land, map, { terrain: "land" }), r, p, 0).species, land[draw16 % land.length]);

@@ -166,6 +166,13 @@ export function evolutionOf(mon, cause) {
   if (mon.item === "everstone" && (cause.by === "level" || cause.by === "link_cable")) return null;
   return (growthOf(mon.species).evo ?? []).find(([method, need]) => METHODS[method](mon, need, cause))?.[2] ?? null;
 }
+const LEVELED = Object.entries(GROWTH).flatMap(([from, { evo = [] }]) => evo.filter(([method]) => method.startsWith("level") && method !== "level_shedinja").map(([, need, to]) => ({ from, need, to })));
+/** What a wild `species` is at `level`: no further than its level takes it, and no less. `roll` picks where a line parts. */
+export function wildForm(species, level, roll = 0) {
+  for (let step; (step = LEVELED.find(({ to, need }) => to === species && need > level));) species = step.from;
+  for (let steps; (steps = LEVELED.filter(({ from, need }) => from === species && need <= level)).length;) species = steps[roll % steps.length].to;
+  return species;
+}
 const EVO_TEXT = {
   level: (n) => `Lv ${n}`, level_ninjask: (n) => `Lv ${n}`, level_shedinja: (n) => `Lv ${n} 進化時一起出現`,
   level_atk_gt_def: (n) => `Lv ${n}，攻擊 > 防禦`, level_atk_lt_def: (n) => `Lv ${n}，攻擊 < 防禦`, level_atk_eq_def: (n) => `Lv ${n}，攻擊 = 防禦`,

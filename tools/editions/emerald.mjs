@@ -211,7 +211,14 @@ export default {
     // What you can own (ITEMS in roster.js).
     ...["protein", "iron", "carbos", "calcium", "zinc"].map((key) => [key, "vitamin"]), ["pokeblock", "pokeblock_case", "pokeblock_case"],
     ...["rare_candy", "hp_up", "fire_stone", "water_stone", "thunder_stone", "leaf_stone", "moon_stone", "sun_stone", "exp_share", "lucky_egg", "macho_brace",
-      "soothe_bell", "everstone", "kings_rock", "metal_coat", "dragon_scale", "up_grade", "deep_sea_tooth", "deep_sea_scale", "master_ball"].map((key) => [key]),
+      "soothe_bell", "everstone", "kings_rock", "metal_coat", "dragon_scale", "up_grade", "deep_sea_tooth", "deep_sea_scale", "master_ball",
+      ...["cheri", "chesto", "pecha", "rawst", "aspear", "leppa", "oran", "persim", "lum", "sitrus", "figy", "wiki", "mago", "aguav", "iapapa",
+        "liechi", "ganlon", "salac", "petaya", "apicot", "lansat", "starf"].map((name) => `${name}_berry`), "berry_juice",
+      "bright_powder", "quick_claw", "choice_band", "silver_powder", "soul_dew", "focus_band", "scope_lens", "leftovers", "light_ball", "soft_sand", "hard_stone", "miracle_seed",
+      "magnet", "mystic_water", "sharp_beak", "poison_barb", "never_melt_ice", "spell_tag", "twisted_spoon", "charcoal", "dragon_fang", "silk_scarf",
+      "sea_incense", "lax_incense", "lucky_punch", "metal_powder", "thick_club", "stick"].map((key) => [key]),
+    ["white_herb", "in_battle_herb"], ["mental_herb", "in_battle_herb"], ["shell_bell", "shell_bell", "shell"],
+    ...["black_glasses", "black_belt"].map((key) => [key, key, "black_type_enhancing_item"]),
   ].map(([key, icon = key, palette = key]) => [key, [`graphics/items/icons/${icon}.png`, `graphics/items/icon_palettes/${palette}.pal`]])),
   ballOpen: "graphics/balls/open.png",
   // The fourth particle: the stars of a catch (MakeCaptureStars in battle_anim_throw.c).

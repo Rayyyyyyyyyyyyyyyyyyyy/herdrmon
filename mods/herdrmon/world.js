@@ -28,14 +28,14 @@ import {
 } from "./evolution.js";
 import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.js";
 import { monLabel } from "./editions/pokedex.js";
-import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, wildInGrass } from "./roster.js";
+import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, restingTeam, wildInGrass } from "./roster.js";
 import { battleRival, rivalOn } from "./league.js";
 import { playedBattle } from "./battle.js";
 import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, standingTile, strollAt, strollFoeSpot } from "./field.js";
+import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, roamHomes, standingTile, strollAt, strollFoeSpot } from "./field.js";
 import { ROADS_KEY, dayOf, fieldMapOf, landPool, moveToRoad, outbreakOn, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -198,6 +198,7 @@ export default class World {
     this.entering = null; // just walked onto another road: { spaceId, mapKey, x, y }
     this.rivalSpot = null; // where this half hour's trainer stands: { key, x, y }
     this.strollUntil = Infinity;
+    this.roam = { scope: null, homes: new Map() }; // where the party members without a session live
     this.strollFights = new Map(); // address -> { foe, at, spot, until }
     this.hasDotsEmote = false;
     this.selectedSub = null; // { parent, address }
@@ -1496,6 +1497,23 @@ export default class World {
     return fight;
   }
 
+  /** Your party members no session has called on, each around its own home on the shown map. */
+  roamers(scope, town, near, blocked, fighting) {
+    if (this.roam.scope !== scope) this.roam = { scope, homes: new Map() };
+    const [x, y, w, h] = town.town, resting = restingTeam(roster());
+    this.roam.homes = roamHomes(town, near ?? { x: Math.round(x + w / 2), y: Math.round(y + h / 2) }, resting.map(({ id }) => id), blocked, this.roam.homes);
+    return resting.filter(({ id }) => this.roam.homes.has(id) && id !== fighting)
+      .map((mon) => { const home = this.roam.homes.get(mon.id); return { mon, home, at: home }; });
+  }
+
+  renderRoamer({ mon, at }, anim, look) {
+    const id = `hm-roam-${mon.id}`, who = { ...partnerOfMon(mon), address: id, shiny: mon.shiny };
+    const { left, top } = fieldSpriteBox(at, { tile: T, scale: D, presentation: "land" });
+    const el = div().id(id).absolute().left(left).top(top).tooltip(`${monLabel(who.species)}${mon.shiny ? " ★" : ""} Lv ${mon.level} · 等待出場`)
+      .child(fieldPartner(this.X, who, at, at.dx > 0 ? "right" : "left", { id: `${id}-i`, anim, hop: !!at.moving, look }));
+    return anim ? el.transition("left", { duration: 600, easing: "linear" }).transition("top", { duration: 600, easing: "linear" }) : el;
+  }
+
   renderGrassBattle({ mon, foe, spots }, anim, look) {
     const who = { ...partnerOfMon(mon), address: `grass-${mon.id}`, species: mon.species, visualSpecies: mon.species, shiny: mon.shiny, moves: mon.moves, turn: turnAt(Date.now()) };
     const { left, top } = fieldSpriteBox(spots.mon, { tile: T, scale: D, presentation: "land" });
@@ -1943,9 +1961,11 @@ export default class World {
     const fight = walkTo?.fight && now < walkTo.fight.until ? walkTo.fight : null;
     this.strollUntil = Infinity;
     const strollBattles = [];
+    const roamers = frame || sceneMap || this.demo || checking() ? []
+      : this.roamers(`${spaceId}:${mapKey}`, town, spots[list[0]?.address], new Set([...entityTiles, ...(placed.reservedTiles ?? [])]), fight?.mon.id);
     if (!fxOn || frame) this.strollFights.clear();
     else {
-      const homes = Object.values(spots), blocked = new Set([...entityTiles, ...[walkTo ?? targetSpot?.trainerSpot, ...Object.values(fight?.spots ?? {})].filter(Boolean).map(({ x, y }) => `${x},${y}`)]);
+      const homes = [...Object.values(spots), ...roamers.map(({ home }) => home)], blocked = new Set([...entityTiles, ...[walkTo ?? targetSpot?.trainerSpot, ...Object.values(fight?.spots ?? {})].filter(Boolean).map(({ x, y }) => `${x},${y}`)]);
       for (const p of list) {
         const home = spots[p.address];
         // The Pokémon you stand beside waits with you; it strolls once you walk off.
@@ -1966,6 +1986,11 @@ export default class World {
         }
         this.strollUntil = Math.min(this.strollUntil, stroll.until);
         drawSpots[p.address] = { ...drawSpots[p.address], x: stroll.x, y: stroll.y, stroll };
+      }
+      for (const roamer of roamers) {
+        const { mon, home } = roamer;
+        roamer.at = strollAt(`mon:${mon.id}`, home, now, { walkSet, homes: homes.filter((other) => other !== home), blocked });
+        this.strollUntil = Math.min(this.strollUntil, roamer.at.until);
       }
     }
     // Lock the actual draw geometry, including Surf offsets and staged facings, for recall.
@@ -2083,6 +2108,7 @@ export default class World {
     const exits = walkable && !sceneMap && randomRoad(X, mapKey, 0) ? roadExits(town) : [];
     if (exits.length) drawList.push({ kind: "exits", y: -1 }); // on the ground, under everyone
     drawList.push(...strollBattles);
+    for (const roamer of roamers) drawList.push({ kind: "roamer", y: roamer.at.y, roamer });
     if (rival && walkable) drawList.push({ kind: "rival", y: rival.y });
     if (fight?.spots) drawList.push({ kind: "grass-battle", y: fight.spots.mon.y, fight });
     if (!this.demo && !checking()) {
@@ -2122,6 +2148,7 @@ export default class World {
           : item.kind === "stroll-battle" ? div().absolute().left(0).top(0)
             .children(this.renderWildAttack(item.p, item.fight.at, item.fight.spot, anim, `hm-${item.p.address}-stroll`, null, item.fight.foe))
             .child(foePlate(item.fight.foe.label, item.fight.at, item.fight.spot, T))
+          : item.kind === "roamer" ? this.renderRoamer(item.roamer, anim, look)
           : item.kind === "rival" ? this.renderRival(rival, (c) => this.visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, c))
           : item.kind === "grass-battle" ? this.renderGrassBattle(item.fight, anim, look)
           : item.kind === "ball-fx"

@@ -44,6 +44,10 @@ These core rules govern the overworld and are kept consistent across enhancement
   chance of an encounter, which ends the walk there. The first party member not in the middle of a task fights
   (`wildInGrass()` in `roster.js`), even if it rests with a session. `battleInGrass()` saves the usual EXP and items on
   arrival, the foe always joins `wild`, and the 3.6 s battle only shows it. Eggs and Day Care don't advance.
+- **Party members without a session (`roamers()`):** `restingTeam()` (`roster.js`) gives everyone in the party but eggs and
+  those on duty. On town and road maps each gets a home near the first session, or the middle of the town, from
+  `roamHomes()` (`field.js`), and strolls around it. Opening a session puts the first free one on duty (`settle()`), so it
+  leaves the walk and comes out of its ball there. They meet no wild Pokémon on their own.
 - **Battles on a stroll (`startStrollBattle()`):** An idle Pokémon can also meet a wild one where its stroll pauses, on any
   ground. `battleOnStroll()` (`roster.js`) pays like a task without the 256 steps, at most once per five minutes for each
   session's Pokémon (`duty.foughtAt`). A species you already caught waits only 1 time in 8, so `wild` isn't flushed.

@@ -299,7 +299,7 @@ function roleWithStubs(name, globals) {
   const code = runtimeSource(`${name}.js`).replace(/^import [\s\S]*?;\n/gm, "").replace(/^export (?:default )?/gm, "");
   const className = name === "subagents" ? "SubagentsStore" : `${name[0].toUpperCase()}${name.slice(1)}`;
   return runInNewContext(`${code}\n${className}`, {
-    playedBattle, BATTLES_KEY: "herdrmon.battles", BATTLE_ON_KEY: "herdrmon.battleScreen", battleScreenOn: () => true, turnAt, redrawEachTurn: () => {},
+    playedBattle, BATTLES_KEY: "herdrmon.battles", BATTLE_ON_KEY: "herdrmon.battleScreen", battleScreenOn: () => true, turnAt, redrawEachTurn: () => {}, restingTeam: () => [],
     ...Sky, ...Field, ...PcModel, renderPC: () => ({ info: "", body: null }), pcKey: () => {},
     evolutionIsStationary: Evo.evolutionIsStationary, wildEncounter, WILD_SEEN_KEY, wildFoe: wildFoeOver(new Map()), foePlate: () => null,
     SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying, EMU_KEY: "herdrmon.emu", ...globals,

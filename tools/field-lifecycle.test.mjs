@@ -478,6 +478,39 @@ test("walking through grass meets a wild Pokémon: the player stops, a free Pok�
   assert.match(world.messageAt(15600).text, /要不要抓/);
 });
 
+test("party members without a session roam the map; opening one calls its Pokémon away and the others stay put", () => {
+  const f = fieldFixture(), world = f.make("world"), field = map();
+  f.X.art.towns.town = field;
+  f.walk(Field.walkSetOf(field));
+  const own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), [first] = own.team;
+  const copy = (id, extra) => ({ ...own.mons[first], id, ...extra });
+  f.state.roster = { ...own, team: [first, "90", "91"], mons: { ...own.mons, 90: copy("90"), 91: copy("91", { egg: 3 }) } };
+  f.render(world, 0);
+  assert.ok(f.has(`hm-roam-${first}`) && f.has("hm-roam-90") && !f.has("hm-roam-91"), "all but the egg, with no session open");
+  const home = world.roam.homes.get("90"), seen = new Set();
+  for (let at = 0; at < 30000; at += Field.STROLL_STEP_MS) { f.render(world, at); seen.add(f.id("hm-roam-90").props.left + "," + f.id("hm-roam-90").props.top); }
+  assert.ok(seen.size > 1, "it walks");
+  f.state.roster = { ...f.state.roster, duty: { "a:a": { mon: first, working: false } } };
+  f.state.cast = [person("a", { status: "idle", focused: true, monId: first })];
+  f.render(world, 30100);
+  assert.ok(!f.has(`hm-roam-${first}`) && f.has("hm-roam-90"));
+  assert.deepEqual({ ...world.roam.homes.get("90") }, { ...home });
+  f.state.anim = false;
+  f.render(world, 40000);
+  assert.ok(f.has("hm-roam-90"), "still there without animations");
+});
+
+test("roaming homes keep apart, off taken tiles, and only as many as there is room for", () => {
+  const field = { walk: Array.from({ length: 48 }, (_, i) => [i % 12, Math.floor(i / 12)]) }, blocked = new Set(["3,1", "9,2"]);
+  const homes = [...Field.roamHomes(field, { x: 6, y: 1 }, ["1", "2", "3", "4", "5", "6"], blocked).values()];
+  assert.equal(homes.length, 6);
+  for (const a of homes) {
+    assert.ok(!blocked.has(Field.keyOf(a.x, a.y)));
+    for (const b of homes) if (a !== b) assert.ok(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 3);
+  }
+  assert.equal(Field.roamHomes({ walk: [[0, 0]] }, { x: 9, y: 9 }, ["1", "2"], new Set()).size, 1);
+});
+
 test("the grass and strolls bring the Pokémon of the road you are on", () => {
   const f = fieldFixture(), world = f.make("world"), field = map(), own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
   delete world.syncPlayer;

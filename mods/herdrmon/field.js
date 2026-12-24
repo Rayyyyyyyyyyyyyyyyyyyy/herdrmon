@@ -657,3 +657,21 @@ export function strollAt(address, home, now, ground) {
   return { x: here.x, y: here.y, out: here !== home, arrived: at === STROLL.indexOf(3), moving: here !== before, dx: here.x - before.x,
     until: (Math.floor(now / STROLL_STEP_MS) + ahead) * STROLL_STEP_MS };
 }
+
+/** A home tile near `around` for each of `ids`, three tiles or more apart. One keeps its home in `kept` while
+ *  that stays free, so nobody jumps when another leaves; one without room gets none. */
+export function roamHomes(map, around, ids, blocked, kept = new Map()) {
+  const walkSet = walkSetOf(map), homes = new Map(), far = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  const free = (tile) => walkSet.has(keyOf(tile.x, tile.y)) && !blocked.has(keyOf(tile.x, tile.y));
+  for (const id of ids) if (kept.has(id) && free(kept.get(id))) homes.set(id, kept.get(id));
+  if (homes.size === ids.length) return homes; // every frame but the first
+  // The view is wider than it is high.
+  const reach = (tile) => Math.abs(tile.x - around.x) + 2 * Math.abs(tile.y - around.y);
+  const tiles = map.walk.map(([x, y]) => ({ x, y })).filter((tile) => free(tile) && far(tile, around) >= 3).sort((a, b) => reach(a) - reach(b));
+  for (const id of ids) {
+    if (homes.has(id)) continue;
+    const tile = tiles.find((to) => [...homes.values()].every((other) => far(to, other) >= 3));
+    if (tile) homes.set(id, tile);
+  }
+  return homes;
+}

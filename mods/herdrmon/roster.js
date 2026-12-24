@@ -95,6 +95,11 @@ export const dutyMon = (roster, key) => {
   const duty = roster.duty[key];
   return duty ? roster.mons[duty.mon] ?? null : undefined;
 };
+/** The party members no session has called on. */
+export const restingTeam = (roster) => {
+  const out = new Set(Object.values(roster.duty).map(({ mon }) => mon));
+  return roster.team.map((id) => roster.mons[id]).filter((mon) => mon && !mon.egg && !out.has(mon.id));
+};
 export const nameOf = (mon) => mon.egg ? "蛋" : monLabel(mon.species);
 
 export const edit = (roster, change) => { const next = JSON.parse(JSON.stringify(roster)); return change(next) === false ? roster : next; };

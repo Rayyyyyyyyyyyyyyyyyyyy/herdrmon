@@ -63,13 +63,21 @@ These core rules govern the overworld and are kept consistent across enhancement
   both; the player walks right up to a speaker, and on arrival the dialogue box opens. Reading to the last page and pressing 好
   counts; closing it (a press on the ground, another space or map) doesn't, and they stay to tell it again. A speaker without a
   baked walker doesn't appear, and trainers stand there as before. See [Model & Cast](model-and-cast.md) for the events.
+- **Story maps and the cutscene (`startShow()`, `renderShow()`, `endShow()`):** Both take the whole World from the road for a while
+  (`this.show`) and by the same rules end at once, back on the road as it was left: in another space, with the World hidden, and when
+  any agent in any space begins to wait for you (one that waited all along doesn't count). World draws nothing else meanwhile, and
+  neither takes the keyboard or is saved, so a reload is on the road too.
+- **Story maps (`renderStage()`):** Events 4, 7-1 and 8-1 (`place` in `STORY`) are told where they happen: Mt. Chimney, Mt. Pyre and
+  Seafloor Cavern. On arrival beside the speaker the road darkens for `DOOR_FADE_MS`, then only the map, the speaker and the player are
+  there, face to face on the map's `scene.anchors`, with the box open. The camera keeps them in the part of the World the box leaves
+  free. Presses on the ground do nothing. 好 on the last page counts as ever, 離開 on the pages before it leaves without counting, and
+  both darken the map and bring the road back. If the road is still darkening, a press on its ground calls it off. Without
+  animations there is no fade; before the map is baked the event is told on the road. `herdrmon.roads` never changes.
 - **Rayquaza's cutscene (`startFilm()`, `renderFilm()`):** Pressing 好 on event 8-2 (`film` in `STORY`) saves it, then plays the
   game's own cutscene over the whole World, 43.5 s, as large as fits on black. A click anywhere or on 略過 ends it, but not in its
-  first half second, which is often the second press of a double-click on 好. So do
-  another space, a hidden World, animations turned off, and any agent in any space that begins to wait for you (one that waited all
-  along doesn't). The road is as it was left. It is never shown again, since the save has moved on. It doesn't play without
-  animations or before the art has it (`rayScene`). While it plays World draws only the film, every `FILM_MS`, and reads one
-  second of [pictures](art-and-music-pipeline.md) ahead. It has no sound and never takes the keyboard.
+  first half second (`FILM_HELD_MS`), which is often the second press of a double-click on 好. Turning animations off ends it too.
+  It is never shown again, since the save has moved on. It doesn't play without animations or before the art has it (`rayScene`).
+  It changes every `FILM_MS`, and one second of [pictures](art-and-music-pipeline.md) is read ahead. It has no sound.
 - **Townsfolk arrivals (`syncTownsfolkFlies()`, `renderTownspersonFly()`):** Dry shells still use the `1650 ms` Gen 3 Fly sequence; wet shells fade with `water_surfacing` for `480 ms`. Both gate greetings until arrival, or complete immediately with reduced motion. Space switches baseline pre-existing residents.
 
 ## Pokémon, Wild, Crashed KO & Sub-agent Rendering

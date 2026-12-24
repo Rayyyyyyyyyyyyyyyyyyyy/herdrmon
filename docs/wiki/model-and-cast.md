@@ -133,8 +133,8 @@ Pokémon belong to the player and sessions only borrow them.
 - `node tools/battle-balance.mjs` prints how often a fair party beats each leader. At Roxanne's levels it wins about 68%, five
   levels lower 6%, fifteen higher 100%. It uses `fight()`, so it knows nothing of status moves or items.
 - Trainers on the road still battle by themselves, with `fight()`; see [Overworld & Weather](overworld-and-weather.md).
-- **The story (`story.js`):** `STORY` is Emerald's main plot in 15 events: `{ id, chapter, after, look, name, text }`, and `film` on
-  8-2, which plays [Rayquaza's cutscene](overworld-and-weather.md). The lines are
+- **The story (`story.js`):** `STORY` is Emerald's main plot in 15 events: `{ id, chapter, after, look, name, text }`, `place` on
+  three, the [map](overworld-and-weather.md) they are told on, and `film` on 8-2, which plays Rayquaza's cutscene. The lines are
   those of `docs/story-lines.md`; a test compares them. The save counts the events read (`story`), so new ones may only go at the
   end. `nextStory()` gives the next one once you have a starter and have beaten `after` (a `LEAGUE` key), and `finishStory()`
   moves on only from that one. Nothing depends on it: Gyms open as before, and an old save starts at the prologue.

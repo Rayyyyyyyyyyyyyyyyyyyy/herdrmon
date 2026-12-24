@@ -10,6 +10,9 @@ import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
 import { ABILITY_NAMES, GROUP_NAMES } from "./editions/names.js";
 import { monLabel } from "./editions/pokedex.js";
+import { MOVE_STATS } from "./editions/battle-data.js";
+import { MOVES } from "./editions/growth-data.js";
+import { MOVE_TEXT } from "./editions/move-text.js";
 import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
@@ -43,6 +46,13 @@ const button = (id, text, onClick, { on = true, active = false, danger = false, 
   .child(label(text, { size: 11.5 }));
 
 const dateOf = (at) => { const d = new Date(at); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+/** A move's tooltip: what the battles here use, then the game's own description. */
+function moveTip(move) {
+  const [type, power, accuracy] = MOVE_STATS[move] ?? [];
+  if (!type) return null;
+  return [`${moveLabel(move)} · ${TYPE_LABELS[type]}`, `威力 ${power || "—"} · 命中 ${accuracy || "必中"}`, MOVE_TEXT[MOVES[move]],
+    power ? "" : "（這裡的對戰只算威力，不會用到這招）"].filter(Boolean).join("\n");
+}
 const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 const ordinary = (own) => own.wild.filter((foe) => !foe.balls).map((foe) => foe.id);
 
@@ -405,11 +415,11 @@ export default class Pokemon {
       .child(line(`努力值合計 ${effort} / 510 · 親密度 ${mon.friendship} / 255 · 美麗 ${mon.beauty}`))
       .child(div().flex().items_center().gap(6).child(line(`攜帶：${mon.item ? itemName(mon.item) : "無"}`)).when(!!mon.item, (e) => e.child(act("take", "取下", takeItem))))
       .when(mon.learn.length > 0, (e) => e.child(div().p(6).bg(P.pickLo).rounded(4).flex().flex_col().gap(4)
-        .child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal())
+        .child(div().id("hm-mon-learn").tooltip(moveTip(mon.learn[0])).child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
         .child(act("skip", "放棄學習", (r, id) => decideMove(r, id, null)))))
       .child(div().flex().flex_wrap().gap(4).children(mon.moves.map((move, slot) => mon.learn.length
-        ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot))
-        : div().px(7).py(3).bg(P.slot).rounded(4).child(label(moveLabel(move), { size: 11.5 })))))
+        ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot), { tip: moveTip(move) })
+        : div().id(`hm-mon-move-${slot}`).px(7).py(3).bg(P.slot).rounded(4).tooltip(moveTip(move)).child(label(moveLabel(move), { size: 11.5 })))))
       .children(this.hints(mon.species).map(line))
       .child(line(`蛋群 ${growthOf(mon.species).groups.map((key) => GROUP_NAMES[key]).join("、")}`))
       .child(line(`${MET[mon.met.how]} · ${dateOf(mon.met.at)} · 當時 Lv ${mon.met.level}`));

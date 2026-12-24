@@ -13,6 +13,9 @@ import * as Roster from "../mods/herdrmon/roster.js";
 import * as Scenes from "../mods/herdrmon/scenes.js";
 import * as Dex from "../mods/herdrmon/editions/pokedex.js";
 import * as Names from "../mods/herdrmon/editions/names.js";
+import { MOVE_STATS } from "../mods/herdrmon/editions/battle-data.js";
+import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
+import { MOVE_TEXT } from "../mods/herdrmon/editions/move-text.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 
 const code = ["battle-scene.js", "pokemon.js"].map((file) => readFileSync(new URL(`../mods/herdrmon/${file}`, import.meta.url), "utf8")).join("\n")
@@ -38,7 +41,7 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -108,6 +111,19 @@ test("the PC and the Day Care share one sort and filter, and a change goes back 
   f.click("hm-mon-shiny");
   f.click("hm-mon-type-all");
   assert.match(f.text(), /符合 35 隻/, "an egg can't board");
+});
+
+test("a move's tooltip has its type, power, accuracy and text, also when one has to go", () => {
+  assert.deepEqual(MOVES.filter((key) => !MOVE_TEXT[key]), []);
+  const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);
+  const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "thunder_wave", "swift", "pound"].map(move), learn: [], ...extra } } } });
+  const f = withMoves();
+  assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75\n將長長的尾巴/);
+  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 100[\s\S]*麻痺[\s\S]*不會用到這招/);
+  assert.match(f.tip("hm-mon-move-2"), /命中 必中/);
+  const full = withMoves({ learn: [move("twister")] });
+  assert.match(full.tip("hm-mon-learn"), /^龍捲風 · 龍/);
+  assert.match(full.tip("hm-mon-a-mv-0"), /^摔打/);
 });
 
 test("Master Balls show beside each foe while you have one, and milestones are collected in the Pokédex", () => {

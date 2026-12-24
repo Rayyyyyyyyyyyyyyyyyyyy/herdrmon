@@ -9,6 +9,7 @@ export const ROSTER_KEY = "herdrmon.trainer";
 export const TEAM_SIZE = 6;
 export const ROSTER_CAP = 420; // Emerald's 14 Boxes of 30
 export const WILD_CAP = 10;
+export const STROLL_BATTLE_GAP_MS = 5 * 60000;
 const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
 
 const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具";
@@ -218,17 +219,30 @@ export function settle(roster, actors, env) {
 
 // ---- wild Pokémon in the grass, no task needed ---------------------------------------------------
 
+const wildFor = (mon, pool, { rand16, odds, ball = "poke" }) => ({
+  species: pool[rand16() % pool.length], level: foeLevel(mon.level, rand16()), shiny: odds > 0 && rand16() % odds === 0, ball,
+});
 /** Who jumps out at the player, and which party member answers: the first one not in the middle of a task. */
 export function wildInGrass(roster, pool, { rand16, odds, ball = "poke" }) {
   const mon = roster.team.map((id) => roster.mons[id]).find(({ id, egg }) => !egg && !midTask(roster, id));
   if (!mon || !pool?.length) return null;
-  return { by: mon.id, foe: { species: pool[rand16() % pool.length], level: foeLevel(mon.level, rand16()), shiny: odds > 0 && rand16() % odds === 0, ball, stays: true } };
+  return { by: mon.id, foe: { ...wildFor(mon, pool, { rand16, odds, ball }), stays: true } };
 }
 /** Pay out that battle like a finished task's, but without the 256 steps. The foe always waits in 野生. */
 export function battleInGrass(roster, { by, foe }, env) {
   const ctx = { evolved: [] };
   const next = edit(roster, (r) => r.mons[by] ? battle(r, r.mons[by], foe, env, ctx) : false);
   return { roster: next, evolved: ctx.evolved };
+}
+
+/** A session's resting Pokémon meets a wild one on its stroll. At most one battle per STROLL_BATTLE_GAP_MS;
+ *  the time is saved with its duty, so a reload or a second view can't pay twice. Null when none is due. */
+export function battleOnStroll(roster, key, pool, env) {
+  const duty = roster.duty[key], mon = duty && roster.mons[duty.mon];
+  if (!mon || duty.working || !pool?.length || env.at - (duty.foughtAt ?? -Infinity) < STROLL_BATTLE_GAP_MS) return null;
+  const foe = wildFor(mon, pool, env), ctx = { evolved: [] };
+  const next = edit(roster, (r) => { r.duty[key].foughtAt = env.at; battle(r, r.mons[mon.id], foe, env, ctx); });
+  return { roster: next, evolved: ctx.evolved, foe };
 }
 
 /** How the field draws one of yours. After an evolution the line spans that step, which is what

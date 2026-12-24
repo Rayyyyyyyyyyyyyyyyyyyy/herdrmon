@@ -329,3 +329,16 @@ test("a wild Pokémon in the grass needs no task: a free party member fights, ea
   }
   assert.equal(R.battleInGrass(known, { ...plain, by: "gone" }, envAt()).roster, known);
 });
+
+test("a resting Pokémon's battle on a stroll pays once per five minutes, and never during a task", () => {
+  const env = (at) => ({ ...envAt(at), odds: 0 }), pool = ["zigzagoon"];
+  const working = step(starter(), [actor("a:t1", "working")]), own = step(working, [actor("a:t1", "done")]);
+  assert.equal(R.battleOnStroll(working, "a:t1", pool, env(START)), null);
+  assert.equal(R.battleOnStroll(own, "a:gone", pool, env(START)), null);
+  const first = R.battleOnStroll(own, "a:t1", pool, env(START)), id = own.duty["a:t1"].mon;
+  assert.ok(first.roster.mons[id].exp > own.mons[id].exp && first.foe.species === "zigzagoon");
+  assert.equal(R.battleOnStroll(first.roster, "a:t1", pool, env(START + R.STROLL_BATTLE_GAP_MS - 1)), null);
+  const kept = step(R.readRoster(JSON.parse(JSON.stringify(first.roster))), [actor("a:t1", "idle")], envAt(START + 1000));
+  assert.equal(R.battleOnStroll(kept, "a:t1", pool, env(START + 2000)), null, "a reload doesn't reset the wait");
+  assert.ok(R.battleOnStroll(kept, "a:t1", pool, env(START + R.STROLL_BATTLE_GAP_MS)));
+});

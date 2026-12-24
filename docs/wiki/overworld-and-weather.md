@@ -36,6 +36,9 @@ These core rules govern the overworld and are kept consistent across enhancement
   chance of an encounter, which ends the walk there. The first party member not in the middle of a task fights
   (`wildInGrass()` in `roster.js`), even if it rests with a session. `battleInGrass()` saves the usual EXP and items on
   arrival, the foe always joins `wild`, and the 3.6 s battle only shows it. Eggs and Day Care don't advance.
+- **Battles on a stroll (`startStrollBattle()`):** An idle Pokémon can also meet a wild one where its stroll pauses, on any
+  ground. `battleOnStroll()` (`roster.js`) pays like a task without the 256 steps, at most once per five minutes for each
+  session's Pokémon (`duty.foughtAt`). A species you already caught waits only 1 time in 8, so `wild` isn't flushed.
 - **Townsfolk arrivals (`syncTownsfolkFlies()`, `renderTownspersonFly()`):** Dry shells still use the `1650 ms` Gen 3 Fly sequence; wet shells fade with `water_surfacing` for `480 ms`. Both gate greetings until arrival, or complete immediately with reduced motion. Space switches baseline pre-existing residents.
 
 ## Pokémon, Wild, Crashed KO & Sub-agent Rendering

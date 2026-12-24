@@ -471,3 +471,30 @@ test("walking through grass meets a wild Pokémon: the player stops, a free Pok�
   assert.ok(!f.has("hm-grass-mon") && f.has("hm-a-p"));
   assert.match(world.messageAt(15600).text, /要不要抓/);
 });
+
+test("a strolling Pokémon meets a wild one, fights where it stands, and walks home", () => {
+  const f = fieldFixture(), world = f.make("world"), field = map(), step = Field.STROLL_STEP_MS;
+  f.X.wild = ["zigzagoon"];
+  f.walk(Field.walkSetOf(field));
+  const own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), id = own.team[0];
+  f.state.roster = { ...own, duty: { "a:b": { mon: id, working: false } } };
+  const beside = person("a", { status: "idle", focused: true });
+  const free = person("b", { status: "idle", rollKey: "a:b", monId: id, x: 8, y: 6 });
+  f.state.cast = [beside, free];
+  let begun = null, fights = 0;
+  for (let at = 0; at < 60000; at += step) {
+    f.render(world, at);
+    const on = f.has("hm-b-stroll-wild");
+    if (on && begun == null) {
+      begun = at; fights++;
+      const { at: here, spot } = world.strollFights.get("b");
+      assert.ok(here.x !== 8 || here.y !== 6, "away from home");
+      assert.ok([1, 2].includes(Math.abs(spot.x - here.x) + Math.abs(spot.y - here.y)));
+      assert.ok(f.has("hm-b-p") && f.has("foe-plate") && !f.has("hm-a-stroll-wild"));
+      assert.match(world.messageAt(at).text, /閒晃時遇到了野生的 zigzagoon/);
+    } else if (begun != null && at - begun >= 3600) assert.ok(!on, "over, and not again within five minutes");
+  }
+  assert.equal(fights, 1);
+  assert.ok(f.state.roster.mons[id].exp > own.mons[id].exp);
+  assert.equal(f.state.roster.duty["a:b"].foughtAt, begun);
+});

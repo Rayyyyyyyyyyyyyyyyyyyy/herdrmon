@@ -591,25 +591,39 @@ export function battleSpots(walkSet, { x, y }, blocked = new Set()) {
   return null;
 }
 
-// A stroll: rest at home, up to three tiles out, a pause, and the same way back.
+// A stroll: rest at home, up to three tiles out, a pause long enough for a battle, and the same way back.
 export const STROLL_STEP_MS = 700;
-const STROLL = [0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 3, 2, 1];
+const STROLL = [0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 2, 1];
+
+/** Tiles a Pokémon may use: free, and nearer its own home than any in `homes`, which keeps two of them apart. */
+const territory = (home, { walkSet, homes = [], blocked = new Set() }) => {
+  const far = (p, x, y) => Math.abs(p.x - x) + Math.abs(p.y - y);
+  return (x, y) => walkSet.has(keyOf(x, y)) && !blocked.has(keyOf(x, y)) && homes.every((other) => far(home, x, y) < far(other, x, y));
+};
+
+/** Where a wild Pokémon can jump out at one strolling at `at`: two tiles off if there is room, else one, else null. */
+export function strollFoeSpot(home, at, ground) {
+  const mine = territory(home, ground);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!mine(at.x + dx, at.y + dy)) continue;
+    const n = mine(at.x + 2 * dx, at.y + 2 * dy) ? 2 : 1;
+    return fieldSpot(at.x + n * dx, at.y + n * dy);
+  }
+  return null;
+}
 
 /**
  * Where a resting Pokémon is on its stroll. Worked out from the clock alone, so nothing is stored and
- * every tile follows from the last. It keeps to tiles nearer its own home than any in `homes`, which
- * is what keeps two of them apart. `until` is when it moves next.
+ * every tile follows from the last. `until` is when it moves next; `arrived` is the first step of the pause.
  */
-export function strollAt(address, home, now, { walkSet, homes = [], blocked = new Set() }) {
+export function strollAt(address, home, now, ground) {
   const slot = Math.floor(now / STROLL_STEP_MS) + hash(address) % STROLL.length;
   const round = Math.floor(slot / STROLL.length), at = slot % STROLL.length;
-  const far = (p, x, y) => Math.abs(p.x - x) + Math.abs(p.y - y);
-  const path = [home];
+  const mine = territory(home, ground), path = [home];
   while (path.length < 4) {
     const last = path[path.length - 1];
     const next = CARDINALS.map(([dx, dy]) => ({ x: last.x + dx, y: last.y + dy })).filter(({ x, y }) =>
-      walkSet.has(keyOf(x, y)) && !blocked.has(keyOf(x, y)) && !path.some((p) => p.x === x && p.y === y)
-      && homes.every((other) => far(home, x, y) < far(other, x, y)));
+      mine(x, y) && !path.some((p) => p.x === x && p.y === y));
     if (!next.length) break;
     path.push(next[hash(`${address}:${round}:${path.length}`) % next.length]);
   }
@@ -618,6 +632,6 @@ export function strollAt(address, home, now, { walkSet, homes = [], blocked = ne
   const here = tile(at), before = tile((at + STROLL.length - 1) % STROLL.length);
   let ahead = 1;
   while (at + ahead < STROLL.length && tile(at + ahead) === here) ahead++;
-  return { x: here.x, y: here.y, out: here !== home, moving: here !== before, dx: here.x - before.x,
+  return { x: here.x, y: here.y, out: here !== home, arrived: at === STROLL.indexOf(3), moving: here !== before, dx: here.x - before.x,
     until: (Math.floor(now / STROLL_STEP_MS) + ahead) * STROLL_STEP_MS };
 }

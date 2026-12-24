@@ -28,11 +28,11 @@ import {
 } from "./evolution.js";
 import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.js";
 import { monLabel } from "./editions/pokedex.js";
-import { battleInGrass, cancelMonEvolution, midTask, partnerOfMon, wildInGrass } from "./roster.js";
+import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, wildInGrass } from "./roster.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, strollAt } from "./field.js";
+import { battleSpots, bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, strollAt, strollFoeSpot } from "./field.js";
 import { fieldMapOf, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -57,6 +57,7 @@ let greetingStorageFailed = false;
 
 const GRASS_ODDS = 9;      // Emerald: a rate of 20 in tall grass is 1 step in 9
 const GRASS_BATTLE_MS = 3600;
+const foeLabel = (foe) => `野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} Lv ${foe.level}`;
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx?.stop_propagation?.();
 const faceX = (ax, bx, fallbackX = ax) => (bx > ax ? "right" : bx < ax ? "left" : (fallbackX > ax ? "right" : "left"));
@@ -189,6 +190,7 @@ export default class World {
     this.hasWorkingShell = false;
     this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight? }
     this.strollUntil = Infinity;
+    this.strollFights = new Map(); // address -> { foe, at, spot, until }
     this.hasDotsEmote = false;
     this.selectedSub = null; // { parent, address }
     this.demoSelectedAddr = null;
@@ -1372,12 +1374,33 @@ export default class World {
     if (!mon || midTask(own, mon.id)) return;
     const { roster: next, evolved } = battleInGrass(own, met, { at: now, hour: new Date(now).getHours(), rand16 });
     saveRoster(next, evolved, now);
-    const until = now + GRASS_BATTLE_MS, foe = { ...met.foe, label: `野生的 ${monLabel(met.foe.species)}${met.foe.shiny ? " ★" : ""} Lv ${met.foe.level}` };
+    const until = now + GRASS_BATTLE_MS, foe = { ...met.foe, label: foeLabel(met.foe) };
     walkTo.fight = { mon, foe, spots: met.spots, until };
     walkTo.face = this.player.face = this.player.endFace = faceToward(walkTo.x, walkTo.y, met.spots.mon.x, met.spots.mon.y);
     this.say(`${foe.label} 跳出來了！去吧，${monLabel(mon.species)}！`, now, { until });
-    this.say(next.log.filter(({ n }) => n > own.logged).slice(-3).map(({ text }) => text).join("\n"), until);
+    this.sayOutcome(own, next, until);
     cx.timer.after(GRASS_BATTLE_MS, (c) => c.notify());
+  }
+
+  sayOutcome(before, after, at) {
+    const news = after.log.filter(({ n }) => n > before.logged).slice(-3);
+    if (news.length) this.say(news.map(({ text }) => text).join("\n"), at);
+  }
+
+  /** A strolling Pokémon may meet a wild one where it pauses. Saved at once; the view then plays it. */
+  startStrollBattle(p, home, stroll, ground, now, cx) {
+    const spot = strollFoeSpot(home, stroll, ground), own = roster();
+    const met = spot && battleOnStroll(own, p.rollKey, this.X.wild,
+      { at: now, hour: new Date(now).getHours(), rand16, odds: shinyOdds(), ball: p.modelBall });
+    if (!met) return null;
+    saveRoster(met.roster, met.evolved, now);
+    const until = now + GRASS_BATTLE_MS, foe = { ...met.foe, label: foeLabel(met.foe) };
+    const fight = { foe, spot, at: { x: stroll.x, y: stroll.y }, until };
+    this.strollFights.set(p.address, fight);
+    this.say(`${upper(p.displaySpecies ?? p.species)} 閒晃時遇到了${foe.label}！`, now, { until });
+    this.sayOutcome(own, met.roster, until);
+    cx.timer.after(GRASS_BATTLE_MS, (c) => c.notify());
+    return fight;
   }
 
   renderGrassBattle({ mon, foe, spots }, anim, look) {
@@ -1814,14 +1837,28 @@ export default class World {
     }
     const fight = walkTo?.fight && now < walkTo.fight.until ? walkTo.fight : null;
     this.strollUntil = Infinity;
-    if (fxOn && !frame) {
-      const homes = Object.values(spots), blocked = new Set([...entityTiles, ...(walkTo ? [walkTo, ...Object.values(fight?.spots ?? {})].map(({ x, y }) => `${x},${y}`) : [])]);
+    const strollBattles = [];
+    if (!fxOn || frame) this.strollFights.clear();
+    else {
+      const homes = Object.values(spots), blocked = new Set([...entityTiles, ...[walkTo ?? targetSpot?.trainerSpot, ...Object.values(fight?.spots ?? {})].filter(Boolean).map(({ x, y }) => `${x},${y}`)]);
       for (const p of list) {
         const home = spots[p.address];
         // The Pokémon you stand beside waits with you; it strolls once you walk off.
-        if (p.kind !== "agent" || p.status !== "idle" || p.subs?.length || p.evoDisplay || home.terrain === "water"
+        const fought = this.strollFights.get(p.address);
+        this.strollFights.delete(p.address);
+        if (p.kind !== "agent" || p.status !== "idle" || p.subs?.length || home.terrain === "water"
           || (p.address === target?.address && !walkTo) || interactingVisible.has(p.address) || ballHiddenAddrs.has(p.address)) continue;
-        const stroll = strollAt(p.address, home, now, { walkSet, homes: homes.filter((other) => other !== home), blocked });
+        const ground = { walkSet, homes: homes.filter((other) => other !== home), blocked };
+        // A battle that makes it evolve plays to its end first.
+        let going = fought && now < fought.until ? fought : null;
+        if (!going && p.evoDisplay) continue;
+        const stroll = strollAt(p.address, home, now, ground);
+        if (going) this.strollFights.set(p.address, going);
+        else if (stroll.out && stroll.arrived && p.monId && fight?.mon.id !== p.monId) going = this.startStrollBattle(p, home, stroll, ground, now, cx);
+        if (going) {
+          Object.assign(stroll, going.at, { out: true, moving: true, dx: going.spot.x - going.at.x });
+          strollBattles.push({ kind: "stroll-battle", y: going.at.y, p, fight: going });
+        }
         this.strollUntil = Math.min(this.strollUntil, stroll.until);
         drawSpots[p.address] = { ...drawSpots[p.address], x: stroll.x, y: stroll.y, stroll };
       }
@@ -1936,11 +1973,12 @@ export default class World {
     if (playerState && target && playerState.mode !== "fly" && !frame?.playerHidden) {
       drawList.push({ kind: "player", y: playerState.y, p: target, ps: greetFace ? { ...playerState, face: greetFace } : playerState, look });
     }
+    drawList.push(...strollBattles);
     if (fight) drawList.push({ kind: "grass-battle", y: fight.spots.mon.y, fight });
     for (const fx of this.ballState.fx.values()) drawList.push({ kind: "ball-fx", y: fx.spot.y, fx });
     drawList.sort((a, b) => a.y - b.y);
     const emotes = drawList.flatMap(({ kind, p }) => {
-      if (kind !== "shell" && kind !== "agent") return [];
+      if (kind !== "shell" && kind !== "agent") return []; // battles carry a `p` too
       if (flyingInAddrs.has(p.address)) return [];
       const snapshot = this.snapshotActorDialogue(p);
       if (!overworldOnly) snapshot.shellRun = null;
@@ -1966,6 +2004,9 @@ export default class World {
         : item.kind === "scene-actor"
           ? this.renderSceneActor(scenePartner(item.sceneActor)
             ? { ...item.sceneActor, person: showPartner(item.sceneActor.person) } : item.sceneActor, anim)
+          : item.kind === "stroll-battle" ? div().absolute().left(0).top(0)
+            .children(this.renderWildAttack(item.p, item.fight.at, item.fight.spot, anim, `hm-${item.p.address}-stroll`, null, item.fight.foe))
+            .child(foePlate(item.fight.foe.label, item.fight.at, item.fight.spot, T))
           : item.kind === "grass-battle" ? this.renderGrassBattle(item.fight, anim, look)
           : item.kind === "ball-fx"
             ? renderBallFx(X, item.fx, now, "hm")

@@ -203,7 +203,7 @@ const battleOn = (f, seen, ms = 100) => {
 test("a Gym battle is played turn by turn, saved once decided, shown the way the game does, and can be skipped", () => {
   const f = fixture({ own: strong(60), animate: true });
   f.click("hm-mon-tab-gym");
-  assert.match(f.text(), /徽章 0 \/ 8.*杜娟 卡那茲市 · 第 1 枚徽章.*要先打贏 杜娟.*米可利 彩幽市 · 冠軍/);
+  assert.match(f.text(), /徽章 0 \/ 8.*杜娟 卡那茲市 · 第 1 枚徽章.*要先打贏 杜娟.*米可利 彩悠市 · 冠軍/);
   assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
   f.click("hm-mon-challenge-roxanne");
   assert.match(f.text(), /館主 杜娟 要求對戰！/);

@@ -3841,7 +3841,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   assert.equal(fieldMapOf({ towns, locations, art }, oldale, "gym").key, "route103", "only roads can be walked to");
   assert.deepEqual([0, 1, 2].map((roll) => SceneRoads.randomRoad({ towns, art }, "route103", roll)), ["route101", "route101", "route101"]);
   assert.equal(SceneRoads.randomRoad({ towns, art: { locations: { route103: {} } } }, "route103", 0), null);
-  assert.deepEqual(fieldMapOf({ towns, locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古辰鎮", map: art.towns.oldale });
+  assert.deepEqual(fieldMapOf({ towns, locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古玫鎮", map: art.towns.oldale });
   for (const key of arenas) {
     const zones = locations.find((location) => location.key === key).scene.zones;
     assert.deepEqual(Object.keys(zones).sort(), ["focused", "neutral", "opposing", "player"], key);

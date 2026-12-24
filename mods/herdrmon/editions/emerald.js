@@ -19,13 +19,13 @@ export default {
   // The field shows `route`, the wild road beside the town; the town map is the fallback.
   towns: [
     { key: "littleroot", name: "未白鎮", layout: "LAYOUT_LITTLEROOT_TOWN", route: "route101" },
-    { key: "oldale", name: "古辰鎮", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
+    { key: "oldale", name: "古玫鎮", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
     { key: "petalburg", name: "橙華市", layout: "LAYOUT_PETALBURG_CITY", route: "route102", leader: "norman" },
     { key: "rustboro", name: "卡那茲市", layout: "LAYOUT_RUSTBORO_CITY", route: "route116", leader: "roxanne" },
     { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route104", leader: "brawly" },
     { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route110" },
     { key: "mauville", name: "紫堇市", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
-    { key: "verdanturf", name: "綠蔭鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
+    { key: "verdanturf", name: "綠茵鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
     { key: "fallarbor", name: "秋葉鎮", layout: "LAYOUT_FALLARBOR_TOWN", route: "route113" },
     { key: "lavaridge", name: "釜炎鎮", layout: "LAYOUT_LAVARIDGE_TOWN", route: "route112", leader: "flannery" },
     { key: "fortree", name: "茵鬱市", layout: "LAYOUT_FORTREE_CITY", route: "route120", leader: "winona" },

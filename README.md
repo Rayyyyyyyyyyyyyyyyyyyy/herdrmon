@@ -113,6 +113,9 @@ node tools/install.mjs --music <audio> --tracks <timestamps.txt>  # any file + "
 node tools/install.mjs --music <folder/>                          # one file per track ("001 Title Screen.mp3")
 ```
 
+`--music game` takes about two and a half minutes and 200 MB. macOS has what it needs; on Windows and Linux
+install [`ffmpeg`](https://ffmpeg.org/download.html) first. Turn on **音效** in Herdrmon settings to hear the effects.
+
 The built-in tracklist matches [this Emerald soundtrack video](https://www.youtube.com/watch?v=iLd1OoCQNLs).
 Installing through an agent? It offers to fetch it for you once the layout works (with
 `yt-dlp` and `ffmpeg`, asking before installing either), as described in the

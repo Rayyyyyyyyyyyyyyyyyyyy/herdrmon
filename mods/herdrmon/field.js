@@ -567,3 +567,46 @@ export function placePastures(list, map, seed = "", { demo = false, pinned = new
   }
   return pages.length ? pages : [placeCast([], map, `${seed}:0`, { strict: true, demo })];
 }
+
+// ---- walking around -----------------------------------------------------------------------------
+
+/** The walkable, free tile closest to a point on the map, or null. */
+export function nearestWalkable(map, x, y, blocked = new Set()) {
+  let best = null, dist = Infinity;
+  for (const [tx, ty] of map.walk) {
+    const d = Math.hypot(tx - x, ty - y);
+    if (d < dist && !blocked.has(keyOf(tx, ty))) { best = { x: tx, y: ty }; dist = d; }
+  }
+  return best;
+}
+
+// A stroll: rest at home, up to three tiles out, a pause, and the same way back.
+export const STROLL_STEP_MS = 700;
+const STROLL = [0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 3, 2, 1];
+
+/**
+ * Where a resting Pokémon is on its stroll. Worked out from the clock alone, so nothing is stored and
+ * every tile follows from the last. It keeps to tiles nearer its own home than any in `homes`, which
+ * is what keeps two of them apart. `until` is when it moves next.
+ */
+export function strollAt(address, home, now, { walkSet, homes = [], blocked = new Set() }) {
+  const slot = Math.floor(now / STROLL_STEP_MS) + hash(address) % STROLL.length;
+  const round = Math.floor(slot / STROLL.length), at = slot % STROLL.length;
+  const far = (p, x, y) => Math.abs(p.x - x) + Math.abs(p.y - y);
+  const path = [home];
+  while (path.length < 4) {
+    const last = path[path.length - 1];
+    const next = CARDINALS.map(([dx, dy]) => ({ x: last.x + dx, y: last.y + dy })).filter(({ x, y }) =>
+      walkSet.has(keyOf(x, y)) && !blocked.has(keyOf(x, y)) && !path.some((p) => p.x === x && p.y === y)
+      && homes.every((other) => far(home, x, y) < far(other, x, y)));
+    if (!next.length) break;
+    path.push(next[hash(`${address}:${round}:${path.length}`) % next.length]);
+  }
+  if (path.length === 1) return { x: home.x, y: home.y, out: false, moving: false, dx: 0, until: Infinity };
+  const tile = (i) => path[Math.min(STROLL[i], path.length - 1)];
+  const here = tile(at), before = tile((at + STROLL.length - 1) % STROLL.length);
+  let ahead = 1;
+  while (at + ahead < STROLL.length && tile(at + ahead) === here) ahead++;
+  return { x: here.x, y: here.y, out: here !== home, moving: here !== before, dx: here.x - before.x,
+    until: (Math.floor(now / STROLL_STEP_MS) + ahead) * STROLL_STEP_MS };
+}

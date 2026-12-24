@@ -56,9 +56,10 @@ function fieldFixture({ demo = false, check = false } = {}) {
   ballFrame: { w: 16, h: 16, closed: 0, half: 1, open: 2 } } };
   const cx = { notify: noop, stop_propagation: noop, spawn: noop, focus_handle: () => ({}),
     timer: { after: (ms, fn) => { after.push({ ms, fn }); return { cancel: noop }; }, every: noop } };
+  let walkSet = new Set();
   const spots = (people) => ({ out: Object.fromEntries(people.map((p, i) => [p.address, {
     x: p.x ?? 2 + i * 3, y: p.y ?? 7, trainerSpot: { x: 2 + i * 3, y: 8 },
-    subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet: new Set(), entityTiles: new Set() });
+    subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set() });
   const globals = {
     ...Balls, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
@@ -82,7 +83,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     cast: () => state.cast, placeCast: spots, placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
     demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0] }), demoTown: () => X.towns[0],
     ROLLS_KEY: "rolls", readRolls: noop, shinyOdds: () => 0, colorway: () => ({ key: "green" }),
-    normalizeDemoScene: noop, SOOTOPOLIS_DEMO_KEY: "sootopolis", Date: { now: () => state.now },
+    normalizeDemoScene: noop, run: noop, SOOTOPOLIS_DEMO_KEY: "sootopolis", Date: { now: () => state.now },
   };
   const kit = source("kit");
   globals.renderBallFx = runInNewContext(kit.slice(kit.indexOf("export function silhouette"), kit.indexOf("/** Render declarative type attack"))
@@ -100,7 +101,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     return view;
   };
   let nodes = [];
-  return { state, sharedState, cx, make, render(view, at = state.now) {
+  return { state, sharedState, cx, make, walk(set) { walkSet = set; }, render(view, at = state.now) {
     state.now = at;
     nodes = flatten(view.render(cx));
   }, id: (id) => nodes.find((n) => n.props.id === id), paint: (color) => nodes.some((n) => n.props.bg === color),
@@ -381,3 +382,56 @@ test("Arena pagination works without motion, marks real crossing edges, and expi
   assert.equal(world.sceneResolved.id, "town");
   assert.ok(!f.has("hm-arena-pages") && !f.has("hm-ix-link-0") && f.has("hm-a-p"));
 });
+
+test("resting Pokémon stroll one free tile at a time, apart from each other, and come home", () => {
+  const field = map(), walkSet = Field.walkSetOf(field), homes = [{ x: 5, y: 5 }, { x: 7, y: 5 }, { x: 5, y: 7 }];
+  const blocked = new Set(["4,5"]), addresses = ["a", "b", "c"], seen = new Set();
+  let last = null;
+  for (let step = 0; step < 600; step++) {
+    const now = step * Field.STROLL_STEP_MS;
+    const at = homes.map((home, i) => Field.strollAt(addresses[i], home, now, { walkSet, blocked, homes: homes.filter((h) => h !== home) }));
+    const keys = at.map(({ x, y }) => `${x},${y}`);
+    assert.equal(new Set(keys).size, 3, "never on one tile");
+    for (const [i, { x, y, moving, out, until }] of at.entries()) {
+      assert.ok(walkSet.has(keys[i]) && !blocked.has(keys[i]) && until > now);
+      assert.equal(out, x !== homes[i].x || y !== homes[i].y);
+      if (last) assert.equal(Math.abs(x - last[i].x) + Math.abs(y - last[i].y), moving ? 1 : 0, "one step at a time");
+      if (out) seen.add(i);
+    }
+    last = at;
+  }
+  assert.equal(seen.size, 3);
+  assert.equal(Field.strollAt("a", { x: 0, y: 0 }, 0, { walkSet: new Set(["0,0"]) }).until, Infinity, "nowhere to go: no timer");
+  assert.deepEqual(Field.nearestWalkable(field, 30, 5), { x: 11, y: 5 });
+  assert.deepEqual(Field.nearestWalkable(field, 5.1, 5, new Set(["5,5"])), { x: 6, y: 5 });
+});
+
+test("a press on the ground sends the player there; the Pokémon left behind strolls until you return", () => {
+  const f = fieldFixture(), world = f.make("world");
+  delete world.syncPlayer; // the real traveler
+  const walkSet = Field.walkSetOf(map());
+  f.walk(walkSet);
+  const a = person("a", { status: "idle", focused: true }), press = (x, y) => f.id("hm-map").props.on_mouse_down(
+    { local_position: { x: (x + 0.5) * 10, y: (y + 0.5) * 10 }, bounds: { width: 120, height: 120 } }, f.cx);
+  f.state.cast = [a];
+  f.render(world, 0);
+  const home = () => f.id("hm-a-p").props.left;
+  const start = home();
+  for (let at = 0; at < 20000; at += Field.STROLL_STEP_MS) { f.render(world, at); assert.equal(home(), start, "stays beside you"); }
+  press(10, 2);
+  f.render(world, 20000);
+  assert.equal(world.player.mode, "run");
+  let moved = false;
+  for (let at = 20100; at < 40000; at += Field.STROLL_STEP_MS) { f.render(world, at); moved ||= home() !== start; }
+  assert.deepEqual([world.player.x, world.player.y, world.player.mode], [10, 2, "idle"]);
+  assert.ok(moved, "strolls while you are away");
+  world.onActorClick(a, f.cx, false);
+  f.render(world, 40000);
+  f.render(world, 60000);
+  assert.deepEqual([world.player.x, world.player.y, home()], [2, 8, start], "a click on it calls you back");
+  press(10, 2);
+  f.state.cast = [{ ...a, focused: false }, person("b", { status: "idle", focused: true })];
+  f.render(world, 60100);
+  assert.equal(world.walkTo, null, "switching agents calls the player too");
+});
+

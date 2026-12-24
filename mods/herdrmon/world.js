@@ -32,7 +32,7 @@ import { cancelMonEvolution } from "./roster.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, placeCast } from "./field.js";
+import { bfsPath, evolutionAnchor, faceToward, fieldPresentation, nearestWalkable, placeCast, strollAt } from "./field.js";
 import { fieldMapOf, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -55,6 +55,7 @@ const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
 
+const stop = (_e, cx) => cx?.stop_propagation?.();
 const faceX = (ax, bx, fallbackX = ax) => (bx > ax ? "right" : bx < ax ? "left" : (fallbackX > ax ? "right" : "left"));
 const monFaceAt = (p, s, player, encounters) => {
   const trainer = encounters && s.encounterActive ? (s.battleTrainerSpot ?? s.trainerSpot) : s.trainerSpot;
@@ -183,6 +184,8 @@ export default class World {
     this.prevShell = {}; // address -> { status, focused }
     this.shellOutcome = {}; // address -> { kind: "success" | "failure", at, fromSentAt, autoClearAt }
     this.hasWorkingShell = false;
+    this.walkTo = null;  // where the player was sent by a click: { spaceId, mapKey, address, x, y, face }
+    this.strollUntil = Infinity;
     this.hasDotsEmote = false;
     this.selectedSub = null; // { parent, address }
     this.demoSelectedAddr = null;
@@ -347,6 +350,7 @@ export default class World {
 
   focusEntity(p, cx) {
     cx?.stop_propagation?.();
+    this.walkTo = null;
     if (this.demo || checking()) return;
     run(p.kind === "agent" ? "agent.focus" : "pane.focus", p.kind === "agent" ? { terminal: p.address } : { pane: p.pane });
   }
@@ -544,6 +548,7 @@ export default class World {
     if (!scope || scope.frame || (scope.split && !this.demo)) return this.focusEntity(p, cx);
     cx?.stop_propagation?.();
     if (facing) return this.openTalk(p, { cx, focus: true });
+    this.walkTo = null;
 
     // Snapshot before terminal focus can acknowledge the prompt or clear a shell outcome.
     const snapshot = this.snapshotActorDialogue(p), now = Date.now();
@@ -905,7 +910,8 @@ export default class World {
     const movementDelay = anim && moving && !preview ? ballTickDelay(this.ballState, now, 33) : Infinity;
     const evolutionDelay = !this.sootopolisDemo && (anim || preview?.reduced)
       ? evoNextDelay(this.evoPeople, now) ?? Infinity : Infinity;
-    const delay = Math.min(movementDelay, evolutionDelay);
+    const strollDelay = anim && !preview ? Math.max(33, this.strollUntil - now) : Infinity;
+    const delay = Math.min(movementDelay, evolutionDelay, strollDelay);
     if (Number.isFinite(delay) && this.animTimer?.at >= now && this.animTimer.at <= now + delay) return;
     this.animTimer?.timer?.cancel?.();
     this.animTimer = null;
@@ -1323,6 +1329,24 @@ export default class World {
     return this.playerPos(now);
   }
 
+  /** A press on open ground sends the player there. Sprites stop their own presses first. */
+  walkPlayer({ local_position: at, bounds }, { spaceId, mapKey, town, walkSet, entityTiles, target }, cx) {
+    if (!at || !(bounds?.width > 0) || !this.player || this.player.mode === "fly") return;
+    // The map's drawn width gives the tile size at any interface zoom.
+    const tile = bounds.width / town.w;
+    const to = nearestWalkable(town, at.x / tile - 0.5, at.y / tile - 0.5, entityTiles);
+    if (!to) return;
+    const x = Math.round(this.player.x), y = Math.round(this.player.y);
+    const path = bfsPath(walkSet, x, y, to.x, to.y, entityTiles) ?? bfsPath(walkSet, x, y, to.x, to.y);
+    const [px, py] = path?.at(-2) ?? [x, y];
+    this.greet.pending = null;
+    this.talkIntent = null;
+    this.closeDialogue(null, { now: Date.now() });
+    this.selectedSub = null;
+    this.walkTo = { spaceId, mapKey, address: target.address, ...to, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) };
+    cx?.notify?.();
+  }
+
   playerPos(now) {
     const p = this.player;
     if (!p) return null;
@@ -1680,7 +1704,7 @@ export default class World {
     const drawSpots = stagger.size && !frame ? Object.fromEntries(list.map((p) => {
       const spot = shifted(p.address, spots[p.address]);
       return [p.address, { ...spot, subSpots: spot.subSpots?.map((s, i) => shifted(p.subs[i]?.address, s)) }];
-    })) : spots;
+    })) : { ...spots };
     if (frame) frame.actors = frame.actors.map((actor) => {
       const face = interactionFaces.get(actor.person?.address);
       return face && (actor.type !== "walker" || frame.id === "arena")
@@ -1716,6 +1740,9 @@ export default class World {
         || target.subs?.some((sub, i) => subBattle(sub, rawTargetSpot, i, interactingVisible)))
       ? { ...rawTargetSpot, trainerSpot: rawTargetSpot.battleTrainerSpot ?? rawTargetSpot.trainerSpot }
       : rawTargetSpot;
+    // Another agent, map or scene calls the player back.
+    if (this.walkTo && (frame || this.walkTo.spaceId !== spaceId || this.walkTo.mapKey !== mapKey || this.walkTo.address !== target?.address)) this.walkTo = null;
+    const walkTo = targetSpot ? this.walkTo : null;
     const playerState = this.syncPlayer(
       spaceId,
       mapKey,
@@ -1723,13 +1750,13 @@ export default class World {
       walkSet,
       entityTiles,
       target,
-      targetSpot,
+      walkTo ? { ...targetSpot, trainerSpot: walkTo } : targetSpot,
       anim,
       now,
       cx,
       {
         entrance: scenePlan?.entrance ?? town.scene?.anchors?.entrance ?? null,
-        endFace: frame?.player?.face ?? null,
+        endFace: frame?.player?.face ?? walkTo?.face ?? null,
         terrain: frame?.player?.terrain,
         hidden: !!frame?.playerHidden,
       },
@@ -1738,6 +1765,19 @@ export default class World {
       ? []
       : this.syncTownsfolkFlies(`${spaceId}:${mapKey}`, list, spots, rayAnim, now, cx);
     const groundedPlayer = playerState && playerState.mode !== "fly" ? playerState : null;
+    this.strollUntil = Infinity;
+    if (fxOn && !frame) {
+      const homes = Object.values(spots), blocked = new Set([...entityTiles, ...(walkTo ? [`${walkTo.x},${walkTo.y}`] : [])]);
+      for (const p of list) {
+        const home = spots[p.address];
+        // The Pokémon you stand beside waits with you; it strolls once you walk off.
+        if (p.kind !== "agent" || p.status !== "idle" || p.subs?.length || p.evoDisplay || home.terrain === "water"
+          || (p.address === target?.address && !walkTo) || interactingVisible.has(p.address) || ballHiddenAddrs.has(p.address)) continue;
+        const stroll = strollAt(p.address, home, now, { walkSet, homes: homes.filter((other) => other !== home), blocked });
+        this.strollUntil = Math.min(this.strollUntil, stroll.until);
+        drawSpots[p.address] = { ...drawSpots[p.address], x: stroll.x, y: stroll.y, stroll };
+      }
+    }
     // Lock the actual draw geometry, including Surf offsets and staged facings, for recall.
     if (fxOn) for (const actor of this.placedBallActors(regionList, frame, drawSpots, groundedPlayer, allowEncounters, interactionFaces, interactingVisible)) {
       const tracked = this.ballState.prev.get(actor.id);
@@ -1751,7 +1791,7 @@ export default class World {
     this.syncEvolutionActors({ regionList, list, spots, frame, arriving: ballHiddenAddrs, animated: rayAnim });
     const showPartner = (p) => !rayAnim || (p.evoDisplay && this.evoSkipped.get(p.address) === p.evoDisplay.token) ? worldPartner(p) : p;
     this.ensureAnimTicker(cx);
-    const facing = !!(target && playerState?.mode === "idle" && !frame && !flyingInAddrs.has(target.address)
+    const facing = !!(target && playerState?.mode === "idle" && !frame && !walkTo && !flyingInAddrs.has(target.address)
       && playerState.face === faceToward(playerState.x, playerState.y, targetSpot.x, targetSpot.y));
 
     // Camera: on the focused person (or target), else the middle of the town; never past the map's edge.
@@ -1759,7 +1799,7 @@ export default class World {
     const [ox, oy, tw, th] = town.town;
     const at = frame && playerState?.mode === "run" ? playerState
       : frame?.cameraTile
-      ?? (this.demo && !this.demoSelectedAddr ? { x: 33, y: 20 } : (me && spots[me.address]) ? spots[me.address] : { x: ox + tw / 2, y: oy + th / 2 });
+      ?? walkTo ?? (this.demo && !this.demoSelectedAddr ? { x: 33, y: 20 } : (me && spots[me.address]) ? spots[me.address] : { x: ox + tw / 2, y: oy + th / 2 });
     const camX = mw <= vw ? Math.round((mw - vw) / 2) : Math.round(Math.max(0, Math.min(mw - vw, at.x * T - vw / 2)));
     const camY = mh <= vh ? Math.round((mh - vh) / 2) : Math.round(Math.max(0, Math.min(mh - vh, at.y * T - vh / 2)));
     if (this.demo && !frame) {
@@ -1843,7 +1883,7 @@ export default class World {
         .map((sceneActor) => ({ kind: "scene-actor", y: sceneActor.anchor.y, sceneActor }))
       : list
         .filter((p) => p.kind !== "shell" || p.ko || !townsfolkArriving.has(p.address))
-        .map((p) => ({ kind: p.kind, y: spots[p.address].y, p }));
+        .map((p) => ({ kind: p.kind, y: drawSpots[p.address].y, p }));
     if (playerState && target && playerState.mode !== "fly" && !frame?.playerHidden) {
       drawList.push({ kind: "player", y: playerState.y, p: target, ps: greetFace ? { ...playerState, face: greetFace } : playerState, look });
     }
@@ -1855,6 +1895,7 @@ export default class World {
       const snapshot = this.snapshotActorDialogue(p);
       if (!overworldOnly) snapshot.shellRun = null;
       const mood = emoteFor(snapshot, overworldOnly);
+      if (mood === "zzz" && drawSpots[p.address]?.stroll?.out) return []; // awake while it walks
       return mood ? [{ p, mood }] : [];
     });
     this.hasDotsEmote = emotes.some(({ mood }) => mood === "dots");
@@ -1865,7 +1906,9 @@ export default class World {
     const alreadyAlerting = new Set(emotes.filter(({ mood }) => mood === "exclamation").map(({ p }) => p.address));
     const ixCues = this.syncInteractionCues(ixDrawn, membership, links, alreadyAlerting, now, cx);
 
+    const walkable = playerState && target && targetSpot && !frame && !this.demo;
     const mapEl = div().id("hm-map").absolute().left(-camX).top(-camY).w(mw).h(mh)
+      .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, entityTiles, target }, c)))
       .child(image(`${X.dir}/${town.file}`).absolute().left(0).top(0).w(mw).h(mh))
       .children(this.renderInteractionLinks(links, ixDrawn))
       .children(drawList.map((item) => item.kind === "player"
@@ -2208,7 +2251,7 @@ export default class World {
     const { w: sw, h: sh } = walkerSize(X, key);
     const left = Math.round(ps.x * T + (T - sw) / 2);
     const top = Math.round((ps.y + 1) * T - sh);
-    return div().id("hm-player").absolute().left(left).top(top).cursor_pointer().on_click(focus)
+    return div().id("hm-player").absolute().left(left).top(top).cursor_pointer().on_mouse_down("left", stop).on_click(focus)
       .child(walker(X, key, ps.face, anim && running, `hm-player-w-${key}`, D, { period: 240, shoeKey }));
   }
 
@@ -2499,7 +2542,7 @@ export default class World {
         : "down");
       const sr = (this.demo || !this.dialogueContext.split) ? this.shellState[p.address] : null;
       const shellWorking = working || !!(sr && !sr.finished && !sr.dismissed);
-      if (!townspersonFlying) out.push(div().id(`${id}-t`).absolute().left(left).top(top).cursor_pointer().on_click(talk)
+      if (!townspersonFlying) out.push(div().id(`${id}-t`).absolute().left(left).top(top).cursor_pointer().on_mouse_down("left", stop).on_click(talk)
         .child(walker(X, key, face, anim && shellWorking, `${id}-w`))
         .when(wet, (e) => e.child(waterRipple(X, `${id}-ripple`, anim).absolute().left(0).bottom(-3 * D))));
       const sparkle = X.art.effects.sparkle;
@@ -2511,7 +2554,7 @@ export default class World {
         const kx = s.koSpot.x * T + (T - 32 * D) / 2;
         const ky = (s.koSpot.y + 1) * T - 32 * D + 4 + 4 * D;
         const koFace = faceX(s.koSpot.x, s.x);
-        const koEl = div().id(`${id}-ko`).absolute().left(kx).top(ky).cursor_pointer().on_click(talk)
+        const koEl = div().id(`${id}-ko`).absolute().left(kx).top(ky).cursor_pointer().on_mouse_down("left", stop).on_click(talk)
           .child(fieldPartner(X, p.ko, s.koSpot, koFace, { id: `${id}-koi`, anim, look }));
         out.push(anim ? koEl.loop("opacity", { from: 0.45, to: 0.78, period: 1100 }) : koEl.opacity(0.65));
         out.push(div().id(`${id}-kost`).absolute().left(kx + 16 * D).top(ky - 2 * D).children(koStars(`${id}-kost-i`, anim, 1.3)));
@@ -2528,13 +2571,14 @@ export default class World {
     const evolving = anim && evolutionIsStationary(p.evoDisplay);
     const wildActive = allowEncounters && !evolving && ownBattle(p, s, interactingVisible);
     const click = p.evolving ? (_e, cx) => this.focusEvolution(p, cx) : talk;
-    const monFace = interactionFaces.get(p.address) ?? monFaceAt(p, s, playerPos, !evolving && allowEncounters);
+    const { stroll } = s, glide = (el) => anim && !evolving && p.status === "idle" ? el.transition("left", { duration: 600, easing: "linear" }).transition("top", { duration: 600, easing: "linear" }) : el;
+    const monFace = interactionFaces.get(p.address) ?? (stroll?.dx ? (stroll.dx > 0 ? "right" : "left") : null) ?? monFaceAt(p, s, playerPos, !evolving && allowEncounters);
     const { left: px, top: py } = fieldSpriteBox(s, { tile: T, scale: D, presentation: fieldPresentation(p, s) });
-    if (!ballHidden) out.push(div().id(`${id}-p`).absolute().left(px).top(py).cursor_pointer().on_click(click)
-      .child(fieldPartner(X, p, s, monFace, { id: `${id}-pi`, anim, evolving, hop: shouldHop(p, anim), look })));
+    if (!ballHidden) out.push(glide(div().id(`${id}-p`).absolute().left(px).top(py)).cursor_pointer().on_mouse_down("left", stop).on_click(click)
+      .child(fieldPartner(X, p, s, monFace, { id: `${id}-pi`, anim, evolving, hop: !!stroll?.moving || shouldHop(p, anim), look })));
     if (p.shiny && !ballHidden && !evolving) {
       const sp = shinySparkle(X, `${id}-psp`, anim);
-      if (sp) out.push(div().absolute().left(px - 2).top(py).child(sp));
+      if (sp) out.push(glide(div().id(`${id}-psp-at`).absolute().left(px - 2).top(py)).child(sp));
     }
     if (wildActive) {
       out.push(...this.renderWildAttack(p, s, s.wildSpot, anim, id, encounters));

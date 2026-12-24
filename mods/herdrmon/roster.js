@@ -2,7 +2,7 @@
 // Pokédex. Sessions and sub-agents only borrow them: `duty` says who is out for which actor.
 // Pure functions over one JSON value, shared("herdrmon.trainer"); every edit returns a new value.
 // Bar runs settle(); dialogs run the player's own edits. Host calls live in the callers.
-import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, foeLevel, gainExp, growthOf, hatch, makeEgg, makeMon, trainEvs, undoEvolution, wildForm, MAX_LEVEL, expAt } from "./growth.js";
+import { befriend, addEvs, battleExp, catches, compatibility, evolutionOf, evolve, foeLevel, gainExp, growthOf, hatch, learnable, makeEgg, makeMon, trainEvs, undoEvolution, wildForm, MAX_LEVEL, expAt } from "./growth.js";
 import { POKEDEX, monLabel, monTypes } from "./editions/pokedex.js";
 import { LEADERS } from "./editions/battle-data.js";
 
@@ -433,6 +433,13 @@ export const decideMove = (roster, id, slot) => edit(roster, (r) => {
   if (!mon?.learn.length) return false;
   const move = mon.learn.shift();
   if (slot != null) mon.moves[slot] = move;
+});
+/** Know `move` instead of the one in `slot`, or in the first free slot. Free, and it can always go back. */
+export const setMove = (roster, id, slot, move) => edit(roster, (r) => {
+  const mon = r.mons[id];
+  if (!mon || mon.egg || mon.learn.length || !(slot >= 0 && slot <= Math.min(mon.moves.length, 3))) return false;
+  if (!Object.values(learnable(mon)).flat().includes(move)) return false;
+  mon.moves[slot] = move;
 });
 
 export const gain = (r, items) => { for (const [key, n] of Object.entries(items)) r.items[key] = (r.items[key] ?? 0) + n; };

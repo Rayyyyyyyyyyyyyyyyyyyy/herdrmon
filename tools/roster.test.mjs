@@ -23,6 +23,27 @@ const step = (roster, actors, env = envAt()) => R.settle(roster, actors, env).ro
 /** One finished task for each key. */
 const finish = (roster, actors, env) => step(step(roster, actors.map((a) => ({ ...a, status: "working" })), env), actors.map((a) => ({ ...a, status: "done" })), env);
 
+test("a move can be changed for any of its level, its earlier forms or its machines, and back, for free", () => {
+  const id = (move) => MOVES.indexOf(move), own = (m) => ({ ...starter(), mons: { 1: { ...m, id: "1" } } }), after = (r) => r.mons[1].moves;
+  const raichu = mon("raichu", 20, { moves: ["thunder_shock", "growl"].map(id) }), r = own(raichu), pool = G.learnable(r.mons[1]);
+  assert.ok(pool.level.includes(id("quick_attack")), "Pikachu's, at Lv 11");
+  assert.ok(!pool.level.includes(id("agility")), "Pikachu's, at Lv 33");
+  assert.ok(pool.tm.includes(id("thunder")) && pool.tm.includes(id("strength")) && !pool.tm.includes(id("surf")));
+  const all = [...pool.level, ...pool.tm];
+  assert.equal(new Set(all).size, all.length);
+  assert.ok(!all.some((move) => raichu.moves.includes(move)));
+  const changed = R.setMove(r, "1", 0, id("thunderbolt"));
+  assert.deepEqual(after(changed), ["thunderbolt", "growl"].map(id));
+  assert.deepEqual(after(R.setMove(changed, "1", 0, id("thunder_shock"))), raichu.moves);
+  assert.deepEqual(after(R.setMove(r, "1", 2, id("dig"))), [...raichu.moves, id("dig")], "a free slot");
+  const full = own({ ...raichu, moves: ["thunder_shock", "growl", "dig", "rest"].map(id) });
+  for (const [from, slot, move] of [[r, 3, "dig"], [r, -1, "dig"], [full, 4, "thunder"], [r, 0, "growl"], [r, 0, "surf"], [r, 0, "agility"],
+    [own({ ...raichu, egg: 3 }), 0, "dig"], [own({ ...raichu, learn: [id("slam")] }), 0, "dig"]]) assert.equal(R.setMove(from, "1", slot, id(move)), from, `${slot} ${move}`);
+  assert.equal(R.setMove(r, "7", 0, id("dig")), r);
+  assert.ok(Object.values(GROWTH).every(({ tm }) => tm.every((move) => MOVES[move])));
+  assert.deepEqual([GROWTH.caterpie.tm.length, GROWTH.mew.tm.length], [0, 58]);
+});
+
 test("growth data covers the whole Pokédex and agrees with the evolution lines the field uses", () => {
   assert.deepEqual(Object.keys(GROWTH), POKEDEX);
   for (const [species, { evo = [], learn }] of Object.entries(GROWTH)) {

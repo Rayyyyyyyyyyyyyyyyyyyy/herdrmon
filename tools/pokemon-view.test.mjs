@@ -153,8 +153,7 @@ test("a move's tooltip has its type, power, accuracy and text, also when one has
   const withMoves = (extra) => fixture({ own: { ...own, mons: { [id]: { ...own.mons[id], moves: ["slam", "disable", "swift", "swords_dance"].map(move), learn: [], ...extra } } } });
   const f = withMoves();
   assert.match(f.tip("hm-mon-move-0"), /^摔打 · 一般\n威力 80 · 命中 75 · PP 20\n將長長的尾巴/);
-  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 55 · PP 20[\s\S]*這裡還不支援這招$/);
-  assert.doesNotMatch(f.tip("hm-mon-move-0") + f.tip("hm-mon-move-3"), /不支援/);
+  assert.match(f.tip("hm-mon-move-1"), /威力 — · 命中 55 · PP 20\n/);
   assert.match(f.tip("hm-mon-move-2"), /命中 必中/);
   const full = withMoves({ learn: [move("twister")] });
   assert.match(full.tip("hm-mon-learn"), /^龍捲風 · 龍/);
@@ -279,8 +278,10 @@ test("status moves show their story with and without animations, and the HP box 
     f.click("hm-mon-tab-gym");
     f.click("hm-mon-challenge-roxanne");
     play(f, 100);
+    f.view.fight.battle.mine.team[0].now.taunt = { turns: 1 };
     assert.ok(!f.can(`hm-mon-fight-move-${move("disable")}`));
-    assert.match(f.tip(`hm-mon-fight-move-${move("disable")}`), /這裡還不支援這招$/);
+    assert.match(f.tip(`hm-mon-fight-move-${move("disable")}`), /中了挑釁，只能用攻擊招式$/);
+    f.view.fight.battle.mine.team[0].now = {};
     go("swords_dance");
     go("toxic");
     const said = [...seen].join("\n");
@@ -288,6 +289,39 @@ test("status moves show their story with and without animations, and the HP box 
     assert.equal(textOf(f.find("hm-mon-hp-foe-status")), "劇毒");
     assert.ok(!f.find("hm-mon-hp-mine-status"));
   }
+});
+
+test("one that is bound can't be called back, and one that is on a rampage can't do anything else", () => {
+  const own = strong(60), [thrash, splash] = ["thrash", "splash"].map((key) => MOVES.indexOf(key)), f = fixture({ own: { ...own, mons: { 1: { ...own.mons[1], moves: [thrash, splash] } } }, animate: false });
+  f.state.random = 0;
+  f.click("hm-mon-tab-gym");
+  f.click("hm-mon-challenge-roxanne");
+  const me = f.view.fight.battle.mine.team[0], can = () => ["hm-mon-fight-party", "hm-mon-fight-items", `hm-mon-fight-move-${splash}`].map((id) => f.can(id));
+  assert.deepEqual(can(), [true, true, true]);
+  me.now.trap = { move: MOVES.indexOf("wrap"), turns: 3 };
+  assert.deepEqual([can(), f.tip("hm-mon-fight-party")], [[false, true, true], "被緊束困住了，不能替換"]);
+  f.click(`hm-mon-fight-move-${thrash}`);
+  assert.deepEqual([can(), f.tip("hm-mon-fight-items")], [[false, false, false], "招式還沒有結束，不能用道具"]);
+});
+
+test("Baton Pass asks whom to, and a move that another one called goes on by itself", () => {
+  const own = strong(60), [pass, thrash, splash] = ["baton_pass", "thrash", "splash"].map((key) => MOVES.indexOf(key)), lead = { ...own.mons[1], moves: [pass, splash] };
+  const f = fixture({ own: { ...own, team: ["1", "2"], mons: { 1: lead, 2: { ...lead, id: "2" } } }, animate: false });
+  f.state.random = 0;
+  f.click("hm-mon-tab-gym");
+  f.click("hm-mon-challenge-roxanne");
+  const { mine } = f.view.fight.battle;
+  mine.team[0].stages[1] = 3;
+  f.click(`hm-mon-fight-move-${pass}`);
+  assert.match(f.text(), /要接棒給哪隻？/);
+  f.click("hm-mon-fight-back");
+  assert.equal(mine.out, 0);
+  f.click(`hm-mon-fight-move-${pass}`);
+  f.click("hm-mon-fight-to-1");
+  assert.deepEqual([mine.out, mine.team[1].stages[1]], [1, 3]);
+  assert.match(f.text(), /使出了 接棒！/);
+  mine.team[1].now.lock = { move: thrash, turns: 2 };
+  assert.deepEqual(f.ids("hm-mon-fight-move-"), [`hm-mon-fight-move-${thrash}`]);
 });
 
 test("the 道具 menu in a battle takes the item from the newest save first, and only then uses it", () => {

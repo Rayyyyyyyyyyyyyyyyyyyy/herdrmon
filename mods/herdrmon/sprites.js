@@ -254,7 +254,7 @@ export default class Sprites {
     const cap = checking() ? 4 : dex.length;
     const start = this.tab === "2" ? 151 : this.tab === "3" ? 251 : 0;
     const end = Math.min(dex.length, this.tab === "1" ? 151 : this.tab === "2" ? 251 : dex.length);
-    const out = [];
+    const out = [], bare = q.replace(/[\s._'’♀♂-]/g, "");
     for (let i = start; i < end; i++) {
       const sp = dex[i];
       const num = i + 1;
@@ -262,7 +262,7 @@ export default class Sprites {
       if (q) {
         const label = monLabel(sp);
         const numStr = String(num).padStart(3, "0");
-        if (!sp.includes(q) && !label.toLowerCase().includes(q) && !numStr.includes(q) && String(num) !== q) continue;
+        if (!(bare && sp.replaceAll("_", "").includes(bare)) && !label.includes(q) && !numStr.includes(q) && String(num) !== q) continue;
         out.push({ sp, num, gen, label });
       } else {
         out.push({ sp, num, gen });

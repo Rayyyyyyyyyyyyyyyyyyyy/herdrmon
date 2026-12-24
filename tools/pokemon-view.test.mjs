@@ -10,6 +10,7 @@ import * as Growth from "../mods/herdrmon/growth.js";
 import * as Roster from "../mods/herdrmon/roster.js";
 import * as Scenes from "../mods/herdrmon/scenes.js";
 import * as Dex from "../mods/herdrmon/editions/pokedex.js";
+import * as Names from "../mods/herdrmon/editions/names.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 
 const code = readFileSync(new URL("../mods/herdrmon/pokemon.js", import.meta.url), "utf8")
@@ -35,7 +36,7 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -71,7 +72,7 @@ test("the Pokédex says where a species lives once you have seen it", () => {
   f.state.own = { ...f.state.own, dex: { seen: { ...f.state.own.dex.seen, oddish: 1, bulbasaur: 1, charmander: 1 }, caught: { ...f.state.own.dex.caught, charmander: 1 } } };
   f.click("hm-mon-tab-dex");
   assert.match(f.tip("hm-mon-d-bulbasaur"), /還沒抓到\n只在大量出沒時出現$/);
-  assert.match(f.tip("hm-mon-d-charmander"), /只在大量出沒時出現\n→ Charmeleon/);
+  assert.match(f.tip("hm-mon-d-charmander"), /只在大量出沒時出現\n→ 火恐龍/);
   assert.equal(f.tip("hm-mon-d-squirtle"), undefined);
   f.click("hm-mon-next");
   assert.match(f.tip("hm-mon-d-oddish"), /出沒道路：ROUTE 117.*ROUTE 110.*ROUTE 120.*ROUTE 121/);
@@ -143,7 +144,7 @@ test("a Gym battle is saved on the press, plays back one attack at a time, and c
   assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
   f.click("hm-mon-challenge-roxanne");
   assert.ok(f.state.own.gym.badges.roxanne, "saved already");
-  assert.match(f.text(), /挑戰 Roxanne.*Swampert.*VS.*Geodude Lv 12.*使用/);
+  assert.match(f.text(), /挑戰 Roxanne.*巨沼怪.*VS.*小拳石 Lv 12.*使用/);
   assert.ok(f.find("hm-mon-hp-mine") && !f.find("hm-mon-gym-roxanne"));
   let frames = 0;
   play(f, 500, () => { if (f.find("hm-mon-hp-foe")) frames++; });

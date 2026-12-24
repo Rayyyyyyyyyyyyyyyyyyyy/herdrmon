@@ -6,6 +6,7 @@
 //     item, pokerus, evo, met: { at, level, how }, egg? }
 // Stat arrays keep the game's order: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def.
 import { GROWTH, MOVES } from "./editions/growth-data.js";
+import { MOVE_NAMES } from "./editions/names.js";
 
 export const MAX_LEVEL = 100;
 export const STAT_LABELS = Object.freeze(["HP", "攻擊", "防禦", "速度", "特攻", "特防"]);
@@ -14,7 +15,7 @@ export const NATURES = Object.freeze(["勤奮", "怕寂寞", "勇敢", "固執",
 const HATCH_LEVEL = 5, HATCH_FRIENDSHIP = 120, EV_CAP = 255, EV_TOTAL = 510;
 
 export const growthOf = (species) => GROWTH[species] ?? GROWTH.kecleon;
-export const moveLabel = (index) => String(MOVES[index] ?? "?").replace(/(^|_)([a-z])/g, (_, gap, c) => (gap ? " " : "") + c.toUpperCase());
+export const moveLabel = (index) => MOVE_NAMES[MOVES[index]] ?? "?";
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const f = Math.floor;
 

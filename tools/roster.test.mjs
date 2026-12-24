@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as G from "../mods/herdrmon/growth.js";
 import * as R from "../mods/herdrmon/roster.js";
-import { GROWTH } from "../mods/herdrmon/editions/growth-data.js";
-import { POKEDEX, EVOLUTIONS } from "../mods/herdrmon/editions/pokedex.js";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { MOVES_BY_TYPE, pickAttack } from "../mods/herdrmon/attacks.js";
+import { ABILITY_NAMES, GROUP_NAMES } from "../mods/herdrmon/editions/names.js";
+import { GROWTH, MOVES } from "../mods/herdrmon/editions/growth-data.js";
+import { POKEDEX, EVOLUTIONS, monLabel } from "../mods/herdrmon/editions/pokedex.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import * as S from "../mods/herdrmon/scenes.js";
 import { evolutionDisplay, evolutionLineKey, everstoneFor, speciesAt, EVO_LEAD_MS } from "../mods/herdrmon/evolution.js";
@@ -475,4 +479,34 @@ test("a legendary takes ten throws, isn't pushed out, and then it is gone", () =
   const got = R.throwBalls(own, ["90"], { ...env, rand16: () => 0 });
   assert.deepEqual([got.roster.mons[90].species, got.roster.mons[90].level, legendsOf(got.roster).length], ["mewtwo", 50, 0]);
   assert.ok(R.throwBalls(own, ["90"], { ...env, master: true }).roster.mons[90]);
+});
+
+test("every Pokémon, move, ability and egg group has a Chinese name", () => {
+  const zh = /^[^a-z]*\p{Script=Han}[^a-z]*$/u;
+  const growth = Object.values(GROWTH);
+  const shown = [...POKEDEX.map((key) => [key, monLabel(key)]), ...MOVES.map((key, i) => [key, G.moveLabel(i)]),
+    ...growth.flatMap(({ abilities }) => abilities.map((key) => [key, ABILITY_NAMES[key]])),
+    ...growth.flatMap(({ groups }) => groups.map((key) => [key, GROUP_NAMES[key]]))];
+  assert.deepEqual(shown.filter(([, name]) => !zh.test(name ?? "")), []);
+  assert.equal(new Set(POKEDEX.map(monLabel)).size, POKEDEX.length);
+  // Seeds enough to reach each animated move of a type, Gen 4 ones included.
+  for (const [type, list] of Object.entries(MOVES_BY_TYPE)) {
+    const species = POKEDEX.find((key) => pickAttack(key).type === type);
+    if (!species) continue;
+    const names = new Set(Array.from({ length: 60 }, (_, i) => pickAttack(species, false, `t${i}`).name));
+    assert.equal(names.size, list.length, type);
+    for (const name of names) assert.match(name, zh);
+  }
+});
+
+test("the sprite picker finds a Pokémon by its Chinese name, English name or number", () => {
+  const source = readFileSync(new URL("../mods/herdrmon/sprites.js", import.meta.url), "utf8");
+  const method = source.slice(source.indexOf("  filteredMons() {"), source.indexOf("\n  }\n", source.indexOf("  filteredMons() {")) + 5);
+  const Picker = runInNewContext(`(class { ${method} })`, { monLabel, checking: () => false });
+  const search = (query) => Array.from(Object.assign(new Picker(), { X: { key: "emerald", pokedex: POKEDEX }, tab: "all", query }).filteredMons(), ({ sp }) => sp);
+  for (const [query, species] of [["皮卡丘", "pikachu"], ["Pikachu", "pikachu"], ["#025", "pikachu"], ["Mr. Mime", "mr_mime"], ["mr_mime", "mr_mime"], ["Ho-Oh", "ho_oh"], ["Farfetch'd", "farfetchd"]]) {
+    assert.deepEqual(search(query), [species], query);
+  }
+  assert.deepEqual(search("沒有這隻"), []);
+  assert.equal(search("").length, POKEDEX.length);
 });

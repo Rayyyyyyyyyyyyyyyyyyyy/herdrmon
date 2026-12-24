@@ -15,6 +15,7 @@ import * as PcModel from "../mods/herdrmon/pc-model.js";
 import * as Roster from "../mods/herdrmon/roster.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as League from "../mods/herdrmon/league.js";
+import * as Story from "../mods/herdrmon/story.js";
 
 const source = (name) => readFileSync(new URL(`../mods/herdrmon/${name}.js`, import.meta.url), "utf8");
 const role = (name, globals) => runInNewContext(source(name)
@@ -47,6 +48,7 @@ function div() {
 function flatten(node) {
   return !node?.kids ? [] : [node, ...node.kids.flatMap(flatten)];
 }
+const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join("\n");
 const noop = () => {};
 function fieldFixture({ demo = false, check = false } = {}) {
   const sharedState = new Map(), after = [];
@@ -58,7 +60,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
   mons: { treecko: { iconWhite: "white.png" } }, walkers: {}, effects: { exclamation: { fw: 8 } },
   balls: Object.fromEntries(Object.keys(Balls.BALL_WEIGHTS).map((ball) => [ball, `${ball}.png`])),
   ballFrame: { w: 16, h: 16, closed: 0, half: 1, open: 2 } } };
-  const cx = { notify: noop, stop_propagation: noop, spawn: noop, focus_handle: () => ({}),
+  const cx = { notify: noop, stop_propagation: noop, spawn: noop, focus_handle: () => ({ focus: () => { state.keyboard = "dialogue"; } }),
     timer: { after: (ms, fn) => { after.push({ ms, fn }); return { cancel: noop }; }, every: noop } };
   let walkSet = new Set();
   const spots = (people) => ({ out: Object.fromEntries(people.map((p, i) => [p.address, {
@@ -66,7 +68,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set(), reservedTiles: new Set() });
   const globals = {
     sfx: () => {},
-    ...Balls, ...Roster, ...League, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
+    ...Balls, ...Roster, ...League, ...Story, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
     div, image: (file) => div().child(file), txt: (value) => div().child(value), effect: (_x, _key, id) => div().id(id),
     cell: (_x, file, _w, _h, _n, col, id) => div().id(id).child(`${file}:${col}`),
@@ -76,17 +78,17 @@ function fieldFixture({ demo = false, check = false } = {}) {
     walker: (_x, _sprite, _face, _anim, id) => div().id(id), walkerSize: () => ({ w: 32, h: 48 }),
     koStars: () => [], shouldHop: () => false, shinySparkle: () => null, swimmerKey: () => null,
     shortSubId: (s) => s.address, isHookSubagent: (s) => s.kind === "hook", subagentSourceLabel: () => "Hook",
-    upper: (v) => String(v ?? "").toUpperCase(), clip: (s) => s, uiFont: () => "", uiSz: (n) => n,
+    upper: (v) => String(v ?? "").toUpperCase(), clip: (s) => s, uiFont: () => "", uiSz: (n) => n, pxSz: (n) => n,
     frameT: () => 16, textWindow: (_x, _n, content) => div().child(content),
     shared: (k) => sharedState.get(k), setShared: (k, v) => { assert.equal(demo || check, false); sharedState.set(k, v); },
     checking: () => check, animOn: () => state.anim, animPref: () => state.anim, blockShown: () => true,
-    window: () => ({ visible: true }), focused: () => ({ space: "s", terminal: state.focus }), settings: () => ({}),
-    props: () => ({}), spaces: () => [{ id: "s", active: true }], terminals: () => [], panes: () => [],
+    window: () => ({ visible: true }), focused: () => ({ space: state.space ?? "s", terminal: state.focus }), settings: () => ({}),
+    props: () => ({}), spaces: () => [{ id: state.space ?? "s", active: true }], terminals: () => [], panes: () => [],
     machines: () => [{ name: "remote", layout: state.ready ? "ready" : "loading" }], setAgentOrder: noop,
     gitStore: { subscribe: noop, snapshot: noop }, subagentsStore: { subscribe: noop, talk: () => state.edges },
     sanctuaryTabShown: () => true, sanctuarySpace: () => null, syncEvolutionWake: noop,
     cast: () => state.cast, placeCast: spots, placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
-    demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0] }), demoTown: () => X.towns[0],
+    demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0], other: X.towns[0] }), demoTown: () => X.towns[0],
     ROLLS_KEY: "rolls", readRolls: noop, shinyOdds: () => 0, colorway: () => ({ key: "green" }),
     normalizeDemoScene: noop, run: noop, monLabel: (species) => species, foePlate: (label) => div().id("foe-plate").child(label), pickAttack: () => null, turnAt: () => 0, redrawEachTurn: noop, playedBattle, BATTLES_KEY: "herdrmon.battles",
     roster: () => state.roster ?? Roster.readRoster(null), saveRoster: (next) => { state.roster = next; }, wildFoe: () => null,
@@ -672,6 +674,127 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
     quiet.render(view, 0);
     assert.ok(!quiet.has("hm-rival"));
   }
+});
+
+/** A road with room, the player beside agent `a`, and pictures of everyone in the story. */
+const storyRoad = (own, options) => {
+  const f = fieldFixture(options);
+  Object.assign(f.X, { towns: [{ key: "town", route: "route102" }], trainers: ["lass"] });
+  f.X.locations.push({ key: "route102", name: "ROUTE 102" });
+  f.X.art.locations.route102 = map();
+  f.X.art.walkers = Object.fromEntries(Story.STORY.map(({ look }) => [look, {}]));
+  f.walk(Field.walkSetOf(map()));
+  f.state.roster = own;
+  f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle", space: "other" })];
+  const open = (at) => {
+    const world = f.make("world");
+    delete world.syncPlayer;
+    delete world.syncDialogue;
+    f.render(world, at);
+    return world;
+  };
+  /** Press whoever stands there and wait until the player has walked over. */
+  const visit = (world, at) => {
+    f.id("hm-rival").props.on_click(null, f.cx);
+    f.render(world, at);
+    f.render(world, at + 9000);
+  };
+  /** Click the box through to its last page; returns all it said. */
+  const read = (world, at) => {
+    const pages = [];
+    for (let i = 0; i < 99; i++) {
+      pages.push(textOf(f.id("hm-dialogue-box")).replace("▼", ""));
+      if (f.has("hm-dialogue-choice-ok")) return pages.join("");
+      f.id("hm-dialogue-box").props.on_click(null, f.cx);
+      f.render(world, at + i + 1);
+    }
+    return assert.fail("the last page never comes");
+  };
+  return { ...f, open, visit, read };
+};
+const newGame = () => Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
+const plain = (text) => text.replace(/\s/g, "");
+
+test("the whole story is read on the road in order, in a narrow and a usual view, across reloads", () => {
+  for (const size of [{ width: 280, height: 160 }, { width: 1200, height: 320 }]) {
+    const f = storyRoad(newGame()), met = [];
+    let at = 0;
+    for (const { name, text } of Story.STORY) {
+      at += 20000;
+      let world = f.open(at);
+      while (f.id("hm-rival").props.tooltip === "路上的訓練家 · 點一下對戰") {
+        const { gym } = f.state.roster, next = League.nextLeader(f.state.roster);
+        f.state.roster = { ...f.state.roster, gym: { ...gym, badges: { ...gym.badges, [next.key]: 1 } } };
+        f.render(world, at);
+      }
+      world.size = size;
+      assert.equal(f.id("hm-rival").props.tooltip, `${name} · 點一下說話`);
+      assert.ok(!f.has("hm-dialogue"), "nobody speaks first");
+      f.visit(world, at);
+      assert.equal(plain(f.read(world, at + 9000)), plain(text));
+      f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
+      f.render(world, at + 9100);
+      assert.ok(!f.has("hm-dialogue"));
+      met.push(Object.keys(f.state.roster.gym.badges).length);
+      f.state.roster = Roster.readRoster(JSON.parse(JSON.stringify(f.state.roster)));
+    }
+    assert.deepEqual(met, [0, 0, 1, 2, 2, 3, 4, 5, 6, 6, 7, 7, 7, 8, 13], "battles won before each event");
+    f.open(at + 20000);
+    assert.equal(f.id("hm-rival").props.tooltip, "路上的訓練家 · 點一下對戰", "the story is over");
+  }
+});
+
+test("a story talk never takes the keyboard, only counts when read to the end, and only once", () => {
+  const f = storyRoad(newGame()), world = f.open(0), own = f.state.roster, first = "小田卷博士 · 點一下說話";
+  f.visit(world, 0);
+  assert.match(textOf(f.id("hm-dialogue-box")), /^小田卷博士：救、救命啊！/);
+  assert.equal(Math.abs(world.player.x - world.rivalSpot.x) + Math.abs(world.player.y - world.rivalSpot.y), 1, "face to face");
+  f.state.cast = [person("a", { status: "idle" }), person("c", { status: "idle", focused: true })];
+  f.state.focus = "c";
+  f.render(world, 9500);
+  assert.ok(f.has("hm-dialogue"), "going back to a terminal leaves it open");
+  f.read(world, 9600);
+  f.id("hm-map").props.on_mouse_down({ local_position: { x: 5, y: 5 }, bounds: { width: 120, height: 120 } }, f.cx);
+  f.render(world, 9800);
+  assert.ok(!f.has("hm-dialogue"), "a press on the ground closes it");
+  assert.equal(f.state.roster, own, "not read to the end");
+  assert.equal(f.id("hm-rival").props.tooltip, first);
+
+  f.visit(world, 20000);
+  assert.ok(f.has("hm-dialogue"), "told again");
+  f.state.space = "other";
+  f.state.focus = "b";
+  f.render(world, 29500);
+  assert.ok(!f.has("hm-dialogue"), "another space closes it");
+  assert.equal(f.state.roster, own);
+  f.state.space = "s";
+  f.state.focus = "c";
+  f.render(world, 40000);
+  f.render(world, 49000);
+
+  f.visit(world, 50000);
+  f.read(world, 59000);
+  f.state.roster = { ...f.state.roster, items: { revive: 1 } };
+  const ok = f.id("hm-dialogue-choice-ok");
+  ok.props.on_click(null, f.cx);
+  ok.props.on_click(null, f.cx);
+  f.render(world, 59900);
+  assert.deepEqual([f.state.roster.story, f.state.roster.items.revive], [1, 1], "on top of what was saved meanwhile");
+  assert.equal(f.id("hm-rival").props.tooltip, "海洋隊手下 · 點一下說話");
+  assert.equal(f.state.keyboard, undefined);
+});
+
+test("nobody from the story stands in a demo, a check, off the roads or before a starter, and missing art leaves the trainers", () => {
+  const seen = (f) => { f.open(0); return f.id("hm-rival")?.props.tooltip; };
+  assert.match(seen(storyRoad(newGame())), /小田卷博士/);
+  assert.equal(seen(storyRoad(Roster.readRoster(null))), undefined);
+  for (const options of [{ demo: true }, { check: true }]) assert.equal(seen(storyRoad(newGame(), options)), undefined);
+  const town = storyRoad(newGame());
+  town.X.towns = [{ key: "town" }];
+  assert.equal(seen(town), undefined);
+  const old = storyRoad(newGame());
+  delete old.X.art.walkers.prof_birch;
+  assert.equal(seen(old), "路上的訓練家 · 點一下對戰");
 });
 
 test("a battle with a trainer needs three tiles in a line, and takes four", () => {

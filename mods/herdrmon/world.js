@@ -30,6 +30,7 @@ import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.j
 import { monLabel } from "./editions/pokedex.js";
 import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, restingTeam, wildInGrass } from "./roster.js";
 import { battleRival, rivalOn } from "./league.js";
+import { finishStory, storyOn } from "./story.js";
 import { playedBattle } from "./battle.js";
 import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
@@ -842,11 +843,11 @@ export default class World {
           this.stopGreetingWatch();
           this.focusDialogue();
           cx.notify();
-        } else if (more || dialogue.choices.length) this.focusDialogue();
+        } else if (!active.story && (more || dialogue.choices.length)) this.focusDialogue();
         if (more || !dialogue.choices.length) this.confirmDialogue(dialogue.id, cx);
       });
     return div().id("hm-dialogue").absolute().left(8).right(8).bottom(compact ? 6 : 8).flex().items_end().gap(2)
-      .when(!!this.dialogueFocus, (e) => e.track_focus(this.dialogueFocus).on_key_down((e, c) => this.onDialogueKey(e, c)))
+      .when(!!this.dialogueFocus && !dialogue.story, (e) => e.track_focus(this.dialogueFocus).on_key_down((e, c) => this.onDialogueKey(e, c)))
       .when(row, (e) => e.flex_row())
       .when(!row, (e) => e.flex_col())
       .when(dialogue.greeting && !dialogue.engaged, (e) => e.on_mouse_down_out((_e, c) => {
@@ -1369,11 +1370,11 @@ export default class World {
     cx?.notify?.();
   }
 
-  /** The trainer on this road and the tile they keep for the half hour, or null. */
+  /** Who stands on this road, the story's next speaker before any trainer, and the tile they keep; or null. */
   rivalAt(spaceId, mapKey, town, { entityTiles, reservedTiles }, now) {
     const fight = this.walkTo?.fight;
     if (fight?.rival && now < fight.until) return fight.rival;
-    const rival = rivalOn(this.X, roster(), { spaceId, road: mapKey, now });
+    const own = roster(), rival = storyOn(this.X, own, { spaceId, road: mapKey }) ?? rivalOn(this.X, own, { spaceId, road: mapKey, now });
     if (!rival) return null;
     const taken = new Set([...entityTiles, ...reservedTiles]), kept = this.rivalSpot;
     if (kept?.key !== rival.key || taken.has(keyOf(kept.x, kept.y))) {
@@ -1386,13 +1387,13 @@ export default class World {
     return this.rivalSpot && { ...rival, x: this.rivalSpot.x, y: this.rivalSpot.y };
   }
 
-  /** A press on that trainer: walk to where both Pokémon fit between you, or up to them where there is no room. */
+  /** A press on them: walk to where both Pokémon fit between you, or up to them to talk or where there is no room. */
   visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, cx) {
     if (!this.player || this.player.mode === "fly" || this.walkTo?.fight?.rival) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
     const lines = trainerLines(walkSet, rival, entityTiles), beside = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
       .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)));
-    const [to] = (lines.length ? lines : beside)
+    const [to] = (lines.length && !(rival.story && beside.length) ? lines : beside)
       .map((tile) => ({ tile, steps: (bfsPath(walkSet, x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
       .sort((a, b) => a.steps - b.steps);
     if (to) this.sendPlayer({ spaceId, mapKey, address: target.address, x: to.tile.x, y: to.tile.y, rival: rival.key, face: faceToward(to.tile.x, to.tile.y, rival.x, rival.y) }, cx);
@@ -1415,11 +1416,19 @@ export default class World {
     cx.timer.after(GRASS_BATTLE_MS, (c) => c.notify());
   }
 
+  /** The player stands before someone from the story. Their box never takes the keyboard, which may be back in a terminal. */
+  startStory(walkTo, story, now) {
+    walkTo.rival = null;
+    this.showDialogue({ text: story.text, story: story.id, allowInSplit: true, focusAddress: undefined,
+      choices: [{ id: "ok", label: "好", onSelect: () => saveRoster(finishStory(roster(), story.id)) }] }, null, { now });
+  }
+
   renderRival(rival, visit) {
-    const X = this.X, { w, h } = walkerSize(X, rival.look), at = this.player;
-    return div().id("hm-rival").absolute().left(rival.x * T + (T - w) / 2).top((rival.y + 1) * T - h).cursor_pointer().tooltip("路上的訓練家 · 點一下對戰")
+    const X = this.X, { w, h } = walkerSize(X, rival.look), at = this.player, { story } = rival;
+    const met = story ? this.dialogue?.story === story.id : this.walkTo?.fight?.rival;
+    return div().id("hm-rival").absolute().left(rival.x * T + (T - w) / 2).top((rival.y + 1) * T - h).cursor_pointer().tooltip(story ? `${story.name} · 點一下說話` : "路上的訓練家 · 點一下對戰")
       .on_mouse_down("left", stop).on_click((_e, cx) => visit(cx))
-      .child(walker(X, rival.look, this.walkTo?.fight?.rival && at ? faceToward(rival.x, rival.y, at.x, at.y) : "down", false, "hm-rival-w"));
+      .child(walker(X, rival.look, met && at ? faceToward(rival.x, rival.y, at.x, at.y) : "down", false, "hm-rival-w"));
   }
 
   /** The player stands on the map's edge: the whole space moves to another road, picked at random. */
@@ -1958,7 +1967,9 @@ export default class World {
       playerState.face = walkTo.face;
     }
     if (walkTo?.rival && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
-      if (rival?.key === walkTo.rival) this.startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx);
+      const there = rival?.key === walkTo.rival;
+      if (there && rival.story) this.startStory(walkTo, rival.story, now);
+      else if (there) this.startRivalBattle(walkTo, rival, walkSet, entityTiles, now, cx);
       playerState.face = walkTo.face;
     }
     if (walkTo?.exit && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {

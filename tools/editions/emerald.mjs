@@ -184,7 +184,9 @@ export default {
   bag: { sheet: "graphics/bag/bag_male.png", pal: "graphics/bag/bag.pal", frame: 64 },
   // The battle scenes (battle-scene.js): backgrounds, move animations, and who waits in the League.
   // The Badge case behind the terminals: Hoenn's eight Badges, which the game itself has only in grey, 16 px wide.
-  badges: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/badges", files: [17, 18, 19, 20, 21, 22, 23, 24] },
+  // And the Linking Cord, an item of later games: [picture, the square of it to keep].
+  sprites: { url: "https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites",
+    badges: [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `badges/${n}`), items: { link_cable: ["items/linking-cord", 22, 22, 84] } },
   battle: { dir: "graphics/battle_environment", scenes: SCENES, anims: ANIMS, films: readFilms, trainers: LEAGUE_ART },
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
   // [frame, bg] tile counts are graphics_file_rules.mk's -num_tiles (null keeps the whole sheet).
@@ -202,6 +204,10 @@ export default {
     ["potion"], ["poke_ball"], ["escape_rope"], ["full_heal"], ["tm_case"],
     ...["normal", "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark", "steel", "rock", "ground", "poison", "fighting", "flying", "ghost"]
       .map((type) => [`tm_${type}`, "tm", `${type}_tm_hm`]),
+    // What you can own (ITEMS in roster.js).
+    ...["protein", "iron", "carbos", "calcium", "zinc"].map((key) => [key, "vitamin"]), ["pokeblock", "pokeblock_case", "pokeblock_case"],
+    ...["rare_candy", "hp_up", "fire_stone", "water_stone", "thunder_stone", "leaf_stone", "moon_stone", "sun_stone", "exp_share", "lucky_egg", "macho_brace",
+      "soothe_bell", "everstone", "kings_rock", "metal_coat", "dragon_scale", "up_grade", "deep_sea_tooth", "deep_sea_scale", "master_ball"].map((key) => [key]),
   ].map(([key, icon = key, palette = key]) => [key, [`graphics/items/icons/${icon}.png`, `graphics/items/icon_palettes/${palette}.pal`]])),
   ballOpen: "graphics/balls/open.png",
   // The fourth particle: the stars of a catch (MakeCaptureStars in battle_anim_throw.c).

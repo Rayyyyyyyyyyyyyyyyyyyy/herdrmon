@@ -172,6 +172,9 @@ test("Master Balls show beside each foe while you have one, and milestones are c
   assert.ok(!f.can("hm-mon-prize"));
   f.click("hm-mon-tab-items");
   assert.match(f.text(), /大師球 × 1/);
+  assert.ok(!f.find("emerald/items/master_ball.png"), "no picture before the art has one");
+  Object.assign(f.X, { dir: "emerald" }).art.items = { master_ball: "items/master_ball.png" };
+  assert.ok(f.find("emerald/items/master_ball.png"));
   assert.ok(!f.can("hm-mon-use-master_ball") && f.can("hm-mon-use-exp_share"));
   f.click("hm-mon-tab-wild");
   f.click("hm-mon-master-9");

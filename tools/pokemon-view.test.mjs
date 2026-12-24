@@ -47,7 +47,7 @@ function div() {
 const flatten = (node) => !node?.kids ? [] : [node, ...node.kids.flatMap(flatten)];
 const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join(" ");
 
-function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, tab } = {}) {
+function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, ...props } = {}) {
   const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), sounds: [], town: emerald.towns[0] };
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
@@ -64,11 +64,12 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
   runInNewContext(code, globals);
   const view = new globals.Pokemon();
   const cx = { notify() {}, stop_propagation() {}, focus_handle: () => ({ focus() {} }), timer: { after: (ms, fn) => state.timers.push(fn) } };
-  view.init({ demo, tab }, X, cx);
+  const open = (pr) => Object.assign(view, { closed: false }).init({ demo, ...pr }, X, cx);
+  open(props);
   let root;
   const draw = () => { root = view.render(cx); return flatten(root); };
   const find = (id) => draw().find((n) => n.props.id === id);
-  return { state, view, X, globals, find, text: () => { draw(); return textOf(root); }, tip: (id) => find(id).props.tooltip,
+  return { state, view, X, globals, open, find, text: () => { draw(); return textOf(root); }, tip: (id) => find(id).props.tooltip,
     ids: (prefix) => draw().map((n) => n.props.id).filter((id) => id?.startsWith(prefix)),
     key(key) { draw(); root.props.on_key_down({ key }, cx); }, hand: () => { const { left, top } = find("hm-mon-hand").props; return [left, top]; },
     hover(id) { find(id).props.on_hover(true, cx); },
@@ -777,4 +778,73 @@ test("a rematch starts at once and ends without words", () => {
   assert.match(textOf(f.find("hm-mon-fight-over")), /^再次打贏了 花月！/);
   assert.ok(!after.split("\n").some((line) => f.text().includes(line)));
   assert.deepEqual(f.state.own.gym, own.gym);
+});
+
+/** Just before the story event `id`, with a party that wins. */
+const before = (id) => {
+  const at = Story.STORY.findIndex((event) => event.id === id), won = League.LEAGUE.findIndex(({ key }) => key === Story.STORY[at].after) + 1;
+  return { ...strong(100), story: at, gym: { badges: Object.fromEntries(League.LEAGUE.slice(0, won).map(({ key }) => [key, 1])), rest: false } };
+};
+const TITLES = { "3-2": "滿充", 4: "熔岩隊老大 赤焰松", "8-1": "海洋隊老大 水梧桐", "final-1": "滿充" };
+
+test("the window opened for a story battle starts it at once, and winning it is saved without a Badge or a prize", () => {
+  for (const [id, title] of Object.entries(TITLES)) for (const drawn of [true, false]) {
+    const { look, name } = Story.STORY.find((event) => event.id === id), own = before(id), f = fixture({ own, story: id, tab: "gym", animate: true });
+    if (drawn) Object.assign(f.X, { dir: "emerald" }).art.trainers = { [look]: `trainers/${look}.png` };
+    assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-meet"), "they have spoken already");
+    assert.ok(f.text().includes(`${title} 要求對戰！`));
+    assert.equal(!!f.find(`emerald/trainers/${look}.png`), drawn);
+    play(f, 100);
+    f.state.animate = false;
+    win(f);
+    assert.equal(f.state.own.storyWon, id);
+    assert.deepEqual([f.state.own.story, f.state.own.gym, f.state.own.items], [own.story, own.gym, own.items]);
+    assert.match(textOf(f.find("hm-mon-fight-over")), new RegExp(`^打贏了 ${name}！隊伍得到了經驗值。.*關掉視窗`));
+    assert.equal(f.ids("hm-mon-gym-").filter((key) => !/-\d$/.test(key)).length, 13, "the list is the League's alone");
+  }
+});
+
+test("giving up a story battle costs nothing and it can be tried again; closing the window is no way out", () => {
+  const own = { ...before("4"), gym: { ...before("4").gym, rest: true } }, f = fixture({ own, story: "4", tab: "gym" });
+  f.click("hm-mon-fight-fight");
+  const { battle } = f.view.fight;
+  battle.foe.team[0].hp = 1;
+  for (const props of [{ story: "4", tab: "gym" }, {}]) { // from the story again, and from anywhere else
+    f.view.close();
+    f.open(props);
+    assert.ok(f.find("hm-mon-fight"), "still on");
+    assert.equal(f.view.fight.battle.foe.team[0].hp, 1);
+  }
+  if (f.can("hm-mon-fight-return")) f.click("hm-mon-fight-return");
+  f.click("hm-mon-fight-quit");
+  f.click("hm-mon-fight-yes");
+  assert.match(textOf(f.find("hm-mon-fight-over")), /輸給了 赤焰松。.*馬上/);
+  assert.deepEqual([f.state.own.gym, f.state.own.storyWon, f.state.own.items, f.state.own.mons], [own.gym, own.storyWon, own.items, own.mons]);
+  f.view.close();
+  f.open({ story: "4", tab: "gym" });
+  assert.ok(f.find("hm-mon-fight"), "at once");
+  assert.ok(f.view.fight.battle.foe.team[0].hp > 1, "a new battle");
+});
+
+test("a Gym battle still going on comes before one of the story, and the window says so", () => {
+  const f = fixture({ own: { ...before("4"), team: ["1"] } });
+  f.click("hm-mon-tab-gym");
+  challenge(f, "flannery");
+  f.view.close();
+  f.open({ story: "4", tab: "gym" });
+  assert.match(f.text(), /先打完和館主 亞莎的對戰，才能和熔岩隊老大 赤焰松對戰/);
+  f.click("hm-mon-fight-quit");
+  f.click("hm-mon-fight-yes");
+  assert.match(f.text(), /挑戰 亞莎 輸了/);
+  f.view.close();
+  f.open({ story: "4", tab: "gym" });
+  assert.ok(f.find("hm-mon-fight") && !f.text().includes("先打完"));
+  assert.match(f.text(), /大狼犬/, "Maxie's first");
+});
+
+test("a story battle that is won, not reached yet or shown in a demo doesn't start", () => {
+  for (const props of [{ own: { ...before("4"), storyWon: "4" } }, { own: { ...before("4"), story: 0 } }, { own: before("4"), demo: true }]) {
+    const f = fixture({ ...props, story: "4", tab: "gym" });
+    assert.ok(!f.find("hm-mon-fight") && f.find("hm-mon-gym-roxanne"));
+  }
 });

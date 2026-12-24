@@ -1,5 +1,6 @@
 // "My Pokémon": the starter choice, then your party, bag, waiting wild Pokémon, Gyms, Pokédex, items and Day Care with one
-// Pokémon's full summary beside them. Opened from the party strip, Options or herdrmon.pokemon.
+// Pokémon's full summary beside them. Opened from the party strip, Options, herdrmon.pokemon,
+// or the World for a battle of the story (props.story, the event's id).
 // All rules live in roster.js, league.js and growth.js; this role only draws them and saves the result.
 import { div, image } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
@@ -26,7 +27,7 @@ import { actionBox, bagScreen, moveBox, partyScreen, saysBox } from "./battle-me
 import { TAB, genderMark, partyMenu } from "./party-menu.js";
 import { drawBox } from "./pc.js";
 import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
-import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
+import { LEAGUE, STORY_FOES, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import { LEAGUE_LINES, STORY, nextStory } from "./story.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, TYPE_LABELS, abilityOf, evolutionHints, expAt, expRatio, genderOf, growthOf, learnable, moveLabel,
@@ -67,7 +68,7 @@ const aboutMon = (own, mon) => mon.egg ? `蛋 · 還要 ${mon.egg} 個任務`
 /** What someone says, a line of the script to a row. */
 const spoken = (text, size) => text.split("\n").map((line) => label(line, { size }).whitespace_normal());
 const toNext = (mon) => mon.level < MAX_LEVEL ? expAt(mon.species, mon.level + 1) - mon.exp : 0;
-const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
+const titleOf = ({ key, name, title }) => title != null ? `${title} ${name}`.trim() : `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 /** The challenge being played, kept when the window closes so it can't be used to get out of a loss.
  *  shortcut: gone when the app restarts, which costs nothing; save it with the roster if that gets abused. */
 let ongoing = null;
@@ -87,6 +88,11 @@ export default class Pokemon {
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
     if (this.fight) this.score();
+    const foe = this.live && STORY_FOES.find(({ key }) => key === pr.story);
+    if (!foe || ongoing?.leader === foe) return;
+    this.own = roster();
+    if (ongoing) this.note = `先打完和${titleOf(ongoing.leader)}的對戰，才能和${titleOf(foe)}對戰。`;
+    else this.takeOn(foe, cx);
   }
 
   close() { this.closed = true; this.scroll?.release(); if (this.fight) { this.fight.beats = null; if (this.tab === "gym") this.tune(); } }
@@ -99,7 +105,7 @@ export default class Pokemon {
     }).catch(() => {});
   }
 
-  /** The music for what is on show: the battle's while one goes on. */
+  /** The music for what is on show: the battle's while one goes on, a Gym Leader's also in the story. */
   score() {
     const { leader, won } = this.fight ?? {}, { battles } = this.X.soundtrack;
     this.tune(this.tab !== "gym" || !leader || won != null ? undefined
@@ -434,7 +440,7 @@ export default class Pokemon {
     const { roster: next, evolved } = settleChallenge(before, leader.key, { ...battle, won }, { at: Date.now(), hour: new Date().getHours(), rand16 });
     this.save(next, cx, { evolved });
     const first = next.gym.badges[leader.key] && !before.gym.badges[leader.key]; // no words after a rematch
-    Object.assign(this.fight, { won, after: first ? LEAGUE_LINES[leader.key].after : null, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text) });
+    Object.assign(this.fight, { won, after: first ? LEAGUE_LINES[leader.key].after : null, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text).concat(won && next.storyWon === leader.key ? "關掉視窗，故事會繼續。" : []) });
     ongoing = null;
   }
 
@@ -490,7 +496,7 @@ export default class Pokemon {
     if (kind === "back") { const w = 1 - 0.9 * part(300, 300); poses[by] = { ...rest, w, h: w, feet: true, alpha: w > 0.1 ? 1 : 0 }; }
     if (kind === "hit" && t < 420 && Math.floor(t / 70) % 2) poses[hit] = { ...rest, alpha: 0 };
     if (kind === "faint") poses[by] = { ...rest, sink: 1 + 64 * part(100, 400) };
-    const trainer = X.art.trainers?.[leader.key];
+    const trainer = X.art.trainers?.[leader.look ?? leader.key];
     // The trainer slides in from the left, leaves to the right for the first Pokémon, and comes back beaten.
     const slide = kind === "intro" ? -180 * (1 - part(0, 700)) : kind === "send" && by === "foe" && !beat.mine ? 100 * part(0, 400) : kind === "end" && this.fight.won ? 100 * (1 - part(0, 500)) : null;
     const box = (side) => beat[side] && !(kind === "send" && by === side && t < 750) && !(kind === "faint" && by === side && t > 500)
@@ -502,7 +508,8 @@ export default class Pokemon {
     saysBox(X, text, s, (_e, cx) => this.skip(cx)), "點文字框或按 Enter 略過");
   }
 
-  hall({ key }) { return this.X.art.battle?.[key] ? key : "leader"; }
+  /** Behind a battle: the Elite Four and the Champion have their own, and those of the story are out of doors. */
+  hall({ key, look }) { return look ? "tall_grass" : this.X.art.battle?.[key] ? key : "leader"; }
 
   /** The battle screen over its `box`, and under them a line that isn't the game's. */
   arena(scene, box, note) {

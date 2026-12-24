@@ -605,6 +605,18 @@ test("the story says the lines of docs/story-lines.md, word for word and in orde
   assert.equal(new Set(Story.STORY.map(({ id }) => id)).size, 15);
 });
 
+test("four events break off for a battle and go on once it is won, without losing a word", () => {
+  const parts = Story.STORY.flatMap((event) => {
+    const before = Story.tellOf(starter(), event), after = Story.tellOf({ ...starter(), storyWon: event.id }, event);
+    assert.equal(after.battle, false);
+    if (!before.battle) { assert.deepEqual([before.text, after.text], [event.text, event.text]); return []; }
+    assert.ok([before, after].every(({ text }) => text.startsWith(`${event.name}：`)), "both say who speaks");
+    assert.equal(`${before.text}\n${after.text.slice(event.name.length + 1)}`, event.text);
+    return [[event.id, after.text.split(/[：。！，]/)[1]]];
+  });
+  assert.deepEqual(parts, [["3-2", "……輸了"], ["4", "呼呼呼……這次算我讓你"], ["8-1", "有了朱紅色寶珠"], ["final-1", "……還是你厲害"]]);
+});
+
 test("each of the 13 in the League has the lines of docs/story-lines.md, word for word", () => {
   const table = readFileSync(new URL("../docs/story-lines.md", import.meta.url), "utf8").split("## 道館、四天王與冠軍")[1];
   const rows = [...table.matchAll(/^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)].slice(1).map(([, name, ...lines]) => [name, ...lines.map((text) => text.replaceAll("／", "\n"))]);
@@ -617,6 +629,7 @@ test("the story waits for a starter and for Badges, survives a save, and only th
   assert.equal(Story.nextStory(R.readRoster(null)), null, "nobody before a starter");
   const { story, ...old } = starter(), badges = { roxanne: 1, brawly: 1, wattson: 1 };
   let own = R.readRoster({ ...old, gym: { badges, rest: false } });
+  assert.equal(own.storyWon, null);
   const [first, second, third] = Story.STORY;
   assert.equal(Story.nextStory(own), first, "a save from before the story starts at the beginning, whatever its Badges");
   for (const { id } of [second, Story.STORY.at(-1)]) assert.equal(Story.finishStory(own, id), own, "nothing is skipped");

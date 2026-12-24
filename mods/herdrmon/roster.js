@@ -94,7 +94,7 @@ export function readRoster(raw) {
     duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
     // Foes of older saves may not fit their level.
     wild: (raw.wild ?? []).map((foe) => ({ ...foe, species: wildForm(foe.species, foe.level, Number(foe.id)) })), log: raw.log ?? [], logged: raw.logged ?? 0,
-    prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false }, rivals: raw.rivals ?? {}, story: raw.story ?? 0,
+    prizes: raw.prizes ?? [], gym: { badges: raw.gym?.badges ?? {}, rest: raw.gym?.rest ?? false }, rivals: raw.rivals ?? {}, story: raw.story ?? 0, storyWon: raw.storyWon ?? null,
   };
 }
 export const badgeCount = (roster) => LEADERS.slice(0, BADGES).filter(({ key }) => roster.gym.badges[key]).length;

@@ -10,6 +10,7 @@ import * as B from "../mods/herdrmon/battle.js";
 import * as G from "../mods/herdrmon/growth.js";
 import * as L from "../mods/herdrmon/league.js";
 import * as R from "../mods/herdrmon/roster.js";
+import * as S from "../mods/herdrmon/story.js";
 import { FILM_MS, filmMs, filmOf, stepOf } from "../mods/herdrmon/move-films.js";
 import { MOVES_BY_TYPE, TURN_MS, pickAttack } from "../mods/herdrmon/attacks.js";
 import source from "./editions/emerald.mjs";
@@ -154,6 +155,38 @@ test("the Elite Four and the Champion battle again without end, for experience o
   }
   assert.ok(wins > 0);
   assert.equal(L.leaderBlock(own(60, badges(8)), "phoebe"), "locked", "the first time still goes in order");
+});
+
+/** Just before `event`: everyone up to its `after` beaten, everything before it read. */
+const upTo = (event, level = 60) => {
+  const { id, after } = event, won = L.LEAGUE.findIndex(({ key }) => key === after) + 1;
+  return own(level, { ...badges(won), story: S.STORY.findIndex((other) => other.id === id) });
+};
+test("a story battle is won once, pays experience alone, and leaves the League as it was", () => {
+  const events = S.STORY.filter(({ id }) => STORY_PARTIES.some(({ key }) => key === id));
+  assert.deepEqual(events.map(({ id, name }) => [id, name]), [["3-2", "滿充"], ["4", "赤焰松"], ["8-1", "水梧桐"], ["final-1", "滿充"]]);
+  for (const event of events) {
+    const { id, name } = event, party = STORY_PARTIES.find(({ key }) => key === id).party, start = { ...upTo(event), storyWon: "2" };
+    const after = (won, from = start) => {
+      const battle = L.startChallenge(from, id);
+      assert.deepEqual(battle.foe.team.map(({ mon }) => [mon.species, mon.level, mon.moves]), party.map(({ species, level, moves }) => [species, level, moves]));
+      const rounds = party.map(({ species }, targetSlot) => ({ by: "mine", slot: 0, target: species, targetSlot, fainted: true }));
+      return L.settleChallenge(from, id, { ...battle, won, rounds: won ? rounds : [] }, env()).roster;
+    };
+    const lost = after(false);
+    assert.deepEqual([lost.gym, lost.items, lost.mons, lost.storyWon], [start.gym, start.items, start.mons, "2"], "a loss costs nothing");
+    assert.match(lost.log.at(-1).text, new RegExp(`輸給了 ${name}`));
+    assert.ok(party.every(({ species }) => lost.dex.seen[species]));
+    const won = after(true, lost), paid = party.reduce((n, { species, level }) => n + Math.floor(Math.floor(GROWTH[species].exp * level / 7) * 1.5), 0);
+    assert.equal(won.mons[1].exp - start.mons[1].exp, paid, "as much as a trainer on the road");
+    assert.deepEqual([won.gym, won.items, won.rivals, won.story, won.storyWon], [start.gym, start.items, start.rivals, start.story, id]);
+    assert.deepEqual(R.readRoster(JSON.parse(JSON.stringify(won))), won, "state survives a save");
+    assert.equal(L.startChallenge(won, id), null, "not again");
+    const rested = { ...start, gym: { ...start.gym, rest: true } };
+    assert.equal(after(false, rested).gym.rest, true);
+    for (const other of [{ ...start, story: start.story - 1 }, { ...start, story: start.story + 1 }, { ...start, gym: { badges: {}, rest: false } }]) assert.equal(L.startChallenge(other, id), null, "only when the story is there");
+    assert.deepEqual([L.nextLeader(won), L.LEAGUE.length, L.isRematch(won, id)], [L.nextLeader(start), 13, false]);
+  }
 });
 
 test("a fair party has a real fight with Roxanne; levels decide it", () => {

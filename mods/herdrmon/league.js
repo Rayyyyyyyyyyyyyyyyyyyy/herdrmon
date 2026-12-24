@@ -1,13 +1,14 @@
-// Battles against trainers: the eight Gym Leaders, the Elite Four and the Champion, one after another, and
-// whoever stands on the road.
+// Battles against trainers: the eight Gym Leaders, the Elite Four and the Champion, one after another, those of the
+// story, and whoever stands on the road.
 // Pure edits of the roster, like roster.js; battle.js works out the fight.
 import { fight, openBattle } from "./battle.js";
 import { MAX_LEVEL, battleExp, evolutionOf, makeMon, wildForm } from "./growth.js";
 import { monLabel } from "./editions/pokedex.js";
-import { LEADERS, ROAD_WILD } from "./editions/battle-data.js";
+import { LEADERS, ROAD_WILD, STORY_PARTIES } from "./editions/battle-data.js";
 import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
 import { dayOf, landPool } from "./scenes.js";
 import { hash, pick } from "./shiny.js";
+import { STORY, nextStory } from "./story.js";
 
 const place = (name, town, items) => ({ name, town, items });
 const HALL = "彩悠市";
@@ -26,16 +27,24 @@ const PLACES = {
   drake: place("源治", HALL, { rare_candy: 3, dragon_scale: 1 }),
   wallace: place("米可利", HALL, { master_ball: 1, rare_candy: 5, lucky_egg: 1, gold_bottle_cap: 1 }),
 };
+const forFight = ({ species, level, iv, moves, item = null }) => ({ species, level, moves, item, pid: 0, ivs: Array(6).fill(iv), evs: Array(6).fill(0) });
 /** Everyone in order: { key, name, town, items, party: mons for battle.js }. */
-export const LEAGUE = Object.freeze(LEADERS.map(({ key, party }) => ({ key, ...PLACES[key],
-  party: party.map(({ species, level, iv, moves, item = null }) => ({ species, level, moves, item, pid: 0, ivs: Array(6).fill(iv), evs: Array(6).fill(0) })) })));
+export const LEAGUE = Object.freeze(LEADERS.map(({ key, party }) => ({ key, ...PLACES[key], party: party.map(forFight) })));
+/** Whom you battle in the story: { key: the event's id, name, title, look, party }. */
+export const STORY_FOES = Object.freeze(STORY_PARTIES.map(({ key, party }) => {
+  const { name, look, battle } = STORY.find(({ id }) => id === key);
+  return { key, name, title: battle.title, look, party: party.map(forFight) };
+}));
+const storyFoe = (key) => STORY_FOES.find((foe) => foe.key === key);
+const opponent = (key) => storyFoe(key) ?? LEAGUE.find((leader) => leader.key === key);
 
 /** Who to challenge next; undefined once the Champion is beaten. */
 export const nextLeader = (roster) => LEAGUE.find(({ key }) => !roster.gym.badges[key]);
 /** The Elite Four and the Champion, once beaten, battle again as often as you like. */
 export const isRematch = (roster, key) => !!roster.gym.badges[key] && LEAGUE.findIndex((leader) => leader.key === key) >= BADGES;
 /** Why `key` can't be challenged now: "won", "locked" or "rest"; null when you can. */
-export const leaderBlock = (roster, key) => isRematch(roster, key) ? null : roster.gym.badges[key] ? "won" : nextLeader(roster)?.key !== key ? "locked" : roster.gym.rest ? "rest" : null;
+export const leaderBlock = (roster, key) => storyFoe(key) ? (roster.storyWon === key ? "won" : nextStory(roster)?.id === key ? null : "locked")
+  : isRematch(roster, key) ? null : roster.gym.badges[key] ? "won" : nextLeader(roster)?.key !== key ? "locked" : roster.gym.rest ? "rest" : null;
 
 /** Half as much again as a wild battle, for each foe to the one that beat it, shared as always. */
 function trainerExp(r, mine, foes, rounds, env, ctx) {
@@ -45,17 +54,17 @@ function trainerExp(r, mine, foes, rounds, env, ctx) {
   }
 }
 
-/** The battle against a leader, with the whole party, to play turn by turn; null when refused. */
+/** The battle against a leader or one of the story, with the whole party, to play turn by turn; null when refused. */
 export function startChallenge(roster, key) {
   const mine = roster.team.map((id) => roster.mons[id]);
-  return leaderBlock(roster, key) || mine.every(({ egg }) => egg) ? null : { ...openBattle(mine, LEAGUE.find((leader) => leader.key === key).party), rounds: [] };
+  return leaderBlock(roster, key) || mine.every(({ egg }) => egg) ? null : { ...openBattle(mine, opponent(key).party), rounds: [] };
 }
 
 /** What a challenge that is over changes, with all its `rounds`. The roster may have moved on since it began. Returns
- *  { roster, evolved }. A rematch gives experience only, and losing one costs no rest. */
+ *  { roster, evolved }. A rematch and a battle of the story give experience only, and losing one costs no rest. */
 export function settleChallenge(roster, key, { won, mine: { team }, rounds }, env) {
   if (leaderBlock(roster, key)) return { roster, evolved: [] };
-  const leader = LEAGUE.find((other) => other.key === key), foes = leader.party, ctx = { evolved: [] }, again = isRematch(roster, key);
+  const leader = opponent(key), foes = leader.party, ctx = { evolved: [] }, again = isRematch(roster, key);
   const mine = Object.fromEntries(team.map(({ mon, slot }) => [slot, mon]));
   const next = edit(roster, (r) => {
     for (const { species } of foes) r.dex.seen[species] ??= env.at;
@@ -63,6 +72,12 @@ export function settleChallenge(roster, key, { won, mine: { team }, rounds }, en
     for (const { mon, ate } of team) if (ate && r.mons[mon.id]?.item === mon.item) {
       r.mons[mon.id].item = null;
       say(r, `${monLabel(mon.species)} 用掉了攜帶的${itemName(mon.item)}。`, env.at);
+    }
+    if (storyFoe(key)) {
+      if (won) r.storyWon = key;
+      say(r, won ? `打贏了 ${leader.name}！隊伍得到了經驗值。` : `這次輸給了 ${leader.name}。可以馬上再去找他挑戰。`, env.at);
+      if (won) trainerExp(r, mine, foes, rounds, env, ctx);
+      return;
     }
     if (again) {
       say(r, won ? `再次打贏了 ${leader.name}！隊伍得到了經驗值。` : `這次輸給了 ${leader.name}。可以馬上再挑戰。`, env.at);

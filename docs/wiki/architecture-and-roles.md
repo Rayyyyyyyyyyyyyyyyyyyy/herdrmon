@@ -6,7 +6,7 @@ When `herdr-app check mods/herdrmon` runs with no `role`, `Herdrmon` instantiate
 
 ## Layout Grid (`layouts/herdrmon.json`)
 
-- **Root**: horizontal row (neutral `#303030` gutter, `titlebar: "none"`, traffic lights at `[16, 19]`); mod-rendered chrome uses the selected Emerald/Ruby/Sapphire palette.
+- **Root**: horizontal row (transparent with `window_blur`; the bar, frame, utility panel and World keep a solid `#303030`, and only `main` is translucent (`#10241eb8`, `terminal_opacity: 0`), `titlebar: "none"`, traffic lights at `[16, 19]`); mod-rendered chrome uses the selected Emerald/Ruby/Sapphire palette.
 - **Left column (`party`)**: `340 px` (`240–460` resizable bounds):
   - `party-head` (`40 px`, `window_drag: true`): `PartyHead`
   - `party-body`: `Party`

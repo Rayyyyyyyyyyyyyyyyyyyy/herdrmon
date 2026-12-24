@@ -395,3 +395,36 @@ test("the PC sorts and filters, newest first by default, and an egg keeps its se
   assert.deepEqual([ids({ type: "water" }), ids({ type: "psychic" }), ids({ shiny: true }), ids({ evolves: true })], [["4"], ["2"], ["3"], ["3", "2"]]);
   assert.deepEqual(ids({ type: "psychic", shiny: true }), []);
 });
+
+test("a Master Ball always catches, is used up only when thrown, and is never found or held", () => {
+  const waiting = { id: "50", species: "mewtwo", level: 40, shiny: false, ball: "poke", at: START }, env = { at: START, rand16: () => 65535 };
+  const own = { ...starter(), nextId: 60, wild: [waiting, { ...waiting, id: "51" }], items: { master_ball: 1 } };
+  assert.equal(R.throwBalls(own, ["50"], env).thrown[0].got, false);
+  const { roster, thrown } = R.throwBalls(own, ["50", "51"], { ...env, master: true });
+  assert.deepEqual(thrown.map(({ foe, got }) => [foe.id, foe.ball, got]), [["50", "master", true]], "one ball, one Pokémon");
+  assert.deepEqual([roster.items.master_ball, roster.wild.map((f) => f.id), roster.mons[50].species], [undefined, ["51"], "mewtwo"]);
+  assert.equal(R.throwBalls(roster, ["51"], { ...env, master: true }).roster, roster, "none left");
+  const full = { ...own, mons: Object.fromEntries(Array.from({ length: R.ROSTER_CAP }, (_, i) => [i + 1, own.mons[1]])) };
+  assert.equal(R.throwBalls(full, ["50"], { ...env, master: true }).roster.items.master_ball, 1, "a full PC keeps the ball");
+  assert.equal(R.applyItem(own, "1", "master_ball", { at: START, hour: 15 }).roster, own);
+  let found = starter();
+  const rand16 = lcg(5);
+  for (let i = 0; i < 1500; i++) found = R.battleInGrass(found, { by: "1", foe: { species: "zigzagoon", level: 2, ball: "poke" } }, envAt(START, { rand16 })).roster;
+  assert.ok(Object.keys(found.items).length > 15 && !found.items.master_ball);
+});
+
+test("each Pokédex milestone pays once, also for species caught before milestones existed", () => {
+  const caughtN = (n) => ({ ...starter(), dex: { seen: {}, caught: Object.fromEntries(POKEDEX.slice(0, n).map((species) => [species, START])) } });
+  const { prizes, ...old } = caughtN(26);
+  let own = R.readRoster(old);
+  assert.deepEqual([own.version, own.prizes, R.nextMilestone(own).need], [1, [], 10]);
+  own = R.claimPrize(own, 10, START);
+  assert.deepEqual([own.items.rare_candy, own.items.link_cable, R.nextMilestone(own).need], [2, 1, 25]);
+  assert.equal(R.claimPrize(own, 10, START), own, "once");
+  own = R.claimPrize(own, 25, START);
+  assert.equal(R.claimPrize(own, 50, START), own, "not yet");
+  assert.equal(R.claimPrize(own, 11, START), own);
+  let all = caughtN(386);
+  for (const { need } of R.MILESTONES) all = R.claimPrize(R.readRoster(JSON.parse(JSON.stringify(all))), need, START);
+  assert.deepEqual([R.MILESTONES.map(({ need }) => need), all.items.master_ball, R.nextMilestone(all)], [[10, 25, 50, 100, 150, 200, 300, 386], 7, null]);
+});

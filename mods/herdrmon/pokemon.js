@@ -10,8 +10,8 @@ import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
 import { monLabel } from "./editions/pokedex.js";
 import {
-  ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, bagOf, boxList, chooseStarter, decideMove, fromDaycare, hasRoster, itemName, letGo, midTask, moveUp, nameOf,
-  onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
+  ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
+  itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
@@ -51,10 +51,10 @@ export default class Pokemon {
 
   close() { this.closed = true; this.scroll?.release(); }
 
-  save(next, cx, { evolved = [], refused = "現在不能這麼做。" } = {}) {
+  save(next, cx, { evolved = [], refused = "現在不能這麼做。", done = null } = {}) {
     if (!this.live) return;
     // An edit that isn't allowed returns the roster it was given.
-    this.note = next === this.own ? refused : null;
+    this.note = next === this.own ? refused : done;
     if (next !== this.own) saveRoster(next, evolved);
     this.releasing = null;
     cx.notify();
@@ -151,8 +151,8 @@ export default class Pokemon {
       .child(this.boxes(own, sel, "hm-mon-b", { empty: "電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。" }));
   }
 
-  throwAt(ids, cx) {
-    const { roster: next, thrown } = throwBalls(this.own, ids, { at: Date.now(), rand16 });
+  throwAt(ids, cx, master = false) {
+    const { roster: next, thrown } = throwBalls(this.own, ids, { at: Date.now(), rand16, master });
     this.save(next, cx, { refused: "電腦已經滿了，先野放幾隻再丟球。" });
     if (!thrown.length || !this.live) return;
     const mine = this.thrown = { at: animPref() ? Date.now() : 0, list: thrown };
@@ -203,16 +203,21 @@ export default class Pokemon {
         .child(label(`${own.dex.caught[foe.species] != null ? "已抓過" : "還沒抓過"} · ${BALLS[foe.ball]}`, { size: 10, color: "#d4e8fc" }))
         .child(div().flex().gap(4)
           .child(button(`hm-mon-throw-${foe.id}`, "丟球", (_e, cx) => this.throwAt([foe.id], cx), { on: !rolling }))
-          .child(button(`hm-mon-letgo-${foe.id}`, "放走", (_e, cx) => this.save(letGo(this.own, foe.id), cx))))))
+          .child(button(`hm-mon-letgo-${foe.id}`, "放走", (_e, cx) => this.save(letGo(this.own, foe.id), cx))))
+        .when(own.items.master_ball > 0, (e) => e.child(button(`hm-mon-master-${foe.id}`, `大師球 ×${own.items.master_ball}`, (_e, cx) => this.throwAt([foe.id], cx, true), { on: !rolling, tip: "必定抓到，用掉一顆" })))))
         : label("現在沒有等著你的野生寶可夢。完成任務後，遇到的會出現在這裡。"));
   }
 
   dex(own) {
     const all = this.X.pokedex, pager = this.pager("dex", all.length), from = this.page * PAGE.dex;
-    const count = (set) => Object.keys(set).length;
+    const prize = nextMilestone(own), have = caughtCount(own), ready = !!prize && have >= prize.need;
     return div().flex().flex_col().gap(8)
       .child(div().flex().items_center().justify_between()
-        .child(label(`抓到 ${count(own.dex.caught)} · 看過 ${count(own.dex.seen)} · 全部 ${all.length}`)).child(pager))
+        .child(label(`抓到 ${have} · 看過 ${Object.keys(own.dex.seen).length} · 全部 ${all.length}`)).child(pager))
+      .child(prize ? div().flex().items_center().gap(8).p(6).rounded(5).bg(P.seaHi).border(2).border_color(ready ? P.gold : P.line)
+        .child(label(`${ready ? "達成" : "下一個"}里程碑：抓到 ${prize.need} 種${ready ? "" : `，還差 ${prize.need - have} 種`}。獎勵：${itemsText(prize.items)}`, { size: 11 }).flex_1().min_w(0).whitespace_normal())
+        .child(button("hm-mon-prize", "領取", (_e, cx) => this.save(claimPrize(this.own, prize.need, Date.now()), cx, { done: `得到 ${itemsText(prize.items)}！` }), { on: ready, active: ready }))
+        : label("圖鑑里程碑的獎勵都領完了，恭喜你！", { size: 11 }))
       .child(div().flex().flex_wrap().gap(6).children(all.slice(from, from + PAGE.dex).map((species, i) => {
         const seen = own.dex.seen[species] != null, got = own.dex.caught[species] != null;
         return div().id(`hm-mon-d-${species}`).w(98).h(74).flex_none().p(4).flex().flex_col().items_center().rounded(5).bg(got ? P.seaHi : P.seaLo).border(2).border_color(got ? P.gold : P.line)
@@ -237,10 +242,10 @@ export default class Pokemon {
       .when(!mine.length, (e) => e.child(label("還沒有道具。")))
       .children(mine.map((key) => div().id(`hm-mon-it-${key}`).flex().items_center().gap(8).px(8).py(5).bg(P.seaHi).border(2).border_color(P.line).rounded(4)
         .child(div().flex_1().min_w(0).child(label(`${ITEMS[key].name} × ${own.items[key]}`)).child(label(`${ITEMS[key].kind} · ${ITEMS[key].text}`, { size: 10.5, color: "#d4e8fc" })))
-        .child(button(`hm-mon-use-${key}`, "給牠", (_e, cx) => {
+        .when(forMon(key), (e) => e.child(button(`hm-mon-use-${key}`, "給牠", (_e, cx) => {
           const { roster: next, evolved } = applyItem(this.own, mon.id, key, { at: Date.now(), hour: new Date().getHours() });
           this.save(next, cx, { evolved, refused: `${ITEMS[key].name}對${nameOf(mon)}沒有效果。` });
-        }, { on: !!mon && !mon.egg }))));
+        }, { on: !!mon && !mon.egg })))));
   }
 
   daycare(own, sel) {

@@ -12,7 +12,7 @@ export const WILD_CAP = 10;
 export const STROLL_BATTLE_GAP_MS = 5 * 60000;
 const LEAVE_MS = 10000, LOG_SIZE = 12, DAY_MS = 86400000;
 
-const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具";
+const STONE = "進化石", HELD = "攜帶道具", MEDICINE = "使用道具", BALL = "捕捉道具";
 const vitamin = (name, stat) => ({ name, kind: MEDICINE, stat, weight: 4, text: "努力值 +10（上限 100）" });
 const stone = (name) => ({ name, kind: STONE, weight: 3, text: "讓特定寶可夢進化" });
 const tradeItem = (name) => ({ name, kind: HELD, weight: 1, text: "攜帶後搭配連接線進化" });
@@ -31,8 +31,22 @@ export const ITEMS = Object.freeze({
   everstone: { name: "不變之石", kind: HELD, weight: 1, text: "攜帶時不會進化" },
   kings_rock: tradeItem("王者之證"), metal_coat: tradeItem("金屬膜"), dragon_scale: tradeItem("龍之鱗片"),
   up_grade: tradeItem("升級資料"), deep_sea_tooth: tradeItem("深海之牙"), deep_sea_scale: tradeItem("深海鱗片"),
+  master_ball: { name: "大師球", kind: BALL, weight: 0, text: "到「野生」丟出，必定抓到" }, // a prize, never found
 });
 export const itemName = (key) => ITEMS[key]?.name ?? key;
+export const forMon = (key) => ITEMS[key].kind !== BALL;
+export const itemsText = (items) => Object.entries(items).map(([key, n]) => `${itemName(key)} ×${n}`).join("、");
+/** What the Pokédex pays when you have caught `need` species, each once. */
+export const MILESTONES = Object.freeze([
+  { need: 10, items: { rare_candy: 2, link_cable: 1 } },
+  { need: 25, items: { rare_candy: 3, fire_stone: 1, water_stone: 1, leaf_stone: 1, thunder_stone: 1 } },
+  { need: 50, items: { master_ball: 1, exp_share: 1 } },
+  { need: 100, items: { master_ball: 1, lucky_egg: 1 } },
+  { need: 150, items: { rare_candy: 5, moon_stone: 1, sun_stone: 1, link_cable: 2 } },
+  { need: 200, items: { master_ball: 1, macho_brace: 1, soothe_bell: 1 } },
+  { need: 300, items: { master_ball: 1, rare_candy: 10 } },
+  { need: 386, items: { master_ball: 3, rare_candy: 20 } },
+]);
 const DROPS = Object.entries(ITEMS), DROP_TOTAL = DROPS.reduce((n, [, item]) => n + item.weight, 0);
 
 const record = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -45,6 +59,7 @@ export function readRoster(raw) {
     daycare: { ids: (raw.daycare?.ids ?? []).filter(known), egg: raw.daycare?.egg ?? null },
     duty: raw.duty ?? {}, items: raw.items ?? {}, dex: { seen: raw.dex?.seen ?? {}, caught: raw.dex?.caught ?? {} },
     wild: raw.wild ?? [], log: raw.log ?? [], logged: raw.logged ?? 0,
+    prizes: raw.prizes ?? [],
   };
 }
 export const hasRoster = (roster) => Object.keys(roster.mons).length > 0;
@@ -273,19 +288,21 @@ export function partnerOfMon(mon) {
 // ---- what the player does -----------------------------------------------------------------------
 
 /** Throw one ball at each waiting foe in `ids`: caught ones go to the PC, the others are gone.
- *  Foes stay when the PC is full. `thrown` tells the view what happened. */
-export function throwBalls(roster, ids, { at, rand16 }) {
+ *  Foes stay when the PC is full. `master` uses up a Master Ball for each instead of the ball that came
+ *  with it. `thrown` tells the view what happened. */
+export function throwBalls(roster, ids, { at, rand16, master = false }) {
   const thrown = [];
   const next = edit(roster, (r) => {
     for (const foe of r.wild.filter(({ id }) => ids.includes(id))) {
-      if (Object.keys(r.mons).length >= ROSTER_CAP) break;
-      const { id, species, level, shiny, ball } = foe, got = catches(species, ball, rand16);
+      if (Object.keys(r.mons).length >= ROSTER_CAP || (master && !r.items.master_ball)) break;
+      if (master) spend(r, "master_ball");
+      const { id, species, level, shiny } = foe, ball = master ? "master" : foe.ball, got = catches(species, ball, rand16);
       r.wild = r.wild.filter((other) => other.id !== id);
       if (got) {
         r.mons[id] = makeMon({ id, species, level, shiny, how: "wild", at }, rand16);
         caught(r, species, at);
       }
-      thrown.push({ foe, got });
+      thrown.push({ foe: { ...foe, ball }, got });
     }
     return thrown.length > 0;
   });
@@ -352,13 +369,25 @@ export const decideMove = (roster, id, slot) => edit(roster, (r) => {
   if (slot != null) mon.moves[slot] = move;
 });
 
+const gain = (r, items) => { for (const [key, n] of Object.entries(items)) r.items[key] = (r.items[key] ?? 0) + n; };
+export const caughtCount = (roster) => Object.keys(roster.dex.caught).length;
+/** The first milestone you haven't collected, reached or not; null when all are. */
+export const nextMilestone = (roster) => MILESTONES.find(({ need }) => !roster.prizes.includes(need)) ?? null;
+export const claimPrize = (roster, need, at) => edit(roster, (r) => {
+  const prize = MILESTONES.find((other) => other.need === need);
+  if (!prize || r.prizes.includes(need) || caughtCount(r) < need) return false;
+  r.prizes.push(need);
+  gain(r, prize.items);
+  say(r, `圖鑑收集到 ${need} 種，得到 ${itemsText(prize.items)}！`, at);
+});
+
 const spend = (r, key) => { if (--r.items[key] <= 0) delete r.items[key]; };
 /** Use an item, or give a held one. Returns the same roster when it would have no effect. */
 export function applyItem(roster, id, key, { at, hour }) {
   const item = ITEMS[key], ctx = { evolved: [] };
   const next = edit(roster, (r) => {
     const mon = r.mons[id];
-    if (!item || !(r.items[key] > 0) || !mon || mon.egg || r.daycare.ids.includes(id)) return false;
+    if (!item || !forMon(key) || !(r.items[key] > 0) || !mon || mon.egg || r.daycare.ids.includes(id)) return false;
     if (item.kind === HELD) {
       if (mon.item === key) return false;
       if (mon.item) r.items[mon.item] = (r.items[mon.item] ?? 0) + 1;

@@ -104,3 +104,23 @@ test("the PC and the Day Care share one sort and filter, and a change goes back 
   f.click("hm-mon-type-all");
   assert.match(f.text(), /符合 35 隻/, "an egg can't board");
 });
+
+test("Master Balls show beside each foe while you have one, and milestones are collected in the Pokédex", () => {
+  const own = fixture().state.own, caught = Object.fromEntries(Dex.POKEDEX.slice(0, 50).map((species) => [species, 1]));
+  const foe = { id: "9", species: "mewtwo", level: 5, shiny: false, ball: "poke", at: 0 };
+  const f = fixture({ own: { ...own, wild: [foe], prizes: [10, 25], dex: { seen: caught, caught } } });
+  f.click("hm-mon-tab-wild");
+  assert.ok(!f.can("hm-mon-master-9"));
+  f.click("hm-mon-tab-dex");
+  assert.match(f.text(), /達成里程碑：抓到 50 種。獎勵：大師球 ×1/);
+  f.click("hm-mon-prize");
+  assert.match(f.text(), /得到 大師球 ×1.*下一個里程碑：抓到 100 種，還差 50 種/);
+  assert.ok(!f.can("hm-mon-prize"));
+  f.click("hm-mon-tab-items");
+  assert.match(f.text(), /大師球 × 1/);
+  assert.ok(!f.can("hm-mon-use-master_ball") && f.can("hm-mon-use-exp_share"));
+  f.click("hm-mon-tab-wild");
+  f.click("hm-mon-master-9");
+  assert.match(f.text(), /抓到了/);
+  assert.ok(f.state.own.dex.caught.mewtwo && !f.state.own.items.master_ball);
+});

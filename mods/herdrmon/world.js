@@ -35,7 +35,7 @@ import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, roamHomes, standingTile, strollAt, strollFoeSpot } from "./field.js";
+import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, roamHomes, standingTile, strollAt, strollFoeSpot, trainerLines } from "./field.js";
 import { ROADS_KEY, dayOf, fieldMapOf, landPool, moveToRoad, outbreakOn, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -1377,21 +1377,24 @@ export default class World {
     const taken = new Set([...entityTiles, ...reservedTiles]), kept = this.rivalSpot;
     if (kept?.key !== rival.key || taken.has(keyOf(kept.x, kept.y))) {
       for (const at of [this.player, this.walkTo]) if (at) taken.add(keyOf(Math.round(at.x), Math.round(at.y)));
-      const tile = standingTile(town, taken, rival.roll);
+      // Best a tile with room for the battle; another roll finds one on nearly every road.
+      const ground = new Set(town.walk.map(([x, y]) => keyOf(x, y))), tiles = Array.from({ length: 8 }, (_, i) => standingTile(town, taken, rival.roll + i * 97)).filter(Boolean);
+      const tile = tiles.find((at) => trainerLines(ground, at, taken).some(({ level }) => level)) ?? tiles[0] ?? null;
       this.rivalSpot = tile && { key: rival.key, ...tile };
     }
     return this.rivalSpot && { ...rival, x: this.rivalSpot.x, y: this.rivalSpot.y };
   }
 
-  /** A press on that trainer: walk up to them, to a side with room for the battle if there is one. */
+  /** A press on that trainer: walk to where both Pokémon fit between you, or up to them where there is no room. */
   visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, cx) {
     if (!this.player || this.player.mode === "fly" || this.walkTo?.fight?.rival) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
-    const [to] = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
-      .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)))
-      .map((tile) => ({ tile, room: battleSpots(walkSet, tile, entityTiles) ? 0 : 1, steps: bfsPath(walkSet, x, y, tile.x, tile.y, entityTiles)?.length ?? 9999 }))
-      .sort((a, b) => a.room - b.room || a.steps - b.steps);
-    if (to) this.sendPlayer({ spaceId, mapKey, address: target.address, ...to.tile, rival: rival.key, face: faceToward(to.tile.x, to.tile.y, rival.x, rival.y) }, cx);
+    const lines = trainerLines(walkSet, rival, entityTiles), beside = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
+      .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)));
+    const [to] = (lines.length ? lines : beside)
+      .map((tile) => ({ tile, steps: (bfsPath(walkSet, x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
+      .sort((a, b) => a.steps - b.steps);
+    if (to) this.sendPlayer({ spaceId, mapKey, address: target.address, x: to.tile.x, y: to.tile.y, rival: rival.key, face: faceToward(to.tile.x, to.tile.y, rival.x, rival.y) }, cx);
   }
 
   /** The player stands before the trainer: like a battle in the grass, the result is saved first. */
@@ -1400,7 +1403,8 @@ export default class World {
     const own = roster(), { roster: next, evolved, battle } = battleRival(own, this.X, rival, { at: now, hour: new Date(now).getHours(), rand16 });
     if (!battle) return this.say("訓練家：「你的寶可夢都在忙啊，等牠們有空再來比一場！」", now);
     saveRoster(next, evolved, now);
-    const until = now + GRASS_BATTLE_MS, [mon] = battle.mine, [first] = battle.foes, spots = battleSpots(walkSet, walkTo, entityTiles);
+    const until = now + GRASS_BATTLE_MS, [mon] = battle.mine, [first] = battle.foes;
+    const spots = trainerLines(walkSet, rival, entityTiles).find((line) => line.x === walkTo.x && line.y === walkTo.y)?.spots ?? null;
     const foe = { ...first, label: `訓練家的 ${monLabel(first.species)} Lv ${first.level}` };
     walkTo.fight = { mon, foe, spots, until, rival };
     if (spots) walkTo.face = this.player.face = this.player.endFace = faceToward(walkTo.x, walkTo.y, spots.mon.x, spots.mon.y);

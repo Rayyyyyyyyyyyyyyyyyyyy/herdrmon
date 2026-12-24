@@ -53,8 +53,9 @@ These core rules govern the overworld and are kept consistent across enhancement
   Pokémon (`mon.foughtAt`). A species you already caught waits only 1 time in 8, so `wild` isn't flushed.
 - **Trainers on the road (`rivalAt()`, `visitRival()`, `startRivalBattle()`):** One stands on each space's wild road per half
   hour. `rivalOn()` and `rivalParty()` (`league.js`) work out looks, tile and party from the clock, so nothing is saved until you
-  battle. `standingTile()` (`field.js`) keeps clear of exits and of anyone's only way through. A press walks the player beside
-  them; on arrival `battleRival()` sends the party members not in the middle of a task and saves the result, and the grass battle's
+  battle. `standingTile()` (`field.js`) keeps clear of exits and of anyone's only way through. A press walks the player into
+  line with them (`trainerLines()`: you, yours, theirs, them; three or four tiles), or beside them where nothing fits, and then
+  no Pokémon are drawn; on arrival `battleRival()` sends the party members not in the middle of a task and saves the result, and the grass battle's
   picture plays. A win pays 1.5× EXP and an item, a loss costs nothing, and either way they leave (`rivals`). If nobody is free they
   only say so. Off in demos, checks and scene maps.
 - **Townsfolk arrivals (`syncTownsfolkFlies()`, `renderTownspersonFly()`):** Dry shells still use the `1650 ms` Gen 3 Fly sequence; wet shells fade with `water_surfacing` for `480 ms`. Both gate greetings until arrival, or complete immediately with reduced motion. Space switches baseline pre-existing residents.

@@ -622,6 +622,19 @@ export function battleSpots(walkSet, { x, y }, blocked = new Set()) {
   return null;
 }
 
+/** Where to stand to battle a trainer at x, y: in line with them, both Pokémon between you, theirs beside them.
+ *  Level lines first, since the attacks fly sideways; a free tile between the two where there is room. */
+export function trainerLines(walkSet, { x, y }, blocked = new Set()) {
+  const lines = [];
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+    const at = (n) => fieldSpot(x + n * dx, y + n * dy);
+    let room = 0;
+    while (room < 4 && walkSet.has(keyOf(x + (room + 1) * dx, y + (room + 1) * dy)) && !blocked.has(keyOf(x + (room + 1) * dx, y + (room + 1) * dy))) room++;
+    if (room >= 3) lines.push({ x: x + room * dx, y: y + room * dy, level: dy === 0, spots: { foe: at(1), mon: at(room - 1) } });
+  }
+  return lines;
+}
+
 // A stroll: rest at home, up to three tiles out, a pause long enough for a battle, and the same way back.
 export const STROLL_STEP_MS = 700;
 const STROLL = [0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 2, 1];

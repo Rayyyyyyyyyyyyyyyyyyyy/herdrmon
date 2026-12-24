@@ -636,13 +636,15 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
   f.render(world, 1000);
   assert.deepEqual([world.rivalSpot.x, world.rivalSpot.y], [x, y], "stays put");
   f.id("hm-rival").props.on_click(null, f.cx);
-  assert.equal(Math.abs(world.walkTo.x - x) + Math.abs(world.walkTo.y - y), 1, "beside the trainer");
+  assert.ok(world.walkTo.y === y && [3, 4].includes(Math.abs(world.walkTo.x - x)), "in line with the trainer, with room between");
   f.render(world, 1001);
   assert.equal(f.state.roster, own, "not before the player gets there");
   f.render(world, 12000);
   const saved = f.state.roster;
   assert.equal(Object.keys(saved.rivals).length, 1);
   assert.ok(f.has("hm-rival") && f.has("hm-grass-mon") && f.has("hm-grass-wild") && !f.has("hm-a-p"));
+  const { spots } = world.walkTo.fight, line = [world.player.x, spots.mon.x, spots.foe.x, x];
+  assert.ok(line.every((at, i) => !i || Math.sign(at - line[i - 1]) === Math.sign(x - world.player.x)), `you, yours, theirs, them: ${line}`);
   assert.match(world.messageAt(12000).text, /訓練家派出 .* 來挑戰！去吧，treecko！/);
   f.render(world, 13000);
   assert.equal(f.state.roster, saved, "saved once");
@@ -669,6 +671,15 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
     quiet.render(view, 0);
     assert.ok(!quiet.has("hm-rival"));
   }
+});
+
+test("a battle with a trainer needs three tiles in a line, and takes four", () => {
+  const row = (n, extra = []) => new Set([...Array.from({ length: n }, (_, x) => `${x},0`), ...extra]);
+  const [line] = Field.trainerLines(row(9), { x: 0, y: 0 });
+  assert.deepEqual([line.x, line.spots.foe.x, line.spots.mon.x], [4, 1, 3]);
+  assert.deepEqual(Field.trainerLines(row(4), { x: 0, y: 0 }).map(({ x, spots }) => [x, spots.foe.x, spots.mon.x]), [[3, 1, 2]]);
+  assert.deepEqual(Field.trainerLines(row(3), { x: 0, y: 0 }), []);
+  assert.deepEqual(Field.trainerLines(row(9), { x: 0, y: 0 }, new Set(["2,0"])), []);
 });
 
 test("someone standing on a road never shuts it: paths two tiles wide have room, one tile wide has none", () => {

@@ -127,6 +127,9 @@ Pokémon belong to the player and sessions only borrow them.
   with their Emerald parties from `editions/battle-data.js`. `startChallenge()` sends the whole party and `settleChallenge()` applies the result to the roster as it is by then. A win pays 1.5× EXP for each foe
   through the usual sharing (`reward()`), the Badge and a fixed prize, once. After a loss the party rests (`gym.rest`) until any task is done.
   Once beaten, the Elite Four and Wallace battle again without limit (`isRematch()`), for EXP only and with no rest after a loss; Gym Leaders don't.
+- Each of the 13 speaks before the battle and once you have won it (`LEAGUE_LINES` in `story.js`, by `LEAGUE` key, the lines of `docs/story-lines.md`; a test compares them).
+  挑戰 opens `meeting()` (`pokemon.js`): portrait, name and `before`, with 開始對戰, which calls `takeOn()`, and 返回, which changes nothing. Neither is kept: another tab or a closed window goes back to the list.
+  `after` stands above the prize in the result, only when the battle won the Badge. A rematch (再戰) has neither.
 - You play these battles: `command()` (`pokemon.js`) shows the menu that is open and `orders()` lists what can be done in it, for the mouse and the keys (`press()`) alike. `battle-menu.js` draws
   them as Emerald does, at the places its window templates give: what to do and which move under the scene, the party and the Bag over the whole screen. 逃走 asks whether to give up, which counts as a loss. The result is saved the moment it is decided.
   The battle is kept in memory (`ongoing`) when the tab or window closes, and is dropped without a loss when the app restarts.

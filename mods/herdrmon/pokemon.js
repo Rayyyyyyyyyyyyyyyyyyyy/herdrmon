@@ -27,7 +27,7 @@ import { TAB, genderMark, partyMenu } from "./party-menu.js";
 import { drawBox } from "./pc.js";
 import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
 import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
-import { STORY, nextStory } from "./story.js";
+import { LEAGUE_LINES, STORY, nextStory } from "./story.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, TYPE_LABELS, abilityOf, evolutionHints, expAt, expRatio, genderOf, growthOf, learnable, moveLabel,
   natureEffect, natureOf, pairing, statsOf,
@@ -64,6 +64,8 @@ function moveTip(move, barred) {
 }
 const aboutMon = (own, mon) => mon.egg ? `蛋 · 還要 ${mon.egg} 個任務`
   : `${[`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, genderMark(mon), `Lv ${mon.level}`].filter(Boolean).join(" ")}${onDuty(own, mon.id) ? " · 上場中" : ""}`;
+/** What someone says, a line of the script to a row. */
+const spoken = (text, size) => text.split("\n").map((line) => label(line, { size }).whitespace_normal());
 const toNext = (mon) => mon.level < MAX_LEVEL ? expAt(mon.species, mon.level + 1) - mon.exp : 0;
 const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 /** The challenge being played, kept when the window closes so it can't be used to get out of a loss.
@@ -80,7 +82,7 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X; this.cx = cx;
     this.live = !pr.demo && !checking();
-    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.matching = false; this.item = null; this.releasing = null; this.picks = null; this.note = null; this.slot = null;
+    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.matching = false; this.item = null; this.releasing = null; this.picks = null; this.note = null; this.slot = null; this.meets = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
@@ -107,7 +109,7 @@ export default class Pokemon {
   /** Another tab. A battle still going on waits for you in 道館. */
   open(tab, cx) {
     const moved = tab !== this.tab;
-    this.tab = tab; this.page = 0; this.menu = null; this.thrown = null; this.picks = null; this.note = null;
+    this.tab = tab; this.page = 0; this.menu = null; this.thrown = null; this.picks = null; this.note = null; this.meets = null;
     if (this.fight) this.fight.beats = null;
     if (this.fight && (moved || this.fight.won != null)) this.score();
     if (this.fight?.won != null) this.fight = null;
@@ -373,8 +375,33 @@ export default class Pokemon {
       })));
   }
 
+  /** `leader` speaks before the battle; null goes back to the list. */
+  meet(leader, cx) {
+    if (!this.live) return;
+    this.meets = leader && { leader, hand: 0 }; this.note = null;
+    this.focus.focus();
+    cx.notify();
+  }
+
+  /** What can be done while a leader speaks: [id, text, go(cx)]. */
+  replies() {
+    return [["hm-mon-meet-start", "開始對戰", (cx) => this.takeOn(this.meets.leader, cx)], ["hm-mon-meet-back", "返回", (cx) => this.meet(null, cx)]];
+  }
+
+  meeting() {
+    const { leader, hand } = this.meets;
+    return div().id("hm-mon-meet").flex().flex_col().items_center().gap(10)
+      .child(div().w_full().flex().items_center().gap(16).p(12).rounded(5).bg(P.seaLo).border(2).border_color(P.line)
+        .child(picture(this.X, this.X.art.trainers?.[leader.key], 64 * SCENE))
+        .child(div().flex_1().min_w(0).flex().flex_col().gap(8).child(txt(titleOf(leader), { size: 18, color: P.paper, shadow: P.line }))
+          .children(spoken(LEAGUE_LINES[leader.key].before, 15))))
+      .child(div().flex().gap(8).children(this.replies().map(([id, text, go], i) => button(id, text, (_e, cx) => go(cx), { active: i === hand }))))
+      .child(label("方向鍵選擇，Enter 決定，Esc 返回", { size: 11, color: "#d4e8fc" }));
+  }
+
   takeOn(leader, cx) {
     if (!this.live) return;
+    this.meets = null;
     const battle = startChallenge(this.own, leader.key);
     this.note = battle ? null : "現在不能這麼做。";
     if (!battle) return cx.notify();
@@ -406,7 +433,8 @@ export default class Pokemon {
     const { leader, battle } = this.fight, before = this.own = roster();
     const { roster: next, evolved } = settleChallenge(before, leader.key, { ...battle, won }, { at: Date.now(), hour: new Date().getHours(), rand16 });
     this.save(next, cx, { evolved });
-    Object.assign(this.fight, { won, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text) });
+    const first = next.gym.badges[leader.key] && !before.gym.badges[leader.key]; // no words after a rematch
+    Object.assign(this.fight, { won, after: first ? LEAGUE_LINES[leader.key].after : null, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text) });
     ongoing = null;
   }
 
@@ -521,13 +549,20 @@ export default class Pokemon {
     cx.notify();
   }
 
-  /** A key in a battle: true when it was for it. */
+  /** A key in a battle or while a leader speaks: true when it was for it. */
   press(key, cx) {
+    const go = ["enter", "space", "z"].includes(key), leave = ["escape", "x", "backspace"].includes(key);
+    if (this.meets) {
+      const hand = { left: 0, up: 0, right: 1, down: 1 }[key];
+      if (go) this.replies()[this.meets.hand][2](cx);
+      else if (leave) this.meet(null, cx);
+      else if (hand != null) { this.meets.hand = hand; cx.notify(); }
+      return go || leave || hand != null;
+    }
     if (this.tab !== "gym" || !this.fight || this.fight.won != null && !this.beat()) return false;
-    const go = ["enter", "space", "z"].includes(key);
     if (this.beat()) { if (go) this.skip(cx); return go; }
     const { menu, options } = this.orders(), at = this.handAt(menu, options);
-    if (["escape", "x", "backspace"].includes(key)) {
+    if (leave) {
       if (!this.fight.menu) return false;
       this.back(cx);
       return true;
@@ -560,9 +595,11 @@ export default class Pokemon {
     const beat = this.fight && this.beat();
     if (beat) return this.replay(beat);
     if (this.fight && this.fight.won == null) return this.command();
+    if (this.meets) return this.meeting();
     const next = nextLeader(own), story = this.live ? STORY[own.story] : null;
     return div().flex().flex_col().gap(6)
       .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
+        .children(this.fight.after ? [label(titleOf(this.fight.leader), { size: 14 }), ...spoken(this.fight.after, 13)] : [])
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .when(!!story, (e) => e.child(label(`${story.chapter}：${nextStory(own) ? `${story.name}在路上等你說話。`
@@ -578,7 +615,7 @@ export default class Pokemon {
             .child(icon(this.X, mon.species, false, `hm-mon-gym-${leader.key}-${slot}`, 1)).child(label(`Lv ${mon.level}`, { size: 9.5 })))))
           .when(badge, (e) => e.child(picture(this.X, this.X.art.badges?.[leader.key], 30).opacity(won ? 1 : 0.25)))
           .child(div().w(badge ? 152 : 190).flex_none().flex().flex_col().gap(4).child(label(status, { size: 10.5, color: "#d4e8fc" }).whitespace_normal())
-            .when(!block || block === "rest", (e) => e.child(button(`hm-mon-challenge-${leader.key}`, again ? "再戰" : "挑戰", (_e, cx) => this.takeOn(leader, cx), { on: !block, active: !block }))));
+            .when(!block || block === "rest", (e) => e.child(button(`hm-mon-challenge-${leader.key}`, again ? "再戰" : "挑戰", (_e, cx) => again ? this.takeOn(leader, cx) : this.meet(leader, cx), { on: !block, active: !block }))));
       }));
   }
 

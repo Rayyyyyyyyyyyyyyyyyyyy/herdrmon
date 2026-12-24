@@ -17,12 +17,12 @@ import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
-import { beatSound, beatsOf } from "./battle.js";
+import { beatSound, beatsOf, movesOf, mustSwitch, onField, opening, takeTurn, wonBattle } from "./battle.js";
 import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
-import { LEAGUE, challenge, isRematch, leaderBlock, nextLeader } from "./league.js";
+import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
   natureEffect, natureOf, statsOf,
@@ -55,6 +55,9 @@ function moveTip(move) {
     power ? "" : "（這裡的對戰只算威力，不會用到這招）"].filter(Boolean).join("\n");
 }
 const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
+/** The challenge being played, kept when the window closes so it can't be used to get out of a loss.
+ *  shortcut: gone when the app restarts, which costs nothing; save it with the roster if that gets abused. */
+let ongoing = null;
 const ordinary = (own) => own.wild.filter((foe) => !foe.balls).map((foe) => foe.id);
 
 function sample() {
@@ -66,13 +69,14 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X; this.cx = cx;
     this.live = !pr.demo && !checking();
-    this.tab = pr.tab ?? "team"; this.thrown = null; this.fight = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.typesOpen = false; this.item = null; this.releasing = null; this.note = null;
+    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.typesOpen = false; this.item = null; this.releasing = null; this.picks = null; this.note = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
+    if (this.fight) this.score();
   }
 
-  close() { this.closed = true; this.scroll?.release(); if (this.fight?.beats) this.tune(); }
+  close() { this.closed = true; this.scroll?.release(); if (this.fight) { this.fight.beats = null; if (this.tab === "gym") this.tune(); } }
 
   /** A battle's track over the music that plays, or without `num` that music again. One at a time, in order. */
   tune(num) {
@@ -80,6 +84,23 @@ export default class Pokemon {
       const index = await music.loadIndex(this.X.key);
       if (index) await (num ? music.interlude(index, num) : music.resume(index));
     }).catch(() => {});
+  }
+
+  /** The music for what is on show: the battle's while one goes on. */
+  score() {
+    const { leader, won } = this.fight ?? {}, { battles } = this.X.soundtrack;
+    this.tune(this.tab !== "gym" || !leader || won != null ? undefined
+      : LEAGUE.indexOf(leader) < BADGES ? battles.leader : leader === LEAGUE.at(-1) ? battles.champion : battles.elite);
+  }
+
+  /** Another tab. A battle still going on waits for you in 道館. */
+  open(tab, cx) {
+    const moved = tab !== this.tab;
+    this.tab = tab; this.page = 0; this.thrown = null; this.picks = null; this.note = null;
+    if (this.fight) this.fight.beats = null;
+    if (this.fight && (moved || this.fight.won != null)) this.score();
+    if (this.fight?.won != null) this.fight = null;
+    cx.notify();
   }
 
   save(next, cx, { evolved = [], refused = "現在不能這麼做。", done = null } = {}) {
@@ -108,7 +129,7 @@ export default class Pokemon {
       .child(div().flex_none().flex().items_center().justify_between().px(12).py(7).bg(P.versionLo).border_b(2).border_color(P.line)
         .child(txt("我的寶可夢", { size: 16, color: P.paper, shadow: P.line }))
         .child(div().flex().gap(5)
-          .children(own ? TABS.map(([key, name]) => button(`hm-mon-tab-${key}`, key === "wild" && own.wild.length ? `${name} ${own.wild.length}` : name, (_e, cx) => { this.tab = key; this.page = 0; this.thrown = this.fight = null; this.note = null; cx.notify(); }, { active: this.tab === key })) : [])
+          .children(own ? TABS.map(([key, name]) => button(`hm-mon-tab-${key}`, key === "wild" && own.wild.length ? `${name} ${own.wild.length}` : name, (_e, cx) => this.open(key, cx), { active: this.tab === key })) : [])
           .child(button("hm-mon-close", "關閉", () => closeOverlay(props()?.overlay)))))
       .when(!!this.note, (e) => e.child(div().flex_none().px(12).py(4).bg(P.pickLo).child(label(this.note))))
       .child(body);
@@ -128,13 +149,20 @@ export default class Pokemon {
         .child(front(this.X, species, 96)).child(label(monLabel(species))))));
   }
 
-  card(own, mon, id, selected) {
+  /** With `picks`, a Set of ids, a click also adds the Pokémon to it or takes it out. */
+  card(own, mon, id, selected, picks = null) {
     const out = onDuty(own, mon.id);
     return div().id(id).w(92).flex_none().p(4).flex().flex_col().items_center().rounded(5).cursor_pointer()
       .bg(selected ? P.pick : P.seaHi).border(2).border_color(selected ? P.gold : "#5c9ee0").hover((s) => s.border_color(P.gold))
-      .on_click((_e, cx) => { if (this.live && !mon.egg && this.sel !== mon.id) music.sfx(`cry_${mon.species}`); this.sel = mon.id; this.releasing = null; this.note = null; cx.notify(); })
+      .on_click((_e, cx) => {
+        if (this.live && !mon.egg && this.sel !== mon.id) music.sfx(`cry_${mon.species}`);
+        this.sel = mon.id; this.releasing = null; this.note = null;
+        if (picks && onDuty(this.own, mon.id)) this.note = "上場中的寶可夢不能野放，沒有選取。";
+        else if (picks && !picks.delete(mon.id)) picks.add(mon.id);
+        cx.notify();
+      })
       .child(mon.egg ? div().h(40).flex().items_center().child(txt("蛋", { size: 20, color: P.paper })) : icon(this.X, mon.species, false, `${id}-i`, 1.25, mon.shiny))
-      .child(label(`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, { size: 10.5 }).truncate())
+      .child(label(`${picks && selected ? "✓ " : ""}${nameOf(mon)}${mon.shiny ? " ★" : ""}`, { size: 10.5 }).truncate())
       .child(label(mon.egg ? `還要 ${mon.egg} 個任務` : `Lv ${mon.level}${out ? " · 上場中" : ""}`, { size: 9.5, color: out ? P.gold : "#d4e8fc" }));
   }
 
@@ -157,7 +185,7 @@ export default class Pokemon {
   }
 
   /** The Pokémon in the PC, sorted and filtered, for the 電腦 tab and the Day Care. */
-  boxes(own, sel, prefix, { eggs = true, empty }) {
+  boxes(own, sel, prefix, { eggs = true, empty, picks = null }) {
     const fits = (mon) => eggs || !mon.egg, total = bagOf(own).filter(fits).length;
     if (!total) return div().child(label(empty).whitespace_normal());
     const mons = boxList(own, this.box).filter(fits), pager = this.pager("bag", mons.length), from = this.page * PAGE.bag;
@@ -172,14 +200,26 @@ export default class Pokemon {
       .when(this.typesOpen, (e) => e.child(row().child(button("hm-mon-type-all", "全部", set({ type: null }), { active: !type }))
         .children(Object.entries(TYPE_LABELS).map(([key, name]) => button(`hm-mon-type-${key}`, name, set({ type: key }), { active: type === key })))))
       .child(div().flex().items_center().justify_between().child(label(`符合 ${mons.length} 隻`, { size: 11, color: "#d4e8fc" })).child(pager))
-      .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `${prefix}-${mon.id}`, mon.id === sel?.id)))
+      .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `${prefix}-${mon.id}`, picks ? picks.has(mon.id) : mon.id === sel?.id, picks)))
         : label("沒有符合條件的寶可夢，換個篩選條件看看。").whitespace_normal());
   }
 
   bag(own, sel) {
+    // One that left the PC or went out since it was picked is no longer picked.
+    const picked = this.picks ? bagOf(own).filter(({ id }) => this.picks.has(id) && !onDuty(own, id)) : [], sure = this.releasing === "picks";
+    if (this.picks) this.picks = new Set(picked.map(({ id }) => id));
     return div().flex().flex_col().gap(8)
       .child(label(`Subagent 會從這裡派出 · 共 ${Object.keys(own.mons).length} / ${ROSTER_CAP} 隻`, { size: 11, color: "#d4e8fc" }))
-      .child(this.boxes(own, sel, "hm-mon-b", { empty: "電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。" }));
+      .child(div().flex().flex_wrap().items_center().gap(5)
+        .child(button("hm-mon-multi", "複選", (_e, cx) => { this.picks = this.picks ? null : new Set(); this.releasing = null; this.note = null; cx.notify(); }, { active: !!this.picks, tip: "一次選多隻一起野放，換頁或換篩選條件都會記住" }))
+        .when(!!this.picks, (e) => e.child(label(`已選 ${picked.length} 隻`, { size: 11 }))
+          .child(button("hm-mon-free-picks", sure ? `確定野放 ${picked.length} 隻？無法復原` : "野放", (_e, cx) => {
+            if (!sure) { this.releasing = "picks"; return cx.notify(); }
+            const next = picked.reduce((r, { id }) => release(r, id), this.own);
+            this.save(next, cx, { done: `野放了 ${Object.keys(this.own.mons).length - Object.keys(next.mons).length} 隻寶可夢。` });
+          }, { on: picked.length > 0, danger: true }))))
+      .when(sure && picked.length > 0, (e) => e.child(label(`要野放的：${picked.map((mon) => `${nameOf(mon)}${mon.shiny ? " ★" : ""}${mon.egg ? "" : ` Lv ${mon.level}`}`).join("、")}`, { size: 11 }).whitespace_normal()))
+      .child(this.boxes(own, sel, "hm-mon-b", { picks: this.picks, empty: "電腦還是空的。完成任務時會遇到野生寶可夢，到「野生」丟球，抓到的會放進這裡。" }));
   }
 
   throwAt(ids, cx, master = false) {
@@ -265,37 +305,61 @@ export default class Pokemon {
       })));
   }
 
-  /** The result is saved on the press; from here on the battle only plays back. */
   takeOn(leader, cx) {
     if (!this.live) return;
-    const before = this.own, { roster: next, evolved, battle } = challenge(before, leader.key, { at: Date.now(), hour: new Date().getHours(), rand16 });
+    const battle = startChallenge(this.own, leader.key);
+    this.note = battle ? null : "現在不能這麼做。";
+    if (!battle) return cx.notify();
+    this.fight = ongoing = { leader, battle, won: null, news: [], beats: null, recap: null, party: false, quitting: false };
+    this.score();
+    this.show(opening(battle), null);
+  }
+
+  /** Your choice for this turn, as takeTurn() has it. */
+  choose(action, cx) {
+    const { battle, won } = this.fight, out = onField(battle);
+    if (won != null || this.beat()) return;
+    const rounds = takeTurn(battle, action, rand16);
+    battle.rounds.push(...rounds);
+    this.decide(wonBattle(battle), cx);
+    this.show(rounds, out);
+  }
+
+  /** A battle that is over is saved at once; what is left only plays back. */
+  decide(won, cx) {
+    if (won == null) return;
+    const { leader, battle } = this.fight, before = this.own = roster();
+    const { roster: next, evolved } = settleChallenge(before, leader.key, { ...battle, won }, { at: Date.now(), hour: new Date().getHours(), rand16 });
     this.save(next, cx, { evolved });
-    if (!battle) return;
-    const news = next.log.filter(({ n }) => n > before.logged).map(({ text }) => text), mine = this.fight = { leader, won: battle.won, news, beats: null, pictures: [] };
-    if (!animPref()) return;
-    const start = () => {
-      if (this.closed || this.fight !== mine || mine.beats) return;
-      const mons = [...battle.foes.map((mon) => [mon, false]), ...battle.mine.map((mon) => [mon, true])];
-      Object.assign(mine, { at: Date.now(), pictures: picturesOf(this.X, mons, battle.rounds.map((round) => this.filmFor(round))), beats: beatsOf(battle, titleOf(leader), (round) => {
-        const film = this.filmFor(round);
-        return film ? Math.max(700, filmMs(film, round.by === "foe", MOVE_MS)) : 900;
-      }) });
-      const { battles } = this.X.soundtrack, rank = LEAGUE.indexOf(leader);
-      this.tune(rank < BADGES ? battles.leader : leader === LEAGUE.at(-1) ? battles.champion : battles.elite);
-      tick(this.cx); // a click's own cx is gone by the time the films are read
-    };
-    // Reading the films first tells how long each move takes; a battle doesn't wait on one that can't be read.
+    Object.assign(this.fight, { won, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text) });
+    ongoing = null;
+  }
+
+  /** Play `rounds` from who was `out` before them, or without animations tell them. */
+  show(rounds, out) {
+    const mine = this.fight, beats = beatsOf({ rounds, won: mine.won, out }, titleOf(mine.leader), (round) => {
+      const film = this.filmFor(round);
+      return film ? Math.max(700, filmMs(film, round.by === "foe", MOVE_MS)) : 900;
+    });
+    Object.assign(mine, { beats, at: Date.now(), heard: null, recap: null, party: false, quitting: false });
+    if (!animPref()) return this.skip(this.cx);
     const tick = (c) => {
-      if (this.closed || this.fight !== mine) return;
+      if (this.closed || this.fight !== mine || mine.beats !== beats) return;
       c.notify();
       const beat = this.beat();
-      if (!beat) return this.tune();
+      if (!beat) { mine.beats = null; if (mine.won != null) this.tune(); return; }
       if (beat !== mine.heard) { mine.heard = beat; this.hear(beat); }
       c.timer.after(FILM_MS, tick);
     };
-    const ready = () => { if (battle.rounds.map((round) => this.filmFor(round, ready)).every((film) => film !== false)) start(); };
-    ready();
-    if (!mine.beats) this.cx.timer.after(1500, start);
+    tick(this.cx);
+  }
+
+  skip(cx) {
+    const { beats, won } = this.fight;
+    this.fight.recap = beats?.map(({ text }) => text).filter((text, i, all) => text !== all[i - 1]).join(" ") ?? null;
+    this.fight.beats = null;
+    if (won != null) this.tune();
+    cx.notify();
   }
 
   attackOf({ species, move }) { return pickAttack(species, false, "", move == null ? [] : [move], 0); }
@@ -316,34 +380,76 @@ export default class Pokemon {
   }
 
   replay(beat) {
-    const X = this.X, { leader } = this.fight, { kind, by, len, text, round } = beat, t = Date.now() - this.fight.at - beat.at, s = SCENE;
+    const X = this.X, { leader, battle } = this.fight, { kind, by, len, text, round } = beat, t = Date.now() - this.fight.at - beat.at, s = SCENE;
     const part = (from, ms) => Math.max(0, Math.min(1, (t - from) / ms)), rest = { x: 0, y: 0, w: 1, h: 1 }, poses = { mine: rest, foe: rest };
     const hit = by === "mine" ? "foe" : "mine";
     if (kind === "send") { const w = 0.1 + 0.9 * part(by === "foe" ? 450 : 150, 300); poses[by] = { ...rest, w, h: w, feet: true, alpha: w > 0.1 ? 1 : 0 }; }
+    if (kind === "back") { const w = 1 - 0.9 * part(300, 300); poses[by] = { ...rest, w, h: w, feet: true, alpha: w > 0.1 ? 1 : 0 }; }
     if (kind === "hit" && t < 420 && Math.floor(t / 70) % 2) poses[hit] = { ...rest, alpha: 0 };
     if (kind === "faint") poses[by] = { ...rest, sink: 1 + 64 * part(100, 400) };
-    const place = X.art.battle?.[leader.key] ? leader.key : "leader", trainer = X.art.trainers?.[leader.key];
+    const trainer = X.art.trainers?.[leader.key];
     // The trainer slides in from the left, leaves to the right for the first Pokémon, and comes back beaten.
     const slide = kind === "intro" ? -180 * (1 - part(0, 700)) : kind === "send" && by === "foe" && !beat.mine ? 100 * part(0, 400) : kind === "end" && this.fight.won ? 100 * (1 - part(0, 500)) : null;
     const box = (side) => beat[side] && !(kind === "send" && by === side && t < 750) && !(kind === "faint" && by === side && t > 500)
       ? [hpBox(X, `hm-mon-hp-${side}`, beat[side], beat[side].was + (beat[side].hp - beat[side].was) * part(100, 450), side === "mine", s)] : [];
     const play = kind === "move" && len > 700 ? { move: this.attackOf(round), film: this.filmFor(round) || null, byFoe: by === "foe", ms: t, maxMs: MOVE_MS } : null;
-    return div().flex().flex_col().items_center().child(battleScene(X, { id: "hm-mon-fight", place, mine: beat.mine?.mon ?? null, foe: beat.foe?.mon ?? null, s, anim: true, play, poses })
+    return this.arena(battleScene(X, { id: "hm-mon-fight", place: this.hall(leader), mine: beat.mine?.mon ?? null, foe: beat.foe?.mon ?? null, s, anim: true, play, poses })
       .children(slide != null && trainer ? [trimmed(image(`${X.dir}/${trainer}`).w(64 * s).h(64 * s), 64 * s, 64 * s).absolute().left((144 + slide) * s).top(8 * s)] : [])
-      .children(box("foe")).children(box("mine")).children(kind === "intro" ? readAhead(X, this.fight.pictures) : []))
-      .child(div().id("hm-mon-fight-says").relative().w(240 * s).h(96).children(battleBox(16, "#285068"))
-        .child(div().absolute().left(32).right(110).top(22).child(txt(text, { size: 19, color: P.paper, shadow: "#183038" }).whitespace_normal()))
-        .child(div().absolute().right(28).bottom(20).child(button("hm-mon-skip", "略過", (_e, cx) => { this.fight.beats = null; cx.notify(); }))));
+      .children(box("foe")).children(box("mine")).children(kind === "intro" ? readAhead(X, this.pictures(battle)) : []),
+    [txt(text, { size: 19, color: P.paper, shadow: "#183038" }).whitespace_normal(),
+      div().absolute().right(28).bottom(20).child(button("hm-mon-skip", "略過", (_e, cx) => this.skip(cx)))]);
+  }
+
+  hall({ key }) { return this.X.art.battle?.[key] ? key : "leader"; }
+
+  /** The battle screen over its message box, which holds `says`. */
+  arena(scene, says) {
+    return div().flex().flex_col().items_center().child(scene)
+      .child(div().id("hm-mon-fight-says").relative().w(240 * SCENE).min_h(140).children(battleBox(16, "#285068"))
+        .child(div().relative().px(32).py(18).flex().flex_col().gap(7).children(says)));
+  }
+
+  /** Everyone's picture, and the films of the two who fight, read before the turn that needs them. */
+  pictures(battle) {
+    const ready = () => { if (!this.closed) this.cx.notify(); }, both = [battle.mine, battle.foe].map(({ team, out }) => team[out].mon);
+    return picturesOf(this.X, [...battle.foe.team.map(({ mon }) => [mon, false]), ...battle.mine.team.map(({ mon }) => [mon, true])],
+      both.flatMap(({ species, moves }) => moves.map((move) => this.filmFor({ species, move }, ready))));
+  }
+
+  /** Your turn: a move, another Pokémon, or giving up. */
+  command() {
+    const X = this.X, { leader, battle, party, quitting, recap } = this.fight, { mine, foe } = onField(battle), fallen = mustSwitch(battle);
+    const { team, out } = battle.mine, usable = movesOf(battle), row = () => div().flex().flex_wrap().items_center().gap(6);
+    const set = (change) => (_e, cx) => { Object.assign(this.fight, change); cx.notify(); };
+    const box = (side, who) => who ? [hpBox(X, `hm-mon-hp-${side}`, who, who.hp, side === "mine", SCENE)] : [];
+    const move = (id) => { const [type, power] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id) }).w(380); };
+    const choices = fallen || party
+      ? [row().children(team.map(({ mon, hp, stats }, at) => div().w(250).flex().items_center().gap(4).child(icon(X, mon.species, false, `hm-mon-fight-i-${at}`, 1, mon.shiny))
+        .child(button(`hm-mon-fight-to-${at}`, `${monLabel(mon.species)} Lv${mon.level} · ${hp}/${stats[0]}`, (_e, cx) => this.choose({ to: at }, cx), { on: hp > 0 && at !== out, tip: mon.moves.map(moveLabel).join("、") }))))]
+      : [row().children(team[out].mon.moves.map(move)).children(usable[0] == null ? [button("hm-mon-fight-struggle", "掙扎", (_e, cx) => this.choose({ move: null }, cx))] : [])];
+    return this.arena(battleScene(X, { id: "hm-mon-fight", place: this.hall(leader), mine: mine?.mon ?? null, foe: foe.mon, s: SCENE, anim: animPref() })
+      .children(box("foe", foe)).children(box("mine", mine)).children(readAhead(X, this.pictures(battle))),
+    [...(recap ? [label(recap, { size: 11, color: "#d4e8fc" }).whitespace_normal()] : []),
+      div().flex().items_center().gap(6)
+        .child(div().flex_1().min_w(0).child(txt(fallen ? "要派出哪隻寶可夢？" : party ? "要換哪隻上場？會用掉這一回合。" : `${monLabel(team[out].mon.species)} 要做什麼？`, { size: 16, color: P.paper, shadow: "#183038" })))
+        .children(fallen ? [] : [button("hm-mon-fight-party", party ? "返回" : "寶可夢", set({ party: !party, quitting: false }))])
+        .child(button("hm-mon-fight-quit", quitting ? "確定認輸？" : "認輸", (_e, cx) => {
+          if (!quitting) return set({ quitting: true })(_e, cx);
+          this.decide(false, cx);
+          this.skip(cx);
+        }, { danger: quitting })),
+      ...choices]);
   }
 
   gym(own) {
     const beat = this.fight && this.beat();
     if (beat) return this.replay(beat);
+    if (this.fight && this.fight.won == null) return this.command();
     const next = nextLeader(own);
     return div().flex().flex_col().gap(6)
       .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
-      .child(label(`整支隊伍依順序上場。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
+      .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .children(LEAGUE.map((leader, i) => {
         const block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,

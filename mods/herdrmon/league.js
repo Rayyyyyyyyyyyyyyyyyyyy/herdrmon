@@ -1,7 +1,7 @@
 // Battles against trainers: the eight Gym Leaders, the Elite Four and the Champion, one after another, and
 // whoever stands on the road.
 // Pure edits of the roster, like roster.js; battle.js works out the fight.
-import { fight } from "./battle.js";
+import { fight, openBattle } from "./battle.js";
 import { MAX_LEVEL, battleExp, evolutionOf, makeMon } from "./growth.js";
 import { LEADERS, ROAD_WILD } from "./editions/battle-data.js";
 import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
@@ -39,17 +39,23 @@ export const leaderBlock = (roster, key) => isRematch(roster, key) ? null : rost
 /** Half as much again as a wild battle, for each foe to the one that beat it, shared as always. */
 function trainerExp(r, mine, foes, rounds, env, ctx) {
   for (const { slot, target, targetSlot } of rounds.filter(({ by, fainted }) => by === "mine" && fainted)) {
-    reward(r, r.mons[mine[slot].id], target, Math.floor(battleExp(target, foes[targetSlot].level) * 1.5), env, ctx);
+    const mon = r.mons[mine[slot].id]; // gone when released while the battle was on
+    if (mon) reward(r, mon, target, Math.floor(battleExp(target, foes[targetSlot].level) * 1.5), env, ctx);
   }
 }
 
-/** Take on a leader with the whole party. Returns { roster, evolved, battle }, with battle null when refused
- *  and else { won, rounds, mine, foes } to replay. A rematch gives experience only, and losing one costs no rest. */
-export function challenge(roster, key, env) {
-  const leader = LEAGUE.find((other) => other.key === key);
-  if (!leader || leaderBlock(roster, key)) return { roster, evolved: [], battle: null };
-  const mine = roster.team.map((id) => roster.mons[id]), foes = leader.party, ctx = { evolved: [] }, again = isRematch(roster, key);
-  const { won, rounds } = fight(mine, foes, env.rand16);
+/** The battle against a leader, with the whole party, to play turn by turn; null when refused. */
+export function startChallenge(roster, key) {
+  const mine = roster.team.map((id) => roster.mons[id]);
+  return leaderBlock(roster, key) || mine.every(({ egg }) => egg) ? null : { ...openBattle(mine, LEAGUE.find((leader) => leader.key === key).party), rounds: [] };
+}
+
+/** What a challenge that is over changes, with all its `rounds`. The roster may have moved on since it began. Returns
+ *  { roster, evolved }. A rematch gives experience only, and losing one costs no rest. */
+export function settleChallenge(roster, key, { won, mine: { team }, rounds }, env) {
+  if (leaderBlock(roster, key)) return { roster, evolved: [] };
+  const leader = LEAGUE.find((other) => other.key === key), foes = leader.party, ctx = { evolved: [] }, again = isRematch(roster, key);
+  const mine = Object.fromEntries(team.map(({ mon, slot }) => [slot, mon]));
   const next = edit(roster, (r) => {
     for (const { species } of foes) r.dex.seen[species] ??= env.at;
     if (again) {
@@ -67,7 +73,7 @@ export function challenge(roster, key, env) {
     gain(r, leader.items);
     trainerExp(r, mine, foes, rounds, env, ctx);
   });
-  return { roster: next, evolved: ctx.evolved, battle: { won, rounds, mine, foes } };
+  return { roster: next, evolved: ctx.evolved };
 }
 
 // ---- trainers on the road -----------------------------------------------------------------------

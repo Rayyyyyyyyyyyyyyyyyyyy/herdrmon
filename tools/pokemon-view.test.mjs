@@ -114,6 +114,38 @@ test("the PC and the Day Care share one sort and filter, and a change goes back 
   assert.match(f.text(), /符合 35 隻/, "an egg can't board");
 });
 
+test("複選 in the PC keeps its picks across pages and filters, and releases them together after asking", () => {
+  const own = withBox([...Array.from({ length: 32 }, (_, i) => ["zubat", i + 2]), ["ralts", 60, { item: "exp_share" }]]);
+  const f = fixture({ own: { ...own, duty: { "a:t1": { mon: "20", working: true } } } });
+  f.click("hm-mon-tab-bag");
+  f.click("hm-mon-b-34");
+  assert.ok(!f.can("hm-mon-free-picks"), "a click only picks in 複選");
+  f.click("hm-mon-multi");
+  assert.ok(!f.can("hm-mon-free-picks"), "nothing picked yet");
+  f.click("hm-mon-b-34");
+  f.click("hm-mon-b-33");
+  f.click("hm-mon-b-33");
+  f.click("hm-mon-b-20");
+  assert.match(f.text(), /上場中的寶可夢不能野放.*已選 1 隻/);
+  f.click("hm-mon-next");
+  f.click("hm-mon-b-2");
+  f.click("hm-mon-types");
+  f.click("hm-mon-type-psychic");
+  assert.match(f.text(), /已選 2 隻.*✓ 拉魯拉絲/);
+  f.click("hm-mon-free-picks");
+  assert.equal(Object.keys(f.state.own.mons).length, 34, "asks first");
+  assert.match(f.text(), /確定野放 2 隻.*要野放的：拉魯拉絲 Lv 60、超音蝠 Lv 2|確定野放 2 隻.*要野放的：超音蝠 Lv 2、拉魯拉絲 Lv 60/);
+  f.click("hm-mon-free-picks");
+  assert.ok(!f.state.own.mons[34] && !f.state.own.mons[2] && f.state.own.mons[33]);
+  assert.equal(f.state.own.items.exp_share, 1, "what it held comes back");
+  assert.match(f.text(), /野放了 2 隻寶可夢.*已選 0 隻/);
+  f.click("hm-mon-type-all");
+  f.click("hm-mon-b-33");
+  f.click("hm-mon-tab-team");
+  f.click("hm-mon-tab-bag");
+  assert.doesNotMatch(f.text(), /已選/, "another tab ends it");
+});
+
 test("a move's tooltip has its type, power, accuracy and text, also when one has to go", () => {
   assert.deepEqual(MOVES.filter((key) => !MOVE_TEXT[key]), []);
   const own = fixture().state.own, id = own.team[0], move = (key) => MOVES.indexOf(key);
@@ -156,17 +188,27 @@ const strong = (level) => {
   return { ...own, mons: { 1: lead } };
 };
 
-test("a Gym battle is saved on the press, plays back the way the game shows it, and can be skipped", () => {
+/** Take turns with the first thing that can be done until the battle is over. */
+const battleOn = (f, seen, ms = 100) => {
+  for (let i = 0; i < 200; i++) {
+    play(f, ms, seen);
+    const [next] = [...f.ids("hm-mon-fight-move-"), ...f.ids("hm-mon-fight-struggle"), ...f.ids("hm-mon-fight-to-")].filter((id) => f.can(id));
+    if (!next) return;
+    f.click(next);
+  }
+  assert.fail("the battle never ends");
+};
+
+test("a Gym battle is played turn by turn, saved once decided, shown the way the game does, and can be skipped", () => {
   const f = fixture({ own: strong(60), animate: true });
   f.click("hm-mon-tab-gym");
   assert.match(f.text(), /徽章 0 \/ 8.*杜娟 卡那茲市 · 第 1 枚徽章.*要先打贏 杜娟.*米可利 彩幽市 · 冠軍/);
   assert.ok(f.can("hm-mon-challenge-roxanne") && !f.find("hm-mon-challenge-brawly"));
   f.click("hm-mon-challenge-roxanne");
-  assert.ok(f.state.own.gym.badges.roxanne, "saved already");
   assert.match(f.text(), /館主 杜娟 要求對戰！/);
   assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-hp-mine") && !f.find("hm-mon-gym-roxanne"));
   const seen = new Set();
-  play(f, 100, () => { if (f.find("hm-mon-fight")) seen.add(f.text()); if (f.find("hm-mon-hp-foe") && f.find("hm-mon-hp-mine")) seen.add("both"); });
+  battleOn(f, () => { if (f.find("hm-mon-fight")) seen.add(f.text()); if (f.find("hm-mon-hp-foe") && f.find("hm-mon-hp-mine")) seen.add("both"); });
   const said = [...seen].join("\n");
   assert.ok(seen.has("both"));
   for (const sound of ["cry_geodude", "cry_swampert", "faint_geodude", "badge"]) assert.ok(f.state.sounds.includes(sound), sound);
@@ -177,22 +219,48 @@ test("a Gym battle is saved on the press, plays back the way the game shows it, 
   const saved = f.state.own;
   f.click("hm-mon-challenge-brawly");
   f.click("hm-mon-skip");
+  assert.match(f.text(), /要求對戰.*巨沼怪 要做什麼？/);
+  assert.equal(f.state.own, saved, "nothing is decided yet");
+  battleOn(f);
   assert.match(f.text(), /打贏了 藤樹.*徽章 2 \/ 8/);
-  play(f, 500);
   assert.equal(Object.keys(f.state.own.gym.badges).length, 2);
   assert.notEqual(f.state.own, saved);
 });
 
-test("without animations a Gym battle shows its result at once, and a loss says when to come back", () => {
+test("without animations a battle tells each turn, and a loss says when to come back", () => {
   const f = fixture({ own: strong(5) });
   f.click("hm-mon-tab-gym");
   f.click("hm-mon-challenge-roxanne");
+  battleOn(f);
   assert.match(f.text(), /挑戰 杜娟 輸了.*完成任一個任務後才能再挑戰/);
   assert.ok(!f.can("hm-mon-challenge-roxanne"));
   const demo = fixture({ demo: true, own: strong(60) });
   demo.click("hm-mon-tab-gym");
   demo.click("hm-mon-challenge-roxanne");
   assert.deepEqual(demo.state.own.gym.badges, {});
+});
+
+test("you can switch Pokémon; leaving keeps the battle, and giving up is a loss", () => {
+  const own = strong(60), second = Growth.makeMon({ id: "2", species: "gengar", level: 60, how: "wild", at: 0 }, lcg(5));
+  const f = fixture({ own: { ...own, team: ["1", "2"], mons: { ...own.mons, 2: second } } });
+  f.click("hm-mon-tab-gym");
+  f.click("hm-mon-challenge-roxanne");
+  f.click("hm-mon-fight-party");
+  assert.ok(!f.can("hm-mon-fight-to-0") && f.can("hm-mon-fight-to-1"), "not the one that is out");
+  f.click("hm-mon-fight-to-1");
+  assert.match(f.text(), /巨沼怪，回來吧！ 去吧！耿鬼！ .*耿鬼 要做什麼？/);
+  f.click("hm-mon-tab-team");
+  f.click("hm-mon-tab-gym");
+  assert.match(f.text(), /耿鬼 要做什麼？/);
+  f.view.close();
+  f.view.closed = false;
+  f.view.init({}, f.X, { notify() {}, focus_handle: () => ({ focus() {} }), timer: { after() {} } });
+  assert.match(f.text(), /耿鬼 要做什麼？/, "a new window opens on it");
+  f.click("hm-mon-fight-quit");
+  assert.ok(!f.state.own.gym.rest, "asks first");
+  f.click("hm-mon-fight-quit");
+  assert.ok(f.state.own.gym.rest);
+  assert.match(f.text(), /挑戰 杜娟 輸了/);
 });
 
 test("throwing at everyone leaves a legendary alone; it can be tried again until its throws run out", () => {

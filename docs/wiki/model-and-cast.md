@@ -72,6 +72,7 @@ Pokémon belong to the player and sessions only borrow them.
 - **Pokédex milestones (`MILESTONES`, `claimPrize()`):** Eight fixed prizes from 10 to 386 species caught, collected
   in the 圖鑑 tab. `prizes` holds the ones collected, so older saves can still claim theirs.
 - **The 電腦 and 培育屋 lists** sort and filter through `boxList()`; the choice lives in the view only.
+  複選 in the 電腦 tab (`picks` in `pokemon.js`) picks several across pages and filters and releases them together, after asking. One on duty can't be picked.
 - A party member's battle also gives every other party member half its EXP and all its effort (all the EXP
   with an EXP Share). A sub-agent's battle only trains the mon that fought.
 - `growth.js` follows Emerald: six EXP curves, base stats, IVs, EVs (255/510), natures, gender,
@@ -89,21 +90,25 @@ Pokémon belong to the player and sessions only borrow them.
 
 ### Trainer battles
 
-- `fight(mine, foes, rand16)` (`battle.js`) works out a whole battle at once with Gen 3's damage formula: `statsOf()`,
-  physical or special by type, same-type bonus, both of the target's types, the 85–100% roll and accuracy. Each side uses the
+- `battle.js` plays a battle by turns: `openBattle()`, then `takeTurn(battle, { move } | { to }, rand16)` until `wonBattle()` isn't null. A switch costs the turn,
+  except after a faint; the foe never switches and sends its next one in order. `movesOf()` is what you may pick: only moves with power, or Struggle. There is no PP or move priority.
+- `fight(mine, foes, rand16)` plays both sides at once, with Gen 3's damage formula: `statsOf()`,
+  physical or special by type, same-type bonus, both of the target's types, the 85–100% roll and accuracy. Each side (in a turn, the foe) uses the
   move with the highest expected damage, or Struggle. It returns `{ won, rounds }` and changes nobody. There are no
   stat changes, status, abilities, weather or held items. `TURN_CAP` turns without a winner is a loss.
 - `league.js` holds the 道館 tab's rules. `LEAGUE` is the eight Gym Leaders, the Elite Four and Wallace, in order,
-  with their Emerald parties from `editions/battle-data.js`. `challenge()` sends the whole party. A win pays 1.5× EXP for each foe
+  with their Emerald parties from `editions/battle-data.js`. `startChallenge()` sends the whole party and `settleChallenge()` applies the result to the roster as it is by then. A win pays 1.5× EXP for each foe
   through the usual sharing (`reward()`), the Badge and a fixed prize, once. After a loss the party rests (`gym.rest`) until any task is done.
   Once beaten, the Elite Four and Wallace battle again without limit (`isRematch()`), for EXP only and with no rest after a loss; Gym Leaders don't.
-- The result is saved on the press. The tab then plays it back as in the game: `beatsOf()` (`battle.js`) turns `rounds` into timed beats
-  (the leader's portrait, Pokémon sent out, a move, the hit, a faint, the end) and `replay()` (`pokemon.js`) draws the beat of the moment
+- You play these battles: `command()` (`pokemon.js`) offers the moves, the party and giving up, which counts as a loss. The result is saved the moment it is decided.
+  The battle is kept in memory (`ongoing`) when the tab or window closes, and is dropped without a loss when the app restarts.
+- Each turn plays as in the game: `beatsOf()` (`battle.js`) turns its `rounds` into timed beats
+  (the leader's portrait, Pokémon sent out or called back, a move, the hit, a faint, the end) and `replay()` (`pokemon.js`) draws the beat of the moment
   with `battleScene()` and `hpBox()` (`battle-scene.js`) and the message box. The eight Gyms share one hall; the Elite Four and Wallace have their own.
-  It can be skipped, and goes straight to the result without animations. The films are read before it starts, for at most 1.5 s.
+  A turn can be skipped; without animations it is told in words. The films of the two who fight are read while you choose.
 - `node tools/battle-balance.mjs` prints how often a fair party beats each leader. At Roxanne's levels it wins about 68%, five
   levels lower 6%, fifteen higher 100%.
-- Trainers on the road use the same `fight()`; see [Overworld & Weather](overworld-and-weather.md).
+- Trainers on the road still battle by themselves, with `fight()`; see [Overworld & Weather](overworld-and-weather.md).
 - `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `ROAD_WILD`).
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which

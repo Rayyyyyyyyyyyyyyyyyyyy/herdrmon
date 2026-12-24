@@ -76,36 +76,43 @@ const own = (level, extra = {}) => { // an old save, without a gym
   return R.readRoster({ ...old, mons: { 1: lead }, ...extra });
 };
 const badges = (n) => ({ gym: { badges: Object.fromEntries(L.LEAGUE.slice(0, n).map(({ key }) => [key, 1])), rest: false } });
+/** A whole challenge, played with the best move and in order. */
+const challenge = (roster, key, env) => {
+  const battle = L.startChallenge(roster, key);
+  if (!battle) return { roster, battle };
+  const foes = L.LEAGUE.find((leader) => leader.key === key).party, { won, rounds } = B.fight(roster.team.map((id) => roster.mons[id]), foes, env.rand16);
+  return { ...L.settleChallenge(roster, key, { ...battle, won, rounds }, env), battle: { won, rounds } };
+};
 const task = (roster) => ["working", "done"].reduce((r, status) => R.settle(r, [{ key: "a:1", role: "main", status, fainted: false,
   foe: () => ({ species: "zigzagoon", shiny: false, ball: "poke" }) }], { ...env(), shiny: () => false, reachable: () => true }).roster, roster);
 
 test("leaders come one after another, each badge is won once, and pays EXP and a prize", () => {
   const start = own(60);
   assert.deepEqual([L.leaderBlock(start, "roxanne"), L.leaderBlock(start, "brawly")], [null, "locked"]);
-  assert.equal(L.challenge(start, "brawly", env()).roster, start);
-  const { roster, battle } = L.challenge(start, "roxanne", env());
+  assert.equal(challenge(start, "brawly", env()).roster, start);
+  const { roster, battle } = challenge(start, "roxanne", env());
   assert.ok(battle.won && battle.rounds.length >= 3);
   assert.deepEqual([roster.gym, R.badgeCount(roster), roster.items], [{ badges: { roxanne: START }, rest: false }, 1, L.LEAGUE[0].items]);
   const gained = L.LEAGUE[0].party.reduce((n, { species, level }) => n + Math.floor(Math.floor(GROWTH[species].exp * level / 7) * 1.5), 0);
   assert.equal(roster.mons[1].exp - start.mons[1].exp, gained, "half as much again as in the wild");
-  assert.equal(L.challenge(roster, "roxanne", env()).roster, roster, "once");
+  assert.equal(challenge(roster, "roxanne", env()).roster, roster, "once");
   assert.deepEqual([L.leaderBlock(roster, "roxanne"), L.leaderBlock(roster, "brawly"), L.nextLeader(roster).key], ["won", null, "brawly"]);
   assert.deepEqual(R.readRoster(JSON.parse(JSON.stringify(roster))), roster, "state survives a save");
   const strong = { mons: { 1: { ...own(60).mons[1], level: 100, exp: G.expAt("swampert", 100) } } };
-  const balls = (n) => { const r = L.challenge(own(60, { ...badges(n), ...strong }), L.LEAGUE[n].key, env(9)); return r.battle.won && (r.roster.items.master_ball ?? 0); };
+  const balls = (n) => { const r = challenge(own(60, { ...badges(n), ...strong }), L.LEAGUE[n].key, env(9)); return r.battle.won && (r.roster.items.master_ball ?? 0); };
   assert.deepEqual([6, 7, 8].map(balls), [0, 1, 0], "the eighth Badge brings a Master Ball");
   let last;
-  for (let seed = 1; !last?.battle.won; seed++) last = L.challenge(own(60, { ...badges(12), ...strong,
+  for (let seed = 1; !last?.battle.won; seed++) last = challenge(own(60, { ...badges(12), ...strong,
     mons: Object.fromEntries([1, 2, 3, 4, 5, 6].map((id) => [id, { ...strong.mons[1], id: String(id) }])), team: ["1", "2", "3", "4", "5", "6"] }), "wallace", env(seed));
   assert.deepEqual([last.roster.items.master_ball, L.nextLeader(last.roster)], [1, undefined], "so does the Champion");
 });
 
 test("after a loss the party rests until a task is done", () => {
-  const start = own(5), { roster, battle } = L.challenge(start, "roxanne", env());
+  const start = own(5), { roster, battle } = challenge(start, "roxanne", env());
   assert.equal(battle.won, false);
   assert.deepEqual([roster.gym, roster.mons, roster.items], [{ badges: {}, rest: true }, start.mons, {}]);
   assert.equal(L.leaderBlock(roster, "roxanne"), "rest");
-  assert.equal(L.challenge(roster, "roxanne", env()).roster, roster);
+  assert.equal(challenge(roster, "roxanne", env()).roster, roster);
   assert.equal(L.leaderBlock(task(roster), "roxanne"), null);
 });
 
@@ -115,7 +122,7 @@ test("the Elite Four and the Champion battle again without end, for experience o
   assert.deepEqual(L.LEAGUE.map(({ key }) => L.leaderBlock(champion, key)), [...Array(8).fill("won"), ...Array(5).fill(null)]);
   let mine = champion, wins = 0;
   for (let seed = 1; seed <= 6; seed++) {
-    const { roster, battle } = L.challenge(mine, "sidney", env(seed));
+    const { roster, battle } = challenge(mine, "sidney", env(seed));
     assert.ok(battle && !roster.gym.rest, "again at once, won or lost");
     assert.deepEqual([roster.gym.badges, roster.items], [champion.gym.badges, champion.items]);
     if (battle.won) { wins++; assert.ok(Object.values(roster.mons).some(({ id, exp }) => exp > mine.mons[id].exp)); }
@@ -208,17 +215,56 @@ test("a film is read once, and a move without one says so", async () => {
   assert.equal(filmOf({ art: {} }, "tackle"), null, "art baked before there were films");
 });
 
+/** Play a battle to its end with `pick(battle)` for each turn: [{ out, rounds, won }], the start included. */
+const playOut = (battle, pick, rand16) => {
+  const turns = [{ out: null, rounds: B.opening(battle), won: null }];
+  while (turns.at(-1).won == null) { const out = B.onField(battle), rounds = B.takeTurn(battle, pick(battle), rand16); turns.push({ out, rounds, won: B.wonBattle(battle) }); }
+  return turns;
+};
+
 test("a Gym battle plays in the game's order, and its HP and result are the battle's", () => {
-  const mine = [mon("swampert", 14, ["water_gun"])], foes = L.LEAGUE[0].party;
-  const battle = B.fight(mine, foes, lcg(5)), beats = B.beatsOf({ ...battle, mine, foes }, "館主 Roxanne", () => 1000);
-  assert.deepEqual(beats.slice(0, 4).map(({ kind, by }) => [kind, by]).slice(0, 3), [["intro", undefined], ["send", "foe"], ["send", "mine"]]);
-  assert.equal(beats.filter(({ kind }) => kind === "move").length, battle.rounds.length);
-  assert.equal(beats.filter(({ kind }) => kind === "faint").length, battle.rounds.filter(({ fainted }) => fainted).length);
-  beats.forEach((beat, i) => { if (i) assert.equal(beat.at, beats[i - 1].at + beats[i - 1].len); });
-  const hits = beats.filter(({ kind }) => kind === "hit"), landed = battle.rounds.filter(({ missed }) => !missed);
-  assert.deepEqual(hits.map((b) => b[b.by === "mine" ? "foe" : "mine"].hp), landed.map(({ hp }) => hp));
-  assert.ok(hits.every((b) => b[b.by === "mine" ? "foe" : "mine"].was >= b[b.by === "mine" ? "foe" : "mine"].hp));
-  assert.ok(beats.at(-1).kind === "end" && beats.at(-1).text.includes(battle.won ? "打贏了" : "沒有能戰鬥"));
+  const battle = B.openBattle([mon("swampert", 14, ["water_gun"])], L.LEAGUE[0].party);
+  const turns = playOut(battle, (b) => ({ move: B.movesOf(b)[0] }), lcg(5)), plays = turns.map((turn) => B.beatsOf(turn, "館主 Roxanne", () => 1000));
+  assert.deepEqual(plays[0].map(({ kind, by }) => [kind, by]), [["intro", undefined], ["send", "foe"], ["send", "mine"]]);
+  const beats = plays.flat(), attacks = turns.flatMap(({ rounds }) => rounds).filter(({ sent }) => !sent), count = (key) => beats.filter(({ kind }) => kind === key).length;
+  assert.deepEqual([count("intro"), count("move"), count("faint"), count("end")], [1, attacks.length, attacks.filter(({ fainted }) => fainted).length, 1]);
+  for (const play of plays) play.forEach((beat, i) => assert.equal(beat.at, i ? play[i - 1].at + play[i - 1].len : 0));
+  const hits = beats.filter(({ kind }) => kind === "hit"), hurt = (b) => b[b.by === "mine" ? "foe" : "mine"];
+  assert.deepEqual(hits.map((b) => hurt(b).hp), attacks.filter(({ missed }) => !missed).map(({ hp }) => hp));
+  assert.ok(hits.every((b) => hurt(b).was >= hurt(b).hp));
+  assert.ok(beats.at(-1).kind === "end" && beats.at(-1).text.includes(turns.at(-1).won ? "打贏了" : "沒有能戰鬥"));
+});
+
+test("a turn is yours: the move you pick, a switch that costs it, and a free one after a faint", () => {
+  const best = () => 0, mine = [mon("swampert", 50, ["tackle", "growl", "surf"]), { ...mon("zubat", 5, ["leech_life"]), egg: 3 }, mon("magikarp", 5, ["splash"]), mon("gengar", 50, ["shadow_ball"])];
+  const battle = B.openBattle(mine, [mon("snorlax", 50, ["body_slam"]), mon("geodude", 5, ["tackle"])]);
+  assert.deepEqual(B.movesOf(battle).map((move) => MOVES[move]), ["tackle", "surf"], "only moves that do damage");
+  let rounds = B.takeTurn(battle, { move: MOVES.indexOf("tackle") }, best);
+  assert.deepEqual(rounds.map(({ by, move }) => [by, MOVES[move]]), [["mine", "tackle"], ["foe", "body_slam"]], "not the best move, the one picked");
+  const hurt = battle.mine.team[0].hp;
+  rounds = B.takeTurn(battle, { to: 1 }, best);
+  assert.deepEqual(rounds.map(({ by, sent, targetSlot }) => [by, !!sent, targetSlot]), [["mine", true, undefined], ["foe", false, 2]], "the foe hits the one that came in; slots count the egg");
+  assert.ok(B.mustSwitch(battle) && B.wonBattle(battle) === null && B.onField(battle).mine === null);
+  assert.deepEqual(B.takeTurn(battle, { to: 0 }, best).map(({ by, sent, hp }) => [by, sent, hp]), [["mine", true, hurt]], "free, and as hurt as it left");
+  const [back, send] = B.beatsOf({ rounds: B.takeTurn(battle, { to: 2 }, best), won: null, out: B.onField(battle) }, "", () => 900);
+  assert.deepEqual([back.kind, send.kind], ["back", "send"]);
+  assert.deepEqual(B.movesOf(battle), [null], "a ghost move does nothing to Snorlax");
+  const ghost = B.openBattle([mon("snorlax", 50, ["body_slam", "surf"])], [mon("gengar", 50, ["shadow_ball"])]), out = B.onField(ghost);
+  const beats = B.beatsOf({ rounds: B.takeTurn(ghost, { move: MOVES.indexOf("body_slam") }, best).filter(({ by }) => by === "mine"), won: null, out }, "", () => 900);
+  assert.deepEqual(beats.map(({ kind, text }) => [kind, text.includes("沒有效果")]), [["move", false], ["miss", true]]);
+  const last = B.openBattle([mon("mewtwo", 100, ["psychic"])], [mon("zubat", 5, ["leech_life"]), mon("zubat", 6, ["leech_life"])]);
+  assert.deepEqual(B.takeTurn(last, { move: MOVES.indexOf("psychic") }, best).map(({ by, sent }) => [by, !!sent]), [["mine", false], ["foe", true]], "its next one comes in");
+  B.takeTurn(last, { move: MOVES.indexOf("psychic") }, best);
+  assert.equal(B.wonBattle(last), true);
+});
+
+test("a challenge settles on the roster as it is by then", () => {
+  const start = own(60), battle = L.startChallenge(start, "roxanne"), foes = L.LEAGUE[0].party;
+  battle.rounds = B.fight([start.mons[1]], foes, lcg(1)).rounds;
+  const { 1: gone, ...rest } = start.mons, other = { ...gone, id: "2" };
+  const { roster } = L.settleChallenge({ ...start, team: ["2"], mons: { ...rest, 2: other } }, "roxanne", { ...battle, won: true }, env());
+  assert.ok(roster.gym.badges.roxanne && roster.mons[2].exp === other.exp, "one released meanwhile gets nothing");
+  assert.equal(L.settleChallenge(roster, "roxanne", { ...battle, won: true }, env()).roster, roster, "never twice");
 });
 
 test("the Badge case is in both layouts, and a new Badge changes only its picture", () => {

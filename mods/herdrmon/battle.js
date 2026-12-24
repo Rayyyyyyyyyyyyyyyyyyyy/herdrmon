@@ -1,5 +1,5 @@
-// A trainer battle by Gen 3's damage rules, worked out at once: the caller saves the result and
-// replays `rounds`. Pure, and it leaves the Pokémon it is given untouched.
+// A trainer battle by Gen 3's damage rules, a turn at a time (takeTurn) or all at once (fight): the caller shows
+// `rounds` and saves the result. Pure but for the battle itself; it leaves the Pokémon it is given untouched.
 // shortcut: no stat changes, status, abilities, weather or held items, and multi-hit moves hit once; add
 // them here when a leader's strategy has to matter.
 import { moveLabel, statsOf } from "./growth.js";
@@ -20,7 +20,7 @@ function damageOf(user, target, { type, power }, roll) {
   return effect && Math.max(1, f(f(f(base * (user.types.includes(type) ? 1.5 : 1)) * effect) * roll / 100));
 }
 
-/** The move that does the most on average. */
+/** The move that does the most on average, or Struggle when nothing it knows does damage. */
 function choose(user, target) {
   let best = STRUGGLE, most = 0;
   for (const move of user.mon.moves) {
@@ -31,71 +31,119 @@ function choose(user, target) {
   return best;
 }
 
-/**
- * `mine` against `foes`, each in order, the next one in when one faints; eggs stay out. Returns
- * { won, rounds }, one entry per attack: { by: "mine" | "foe", species, slot, move, damage, effect, missed,
- * target, targetSlot, hp, maxHp, fainted }. `move` is null for Struggle; slots index the lists given; hp is
- * the target's after the hit.
- */
-export function fight(mine, foes, rand16) {
-  const side = (by, list) => ({ by, left: list.flatMap((mon, slot) => {
+// ---- a battle, turn by turn ----------------------------------------------------------------------
+
+const up = ({ team, out }) => team[out];
+const nextOf = ({ team }) => team.findIndex(({ hp }) => hp > 0);
+const sent = (by, { mon, hp, stats }) => ({ sent: true, by, mon, hp, maxHp: stats[0] });
+
+/** A battle at its start: `mine` and `foe` are { team: [{ mon, slot, stats, types, hp }], out }, `out` who fights,
+ *  `slot` its place in the list given. Eggs stay out. */
+export function openBattle(mine, foes) {
+  const side = (list) => ({ out: 0, team: list.flatMap((mon, slot) => {
     if (mon.egg) return [];
     const stats = statsOf(mon);
     return [{ mon, slot, stats, types: monTypes(mon.species), hp: stats[0] }];
   }) });
-  const a = side("mine", mine), b = side("foe", foes), rounds = [];
-  const attack = (from, to) => {
-    const user = from.left[0], target = to.left[0], { move, type, power, accuracy } = choose(user, target);
+  return { mine: side(mine), foe: side(foes) };
+}
+
+/** true once you won, false once you lost, null while it goes on. */
+export const wonBattle = ({ mine, foe }) => nextOf(mine) < 0 ? false : nextOf(foe) < 0 ? true : null;
+
+/** What yours can use now: the moves that do damage, or only null, Struggle, when none does any to this foe. */
+export const movesOf = ({ mine, foe }) => choose(up(mine), up(foe)).move == null ? [null] : up(mine).mon.moves.filter((move) => MOVE_STATS[move]?.[1]);
+
+/** Whether yours has fainted, so the next thing to do is to send another. */
+export const mustSwitch = ({ mine }) => up(mine).hp === 0;
+
+/** Who is out, as beatsOf() takes it. */
+export function onField(battle) {
+  const shown = ({ mon, hp, stats }) => hp ? { mon, hp, was: hp, maxHp: stats[0] } : null;
+  return { mine: shown(up(battle.mine)), foe: shown(up(battle.foe)) };
+}
+
+/** The first two sent out, as rounds. */
+export const opening = ({ mine, foe }) => [sent("foe", up(foe)), sent("mine", up(mine))];
+
+/**
+ * One turn, which changes `battle`: yours uses `move` (null for Struggle), or `to`, a place in your team, comes in, which
+ * takes your turn unless the last one fainted. The foe uses its best move, and its next one comes in when one faints.
+ * Returns the rounds, one per attack: { by: "mine" | "foe", species, slot, move, damage, effect, missed, target, targetSlot,
+ * hp, maxHp, fainted }, hp the target's after the hit; and { sent: true, by, mon, hp, maxHp } for one that comes in.
+ */
+export function takeTurn(battle, { move = null, to = null }, rand16) {
+  const { mine, foe } = battle, rounds = [];
+  const send = (by, at) => { battle[by].out = at; rounds.push(sent(by, up(battle[by]))); };
+  const attack = (by, { move, type, power, accuracy }) => {
+    const user = up(battle[by]), other = by === "mine" ? "foe" : "mine", target = up(battle[other]);
     const missed = accuracy > 0 && rand16() % 100 >= accuracy;
     const damage = missed ? 0 : Math.min(target.hp, damageOf(user, target, { type, power }, 85 + rand16() % 16));
     target.hp -= damage;
-    rounds.push({ by: from.by, species: user.mon.species, slot: user.slot, move, damage, effect: effectOn(type, target), missed,
+    rounds.push({ by, species: user.mon.species, slot: user.slot, move, damage, effect: effectOn(type, target), missed,
       target: target.mon.species, targetSlot: target.slot, hp: target.hp, maxHp: target.stats[0], fainted: target.hp === 0 });
-    if (target.hp === 0) to.left.shift();
     return target.hp > 0;
   };
-  for (let turn = 0; turn < TURN_CAP && a.left.length && b.left.length; turn++) {
-    const lead = a.left[0].stats[3] - b.left[0].stats[3], first = (lead || (rand16() & 1) - 0.5) > 0;
-    const [quick, slow] = first ? [a, b] : [b, a];
-    if (attack(quick, slow)) attack(slow, quick);
+  const theirs = () => attack("foe", choose(up(foe), up(mine)));
+  if (to != null) {
+    const free = mustSwitch(battle);
+    send("mine", to);
+    if (!free) theirs();
+    return rounds;
   }
-  return { won: a.left.length > 0 && !b.left.length, rounds };
+  const [type, power, accuracy] = MOVE_STATS[move] ?? [], ours = () => attack("mine", move == null ? STRUGGLE : { move, type, power, accuracy });
+  const lead = up(mine).stats[3] - up(foe).stats[3], first = (lead || (rand16() & 1) - 0.5) > 0;
+  const [quick, slow] = first ? [ours, theirs] : [theirs, ours];
+  if (quick()) slow();
+  if (up(foe).hp === 0 && nextOf(foe) >= 0) send("foe", nextOf(foe));
+  return rounds;
+}
+
+/** A whole battle at once, both sides with their best move and in order: { won, rounds }, the attacks alone. */
+export function fight(mine, foes, rand16) {
+  const battle = openBattle(mine, foes), rounds = [];
+  for (let turn = 0; turn < TURN_CAP && wonBattle(battle) == null; turn++) {
+    if (mustSwitch(battle)) takeTurn(battle, { to: nextOf(battle.mine) }, rand16);
+    rounds.push(...takeTurn(battle, choose(up(battle.mine), up(battle.foe)), rand16).filter((round) => !round.sent));
+  }
+  return { won: wonBattle(battle) === true, rounds };
 }
 
 /**
- * A battle as the game shows it: beats in order, { kind, by, at, len, text, round, mine, foe }, times in ms. `mine` and `foe`
- * are who is out, { mon, hp, maxHp, was }, `was` the HP before this beat; null when nobody is. `title` is the
- * opponent's, and `moveMs(round)` how long a move is shown.
+ * `rounds` as the game shows them: beats in order, { kind, by, at, len, text, round, mine, foe }, times in ms. `mine` and
+ * `foe` are who is out, { mon, hp, maxHp, was }, `was` the HP before this beat; null when nobody is. `out` is who was out
+ * before, null at the start of the battle; `won` as wonBattle() has it; `title` the opponent's, and `moveMs(round)` how
+ * long a move is shown.
  */
-export function beatsOf({ won, rounds, mine, foes }, title, moveMs) {
-  const beats = [], out = { mine: null, foe: null }, lists = { mine, foe: foes };
+export function beatsOf({ rounds, won, out: before }, title, moveMs) {
+  const beats = [], out = { mine: null, foe: null, ...before };
   let at = 0;
   const beat = (kind, len, text, more = {}) => {
     beats.push({ kind, at, len, text, mine: out.mine && { ...out.mine }, foe: out.foe && { ...out.foe }, ...more });
     at += len;
     for (const who of [out.mine, out.foe]) if (who) who.was = who.hp;
   };
-  const send = (by, slot) => {
-    const mon = lists[by][slot], [maxHp] = statsOf(mon);
-    out[by] = { mon, hp: maxHp, was: maxHp, maxHp };
-    beat("send", 1100, by === "mine" ? `去吧！${monLabel(mon.species)}！` : `${title} 派出了 ${monLabel(mon.species)}！`, { by });
-  };
-  beat("intro", 1700, `${title} 要求對戰！`);
-  const on = {};
+  const nameOf = (side) => `${side === "foe" ? "對手的 " : ""}${monLabel(out[side].mon.species)}`;
+  if (!before) beat("intro", 1700, `${title} 要求對戰！`);
   for (const round of rounds) {
-    const { by, slot, targetSlot, move, missed, effect, fainted, hp } = round, other = by === "mine" ? "foe" : "mine";
-    const facing = { [by]: slot, [other]: targetSlot }, nameOf = (side) => `${side === "foe" ? "對手的 " : ""}${monLabel(out[side].mon.species)}`;
-    for (const side of ["foe", "mine"]) if (on[side] !== facing[side]) { on[side] = facing[side]; send(side, facing[side]); }
+    const { by, move, missed, effect, fainted, hp } = round, other = by === "mine" ? "foe" : "mine";
+    if (round.sent) {
+      if (out[by]) beat("back", 800, `${nameOf(by)}，回來吧！`, { by });
+      out[by] = { mon: round.mon, hp, was: hp, maxHp: round.maxHp };
+      beat("send", 1100, by === "mine" ? `去吧！${nameOf(by)}！` : `${title} 派出了 ${monLabel(round.mon.species)}！`, { by });
+      continue;
+    }
     const used = `${nameOf(by)} 使出了 ${move == null ? "掙扎" : moveLabel(move)}！`;
     beat("move", missed ? 700 : moveMs(round), used, { by, round });
     if (missed) { beat("miss", 900, "沒有打中！", { by }); continue; }
+    if (effect === 0) { beat("miss", 1100, `對${nameOf(other)} 沒有效果……`, { by }); continue; }
     out[other].hp = hp;
     beat("hit", effect === 1 ? 700 : 1100, effect > 1 ? "效果絕佳！" : effect < 1 ? "效果不太好……" : used, { by, round });
     if (!fainted) continue;
     beat("faint", 1000, `${nameOf(other)} 倒下了！`, { by: other, fallen: out[other].mon.species });
     out[other] = null;
   }
-  beat("end", 2000, won ? `打贏了 ${title}！` : "已經沒有能戰鬥的寶可夢了……");
+  if (won != null) beat("end", 2000, won ? `打贏了 ${title}！` : "已經沒有能戰鬥的寶可夢了……");
   return beats;
 }
 

@@ -252,7 +252,8 @@ Top to bottom:
   one is already installed, so a fresh install exposes one layout.
   A complete preflight rejects symlinks in every package destination root/target tree before copying.
   `--permissions` prints the complete disclosure without mutation: managed art writes `.cache/` and
-  `mods/herdrmon/art/`, `--music` writes the user index under `<herdr-home>/herdrmon/music/`, and
+  `mods/herdrmon/art/`, `--music` writes the user index under `<herdr-home>/herdrmon/music/` (`--music game` also makes
+  the songs and effects there, with `tools/build-music.mjs`), and
   `--emulator` uses `cargo build --locked --release` under `tools/emulator/target/` before copying
   the binary to `<herdr-home>/herdrmon/bin/`.
 
@@ -263,7 +264,7 @@ Top to bottom:
   130 KB to read, plus the call sites):
   1. **Read in full** the files that run with the person's rights or define what is installed:
      `tools/install.sh`, `tools/install.mjs`, `tools/lib/*.mjs`, `tools/build-art.mjs`,
-     `tools/music-index.mjs`, `tools/editions/*.mjs`, `tools/subagents-hook.mjs`,
+     `tools/music-index.mjs`, `tools/build-music.mjs`, `tools/editions/*.mjs`, `tools/subagents-hook.mjs`,
      `tools/subagents-install.mjs` (the agent hooks, run inside every connected agent session),
      `mods/herdrmon/play.sh`, `play.ps1`,
      `hook-files.cjs`, `mod.json`, `main.js`, `layouts/*.json`, `themes/*.json` and `KEYS.json`

@@ -17,7 +17,8 @@ import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
-import { beatsOf } from "./battle.js";
+import { beatSound, beatsOf } from "./battle.js";
+import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
@@ -71,7 +72,15 @@ export default class Pokemon {
     if (this.live) cx.timer.after(40, () => this.focus.focus());
   }
 
-  close() { this.closed = true; this.scroll?.release(); }
+  close() { this.closed = true; this.scroll?.release(); if (this.fight?.beats) this.tune(); }
+
+  /** A battle's track over the music that plays, or without `num` that music again. One at a time, in order. */
+  tune(num) {
+    this.tuning = (this.tuning ?? Promise.resolve()).then(async () => {
+      const index = await music.loadIndex(this.X.key);
+      if (index) await (num ? music.interlude(index, num) : music.resume(index));
+    }).catch(() => {});
+  }
 
   save(next, cx, { evolved = [], refused = "現在不能這麼做。", done = null } = {}) {
     if (!this.live) return;
@@ -178,6 +187,7 @@ export default class Pokemon {
     this.save(next, cx, { refused: "電腦已經滿了，先野放幾隻再丟球。" });
     if (!thrown.length || !this.live) return;
     const mine = this.thrown = { at: animPref() ? Date.now() : 0, list: thrown };
+    if (mine.at) music.sfx(thrown.some(({ got }) => got) ? "catch" : "escape");
     const tick = (c) => {
       if (this.closed || this.thrown !== mine) return;
       c.notify();
@@ -270,13 +280,18 @@ export default class Pokemon {
         const film = this.filmFor(round);
         return film ? Math.max(700, filmMs(film, round.by === "foe", MOVE_MS)) : 900;
       }) });
+      const { battles } = this.X.soundtrack, rank = LEAGUE.indexOf(leader);
+      this.tune(rank < BADGES ? battles.leader : leader === LEAGUE.at(-1) ? battles.champion : battles.elite);
       tick(this.cx); // a click's own cx is gone by the time the films are read
     };
     // Reading the films first tells how long each move takes; a battle doesn't wait on one that can't be read.
     const tick = (c) => {
       if (this.closed || this.fight !== mine) return;
       c.notify();
-      if (this.beat()) c.timer.after(FILM_MS, tick);
+      const beat = this.beat();
+      if (!beat) return this.tune();
+      if (beat !== mine.heard) { mine.heard = beat; const name = beatSound(beat, mine.won); if (name) music.sfx(name); }
+      c.timer.after(FILM_MS, tick);
     };
     const ready = () => { if (battle.rounds.map((round) => this.filmFor(round, ready)).every((film) => film !== false)) start(); };
     ready();

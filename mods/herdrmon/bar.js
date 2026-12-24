@@ -10,7 +10,8 @@ import { syncBadgeCase } from "./badge-case.js";
 import { COLORWAY_KEYS, colorway } from "./appearance.js";
 import { gitStore, netEnabled } from "./git.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLE_KEY, panelChildId, panelChoice, readPanelStyle, panelShortcutPresentation, planBarTabs, readPanelState, resolveTabDrop, resolveTabSlotDrop, togglePanelChoice } from "./panels.js";
-import { ROADS_KEY, dayOf, fieldMapOf, landPool, resolveWorldView, resolveWorldWeather } from "./scenes.js";
+import { ROADS_KEY, dayOf, fieldMapOf, landPool, resolveWorldView, resolveWorldWeather, themeOf } from "./scenes.js";
+import { EVOLVING_KEY, EVO_REVEAL_AT, evolutionEntries } from "./evolution.js";
 import { HOENN_MAP, SPACE_SORTS } from "./spaces.js";
 import { toggleSanctuarySpace } from "./sanctuary.js";
 import { GLOBAL_VIEW_KEY, normalizeGlobalView } from "./pc-model.js";
@@ -86,6 +87,12 @@ export default class Bar {
         if (this.index && music.state().playing && (n !== this.track || ++this.syncTick % 10 === 0)) {
           music.sync(this.index).then(() => cx.notify());
         }
+        const { playing, mode } = music.state();
+        if (this.index && playing && mode === "place") { // the theme goes where you go
+          const all = spaces(), s = all.find((x) => x.id === focused()?.space) ?? all.find((x) => x.active), t = towns(X, all, gitStore.snapshot())[s?.id];
+          const to = music.trackIndex(this.index, t && themeOf(X, t, shared(ROADS_KEY)?.[s.id]).track);
+          if (to >= 0 && to !== n) music.play(this.index, to, 0, { mode });
+        }
         if (shared(emu.EMU_KEY)?.terminal) {
           emu.syncEmulator(this.X).then(() => { try { cx.notify(); } catch {} });
         }
@@ -93,10 +100,17 @@ export default class Bar {
       });
       // Key commands (keys.json: "herdrmon.<command>"); README, "Commands".
       cx.spawn(async (cx) => { for (;;) { this.command(await nextCommand(), cx); cx.notify(); } });
-      const sync = () => { this.reconcileRolls(); this.syncPanels(); };
+      const sync = () => { this.reconcileRolls(); this.syncPanels(); this.hearEvolution(); };
       cx.timer.after(20, sync);
       cx.timer.every(250, sync);
     }
+  }
+
+  /** One fanfare as an evolution shows the new Pokémon, however many copies of the field there are. */
+  hearEvolution(now = Date.now()) {
+    const since = this.heardAt ?? now;
+    this.heardAt = now;
+    if (Object.values(evolutionEntries(shared(EVOLVING_KEY))).some(({ at, cancelledAt }) => cancelledAt == null && at + EVO_REVEAL_AT > since && at + EVO_REVEAL_AT <= now)) music.sfx("evolved");
   }
 
   reconcileRolls() {
@@ -335,9 +349,9 @@ export default class Bar {
     else if (c === "mute") music.toggleMute(ix);
     else if (c === "theme") {
       const s = spaces().find((x) => x.id === focused()?.space) ?? spaces().find((x) => x.active);
-      const t = towns(X, spaces(), gitStore.snapshot())[s?.id], n = t && X.soundtrack.towns[t.key];
-      const idx = music.trackIndex(ix, n);
-      if (idx >= 0) music.play(ix, idx);
+      const t = towns(X, spaces(), gitStore.snapshot())[s?.id];
+      const idx = music.trackIndex(ix, t && themeOf(X, t, shared(ROADS_KEY)?.[s.id]).track);
+      if (idx >= 0) music.play(ix, idx, 0, { mode: "place" });
     }
   }
 

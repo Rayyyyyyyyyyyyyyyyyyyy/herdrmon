@@ -441,7 +441,7 @@ export default class Options {
         musicBlock(),
         separator(),
         row("hm-opt-sfx", "音效",
-          pill("hm-opt-sfx-pill", sfxOn ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.sfx", !sfxOn); }, { active: sfxOn, tip: "agent 完成或卡住時播放 Herdr 提示音" }),
+          pill("hm-opt-sfx-pill", sfxOn ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.sfx", !sfxOn); }, { active: sfxOn, tip: "agent 完成或卡住的提示音，以及丟球、叫聲、對戰和進化的音效（要先執行 node tools/install.mjs --music game）" }),
           () => this.setPreference("herdrmon.sfx", !sfxOn)),
       ],
       tools: () => {

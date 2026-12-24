@@ -572,8 +572,12 @@ export default {
       [10120, "Littleroot Town Test"],
     ],
 
-    towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 40,
-      verdanturf: 43, fallarbor: 46, lavaridge: 50, fortree: 54, pacifidlog: 52 },
+    // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
+    towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
+      verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
+      route101: 12, route102: 12, route103: 12, route104: 22, route110: 38, route112: 38, route113: 44, route116: 22,
+      route117: 38, route118: 53, route120: 55, route121: 55 },
+    battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },
   },
 };

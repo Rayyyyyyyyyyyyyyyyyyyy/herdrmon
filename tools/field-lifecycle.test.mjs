@@ -65,6 +65,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     x: p.x ?? 2 + i * 3, y: p.y ?? 7, trainerSpot: { x: 2 + i * 3, y: 8 },
     subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set(), reservedTiles: new Set() });
   const globals = {
+    sfx: () => {},
     ...Balls, ...Roster, ...League, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
     div, image: (file) => div().child(file), txt: (value) => div().child(value), effect: (_x, _key, id) => div().id(id),

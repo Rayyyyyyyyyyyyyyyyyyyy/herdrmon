@@ -380,11 +380,11 @@ export function copySelectedFiles(srcDir, dstDir, names) {
 export function permissionsReport(dest) {
   return [
     "Herdrmon installer/updater permissions (no changes made):",
-    "- Network/process: git fetches the pinned pret/pokeemerald source only when managed art is missing or rebuilt.",
-    "- Process: Node bakes art; optional --music probes audio; optional --emulator runs cargo build --locked --release.",
+    "- Network/process: git fetches the pinned pret/pokeemerald source only when managed art is missing or rebuilt, and its sound folder for --music game.",
+    "- Process: Node bakes art; optional --music probes audio, or with \"game\" makes it (afconvert or ffmpeg); optional --emulator runs cargo build --locked --release.",
     "- Repository writes: managed art uses .cache/<edition-source> and mods/herdrmon/art/<edition>; --emulator builds under tools/emulator/target.",
     `- Reads/writes same-name package targets under ${dest}: mods/herdrmon, layouts/herdrmon.json, layouts/herdrmon.svg, themes/Herdrmon-Emerald.json; existing compatibility layouts/Herdrmon-Emerald.json and layouts/Herdrmon-Emerald.svg are updated only when already installed.`,
-    `- User-data writes: --music writes an index under ${join(dest, "herdrmon", "music")}; --emulator copies its binary under ${join(dest, "herdrmon", "bin")}.`,
+    `- User-data writes: --music writes an index (with \"game\", also songs and effects) under ${join(dest, "herdrmon", "music")}; --emulator copies its binary under ${join(dest, "herdrmon", "bin")}.`,
     `- Agent hooks (on by default; --no-agent-hooks, or Herdrmon settings → WORK → Connect my agents, turns them off and later updates respect that): copies the hook core and its installer to ${join(dest, "herdrmon", "hooks")}, then edits the config of each agent found (or named with --agents): ~/.cursor/hooks.json, ~/.claude/settings.json, ~/.codex/hooks.json, ~/.gemini/settings.json, ~/.gemini/config/hooks.json (Antigravity; a "herdrmon" entry) (one-time .herdrmon-bak backups, other hooks kept), and writes ~/.config/opencode/plugins/herdrmon.js, ~/.config/opencode/herdrmon-opencode/ (listed in its cli.json; while the worktree setting is on, a marked block of ~/.config/opencode/AGENTS.md) and ~/.pi/agent/extensions/herdrmon.ts. Remove them with: node ${join(dest, "herdrmon", "hooks", "herdrmon-hooks.mjs")} uninstall.`,
     `- Preserves existing user data under ${join(dest, "herdrmon")} and unrelated mod/layout/theme names.`,
     "- Soundtrack discovery is limited to an explicit --music path or Herdrmon's own music data directory; home Music/Downloads are not scanned.",

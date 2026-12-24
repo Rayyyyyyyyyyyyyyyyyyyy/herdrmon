@@ -37,7 +37,7 @@ const flatten = (node) => !node?.kids ? [] : [node, ...node.kids.flatMap(flatten
 const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).map(textOf).join(" ");
 
 function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false } = {}) {
-  const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), town: emerald.towns[0] };
+  const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), sounds: [], town: emerald.towns[0] };
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
@@ -46,6 +46,7 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
     roster: () => state.own, saveRoster: (next) => { state.own = next; }, shinyOdds: () => 0,
+    music: { loadIndex: async () => null, sfx: (name) => state.sounds.push(name) },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [state.now])); } static now() { return state.now; } },
     Math: Object.assign(Object.create(Math), { random: () => state.random ?? 0.5 }),
   };
@@ -168,6 +169,8 @@ test("a Gym battle is saved on the press, plays back the way the game shows it, 
   play(f, 100, () => { if (f.find("hm-mon-fight")) seen.add(f.text()); if (f.find("hm-mon-hp-foe") && f.find("hm-mon-hp-mine")) seen.add("both"); });
   const said = [...seen].join("\n");
   assert.ok(seen.has("both"));
+  for (const sound of ["cry_geodude", "cry_swampert", "faint", "badge"]) assert.ok(f.state.sounds.includes(sound), sound);
+  assert.equal(f.state.sounds.filter((sound) => sound === "badge").length, 1);
   for (const line of ["派出了 小拳石！", "去吧！巨沼怪！", "巨沼怪 使出了 ", "對手的 小拳石 倒下了！", "打贏了 館主 杜娟！"]) assert.ok(said.includes(line), line);
   assert.match(f.text(), /打贏了 杜娟！得到.*徽章 1 \/ 8.*已取得徽章/);
   const saved = f.state.own;

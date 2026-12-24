@@ -148,6 +148,12 @@ export function fieldMapOf(X, town, walkedTo = null) {
   return map ? { key: road.key, name: road.name, map } : { key: town.key, name: town.name, map: X.art.towns[town.key] };
 }
 
+/** The place a space shows and its theme's number in the soundtrack. */
+export function themeOf(X, town, walkedTo) {
+  const { key, name } = fieldMapOf(X, town, walkedTo), { towns } = X.soundtrack;
+  return { name, track: towns[key] ?? towns[town.key] };
+}
+
 /** Any other road, by chance; null when there is none. */
 export function randomRoad(X, current, roll) {
   const roads = roadsOf(X).filter((key) => key !== current);

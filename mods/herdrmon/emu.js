@@ -207,7 +207,7 @@ export async function restoreSoundtrackIfPaused(X) {
   const ms = music.state();
   if (ms.playing || ms.muted) return;
   const idx = await music.loadIndex(X.key);
-  if (idx) await music.play(idx, ms.n ?? 0, ms.at ?? 0);
+  if (idx) await music.play(idx, ms.n ?? 0, ms.at ?? 0, ms);
 }
 
 function enterWindowQuietMode() {

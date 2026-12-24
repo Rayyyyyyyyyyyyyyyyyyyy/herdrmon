@@ -302,7 +302,7 @@ function roleWithStubs(name, globals) {
     playedBattle, BATTLES_KEY: "herdrmon.battles", BATTLE_ON_KEY: "herdrmon.battleScreen", battleScreenOn: () => true, turnAt, redrawEachTurn: () => {}, restingTeam: () => [],
     ...Sky, ...Field, ...PcModel, renderPC: () => ({ info: "", body: null }), pcKey: () => {},
     evolutionIsStationary: Evo.evolutionIsStationary, wildEncounter, WILD_SEEN_KEY, wildFoe: wildFoeOver(new Map()), foePlate: () => null,
-    SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying, EMU_KEY: "herdrmon.emu", ...globals,
+    SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying, EMU_KEY: "herdrmon.emu", sfx: () => {}, ...globals,
   });
 }
 
@@ -5132,4 +5132,66 @@ test("the default wild pool can reach every way to evolve", async () => {
   const methods = (list) => new Set(list.flatMap((species) => (GROWTH[species].evo ?? []).map(([method, need]) => typeof need === "string" ? need : method)));
   assert.deepEqual([...methods(Object.keys(GROWTH))].filter((m) => !methods([...reach]).has(m)), []);
   for (const need of methods(Object.keys(GROWTH))) if (need.includes("_stone")) assert.ok(Roster.ITEMS[need], need);
+});
+
+test("a place's theme goes round and a battle's track gives way to it again", async () => {
+  const store = new Map(), started = [], ran = [];
+  let now = 1_000_000;
+  const code = runtimeSource("music.js").replace(/^import [\s\S]*?;\n/gm, "").replace(/^export /gm, "");
+  const music = runInNewContext(`${code}\n({ play, pause, toggle, position, interlude, resume, state, sfx, skip })`, {
+    shared: (key) => store.get(key), setShared: (key, value) => store.set(key, value), window: () => null, settings: () => null, appHome: () => "/h", checking: () => false,
+    playerRunner: () => ["sh", "play.sh"], hc: async (args) => { if (args[0] === "run") started.push(args); return { code: 0 }; }, exec: async (...args) => { ran.push(args); },
+    Date: { now: () => now },
+  });
+  const index = { mode: "files", tracks: [1, 2, 3].map((n) => ({ n, dur: 60, file: `/m/${n}` })) };
+  await music.interlude(index, 3);
+  assert.equal(started.length, 0, "a battle starts no music of its own");
+  await music.play(index, 0, 0, { mode: "place" });
+  assert.ok(started.at(-1).filter((arg) => arg === "/m/1").length > 10 && !started.at(-1).includes("/m/2"));
+  now += 150_000;
+  assert.equal(JSON.stringify([music.position(index).n, music.position(index).at]), "[0,30]");
+  await music.interlude(index, 3);
+  assert.equal(music.position(index).n, 2);
+  now += 5_000;
+  await music.pause(index); await music.toggle(index);
+  assert.equal(music.state().mode, "battle", "a pause keeps the battle's track");
+  await music.resume(index);
+  assert.equal(JSON.stringify([music.position(index).n, music.position(index).at, music.state().mode, music.state().back]), '[0,30,"place",null]');
+  await music.skip(index, 1);
+  assert.equal(music.state().mode, null, "picking a track stops following the place");
+  assert.ok(started.at(-1).includes("/m/3"));
+  music.sfx("catch");
+  assert.equal(ran.length, 0);
+  store.set("herdrmon.sfx", true);
+  music.sfx("catch");
+  assert.equal(ran[0][1].at(-1), "/h/herdrmon/music/effects/catch.m4a");
+});
+
+test("every track has its song, and every road and town its own theme", async () => {
+  const { default: art } = await import("../tools/editions/emerald.mjs"), { soundtrack, towns } = art;
+  const { themeOf } = await import("../mods/herdrmon/scenes.js"), number = (name) => soundtrack.tracks.findIndex(([, track]) => track === name) + 1;
+  assert.equal(art.songs.length, soundtrack.tracks.length);
+  for (const { key, route } of towns) assert.ok(soundtrack.towns[key] && soundtrack.towns[route], `${key} and ${route}`);
+  const X = { ...art, art: { towns: {}, locations: Object.fromEntries(towns.map(({ route }) => [route, {}])) } };
+  assert.deepEqual(themeOf(X, towns.find(({ key }) => key === "oldale"), "route101"), { name: "101 號道路", track: number("Route 101") });
+  assert.deepEqual(Object.values(soundtrack.battles), [number("Gym Leader Battle"), number("Elite 4 Battle"), number("Champ Battle")]);
+});
+
+test("the sound engine plays a note at its pitch and ends", async () => {
+  const { soundEngine, wavOf, RATE } = await import("../tools/lib/m4a.mjs"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "herdrmon-m4a-"));
+  try {
+    for (const folder of ["voicegroups", "songs/midi"]) fs.mkdirSync(path.join(dir, folder), { recursive: true });
+    const put = (file, data) => fs.writeFileSync(path.join(dir, file), data);
+    for (const file of ["direct_sound_data.inc", "programmable_wave_data.inc", "keysplit_tables.inc"]) put(file, "");
+    put("voicegroups/one.inc", "voice_group one\n\tvoice_square_1 60, 0, 0, 2, 0, 0, 15, 1\n");
+    put("songs/midi/midi.cfg", "a.mid: -E -R0 -G_one -V127\n");
+    const track = Buffer.from([0, 0x90, 69, 127, 0x83, 0x60, 0x80, 69, 0, 0, 0xff, 0x2f, 0]), head = Buffer.from("MThd\0\0\0\x06\0\0\0\x01\x01\xe0MTrk\0\0\0\0", "latin1");
+    head.writeUInt32BE(track.length, 18);
+    put("songs/midi/a.mid", Buffer.concat([head, track]));
+    const [left] = soundEngine(dir).song("a"), heard = left.subarray(4000, 4000 + RATE / 4);
+    let rises = 0; for (let i = 1; i < heard.length; i++) if (heard[i - 1] < 0 && heard[i] >= 0) rises++;
+    assert.ok(Math.abs(rises - 110) <= 1, `${rises * 4} Hz`);
+    assert.ok(left.length > RATE * 0.45 && left.length < RATE * 0.7);
+    assert.equal(wavOf([left, left]).toString("latin1", 0, 4), "RIFF");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

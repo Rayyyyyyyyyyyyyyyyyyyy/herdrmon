@@ -149,6 +149,25 @@ export default {
       ...["healthbox_singles_opponent", "healthbox_singles_player", "hpbar"].map((name) => `/graphics/battle_interface/${name}.png`),
     ],
   },
+  // The song behind each soundtrack track, in the tracklist's order (tools/build-music.mjs).
+  songs: `intro intro_battle title route122 encounter_interviewer littleroot encounter_may help vs_wild victory_wild
+    caught route101 birch_lab oldale poke_center encounter_male encounter_female vs_trainer victory_trainer petalburg
+    follow_me route104 petalburg_woods encounter_aqua vs_aqua_magma victory_aqua_magma rustboro school gym vs_gym_leader
+    victory_gym_leader sailing dewford encounter_girl slateport oceanic_museum b_tower_rs route110 trick_house cycling
+    game_corner roulette verdanturf route113 encounter_twins fallarbor cave_of_origin encounter_hiker cable_car mt_chimney
+    route111 surf route119 fortree route120 safari_zone encounter_rich lilycove lilycove_museum encounter_brendan
+    vs_rival evolution contest_lobby contest contest_results contest_winner poke_mart mt_pyre encounter_suspicious encounter_intense
+    mt_pyre_exterior aqua_magma_hideout awaken_legend encounter_magma vs_aqua_magma_leader weather_groudon abnormal_weather underwater sootopolis rayquaza_appears
+    vs_kyogre_groudon encounter_swimmer ever_grande sealed_chamber vs_regi abandoned_ship victory_road encounter_cool encounter_elite_four vs_elite_four
+    encounter_champion vs_champion victory_league hall_of_fame hall_of_fame_room credits end b_frontier b_tower b_dome_lobby
+    b_dome b_factory b_pike b_arena b_palace b_pyramid b_pyramid_top vs_frontier_brain littleroot_test`.trim().split(/\s+/).map((name) => `mus_${name}`),
+  // The mod's sound effects (sfx.js): [song, seconds in, loudness] each, in step with balls.js for the throws.
+  sounds: {
+    catch: [["se_ball_throw", 0], ["se_ball_open", 0.2], ["se_ball_bounce_1", 0.6, 0.6], ["se_ball_bounce_1", 1, 0.6], ["se_ball_bounce_1", 1.4, 0.6], ["se_rg_ball_click", 1.8], ["mus_rg_caught_intro", 2.2, 0.8]],
+    escape: [["se_ball_throw", 0], ["se_ball_open", 0.2], ["se_ball_bounce_1", 0.6, 0.6], ["se_ball_bounce_1", 1, 0.6], ["se_ball_open", 1.4]],
+    hit: [["se_effective", 0]], strong: [["se_super_effective", 0]], weak: [["se_not_effective", 0]], faint: [["se_faint", 0]],
+    badge: [["mus_obtain_badge", 0]], evolved: [["mus_evolved", 0]],
+  },
   surfVariants: {
     encounters: "src/data/wild_encounters.json",
     pools: { towns: ["petalburg", "dewford", "slateport", "pacifidlog"], locations: ["route117", "legends"] },

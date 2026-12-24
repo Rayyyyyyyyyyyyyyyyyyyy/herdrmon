@@ -3,10 +3,11 @@
 
 import { div } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
-import { appHome, checking, closeOverlay, focused, props, spaces } from "herdr";
+import { appHome, checking, closeOverlay, focused, props, shared, spaces } from "herdr";
 import { P, copyText, txt, uiFont, uiSz, upper } from "./kit.js";
 import { towns } from "./model.js";
 import * as music from "./music.js";
+import { ROADS_KEY, themeOf } from "./scenes.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
@@ -48,6 +49,7 @@ export default class Tracks {
           .child(txt(`${X.title} 配樂`, { size: 16, color: P.paper, shadow: P.line }))
           .child(div().font_family(ui).text_size(uiSz(11.5)).text_color("#d4e8fc").child(this.loaded ? "尚未建立索引" : "載入中…")))
         .child(div().flex_1().flex().flex_col().gap(8).p(10)
+          .child(cmdBox("0. 用遊戲資料在這台電腦上合成整張配樂和音效（最省事）", "node tools/install.mjs --music game"))
           .child(copyText("hm-tracks-intro", `Repo 不附有版權的音檔。把你的音檔放進 ${musicDir}/，重新執行安裝，再切換到別的 layout 後切回來：`, { size: 12.5, color: P.paper }))
           .child(cmdBox("1. 整張原聲帶的單一檔案（只會自動偵測 herdrmon/music/）",
             "node tools/install.mjs --music <file.mp3>\nYouTube source: https://www.youtube.com/watch?v=iLd1OoCQNLs"))
@@ -65,8 +67,8 @@ export default class Tracks {
     const muted = p.muted || p.vol === 0;
     const speaker = muted ? "🔇" : p.vol < 50 ? "🔈" : "🔊";
     const shown = spaces().find((s) => s.id === focused()?.space) ?? spaces().find((s) => s.active);
-    const town = towns(X)[shown?.id], theme = town && X.soundtrack.towns[town.key];
-    const themeIdx = music.trackIndex(ix, theme);
+    const town = towns(X)[shown?.id], theme = town && themeOf(X, town, shared(ROADS_KEY)?.[shown.id]);
+    const themeIdx = music.trackIndex(ix, theme?.track);
 
     const ctrl = (id, label, onClick, { active = false, tip = null } = {}) => div().id(id)
       .flex_none().px(7).py(2).rounded(3).border(2).border_color(active ? P.gold : P.line).cursor_pointer()
@@ -118,8 +120,9 @@ export default class Tracks {
           .child(div().w(36).flex().justify_center().font_family(ui).text_size(uiSz(12)).text_color(muted ? "#88a8c8" : P.paper).child(`${p.vol}%`))
           .child(ctrl("hm-tr-vup", "+", (_e, c) => music.setVolume(ix, p.vol + 10, c), { tip: "調高音量" }))))
       .when(themeIdx >= 0, (e) => e.child(div().id("hm-theme").px(10).py(6).bg("#2f6dad").border_b(2).border_color(P.line).cursor_pointer().hover((s) => s.bg(P.seaHi))
-        .on_click(() => { this.sel = themeIdx; music.play(ix, themeIdx); })
-        .child(txt(`▶ 播放 ${town.name} 的主題曲`, { size: 14, color: P.gold, shadow: P.line }))))
+        .on_click(() => { this.sel = themeIdx; music.play(ix, themeIdx, 0, { mode: "place" }); })
+        .tooltip("一直重播，換到別的地方時會跟著換曲；打道館時換成對戰曲。從下面點一首就會停止跟隨。")
+        .child(txt(`▶ 播放 ${theme?.name} 的主題曲（跟著地點換）`, { size: 14, color: P.gold, shadow: P.line }))))
       .child(div().id("hm-tr-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).children(ix.tracks.map(row)));
   }
 }

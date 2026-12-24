@@ -99,6 +99,13 @@ export function beatsOf({ won, rounds, mine, foes }, title, moveMs) {
   return beats;
 }
 
+/** The sound effect a beat starts with, or null. */
+export function beatSound({ kind, by, round, ...beat }, won) {
+  if (kind === "send") return `cry_${beat[by].mon.species}`;
+  if (kind === "hit") return round.effect > 1 ? "strong" : round.effect < 1 ? "weak" : "hit";
+  return kind === "faint" ? "faint" : kind === "end" && won ? "badge" : null;
+}
+
 /** A battle the World plays for a fixed time, small enough to share. `mon` is set when it isn't the agent's own. */
 export function playedBattle(address, { mon, foe, until }) {
   const slim = (who) => who ? { species: who.species, shiny: !!who.shiny, level: who.level, moves: who.moves } : null;

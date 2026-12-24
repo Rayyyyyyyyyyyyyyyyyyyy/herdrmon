@@ -5,6 +5,7 @@
 //   node tools/install.mjs --rebuild              re-bake art first
 //   node tools/install.mjs --decomp <path>        use an existing pokeemerald checkout
 //   node tools/install.mjs --music <file-or-dir>  index a soundtrack file or folder of track files
+//   node tools/install.mjs --music game           make the soundtrack and effects here from the decompilation's songs
 //   node tools/install.mjs --tracks <file>        YouTube-chapter timestamps file for --music
 //   node tools/install.mjs --edition <key>        edition key for --music (default: emerald)
 //   node tools/install.mjs --emulator             build and install the optional GB/GBC/GBA emulator (requires Rust)
@@ -132,6 +133,10 @@ if (!MUSIC && !existsSync(destMusicIndex)) {
 if (MUSIC) {
   progress.phase("music", 3, TOTAL, "Indexing soundtrack");
   mkdirSync(userMusicDir, { recursive: true });
+  if (MUSIC === "game") {
+    execFileSync(process.execPath, [join(REPO, "tools", "build-music.mjs"), userMusicDir, "--edition", EDITION], { stdio: "inherit", env: progress.childEnv() });
+    MUSIC = join(userMusicDir, "game");
+  }
   const args = [join(REPO, "tools", "music-index.mjs"), MUSIC, "--edition", EDITION, "--out", destMusicIndex];
   if (TRACKS) args.push("--tracks", TRACKS);
   execFileSync(process.execPath, args, { stdio: "inherit", env: progress.childEnv() });
@@ -148,6 +153,7 @@ if (MUSIC) {
     progress.info(`Save one MP3 of ${EMERALD_SOUNDTRACK} in ${userMusicDir} and run this installer again:`);
     progress.info("its chapters match the built-in tracklist, so no timestamps are needed. Or run:");
   } else progress.info(`Drop your ${EDITION} audio into ${userMusicDir} and run this installer again, or run:`);
+  progress.info(`  ${runCmd} --music game                                (made here from the game's data, with sound effects)`);
   progress.info(`  ${runCmd} --music <file.mp3>                          (single file, built-in tracklist)`);
   progress.info(`  ${runCmd} --music <audio> --tracks <timestamps.txt>   (any long audio + YouTube timestamps)`);
   progress.info(`  ${runCmd} --music <folder/>                           (folder of per-track files: mp3/m4a/wav/aiff/flac)`);

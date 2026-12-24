@@ -22,7 +22,7 @@
 | `herdrmon.hookApprovalNotified` | `{ [agent]: changedAt }` | The pending hook approval (Codex) Herdrmon already announced with `notify()`, so each change of that agent's hooks is announced once (`agent-policy.js` `notifyPendingApprovals()`, run from `syncAgentPolicy()`). |
 | `herdrmon.frame` | `1..20` | Active Emerald text window frame. |
 | `herdrmon.animations` | `boolean` (default `true`) | Global animations preference. |
-| `herdrmon.sfx` | `boolean` (default `false`) | Optional mod-driven `playSound("done" \| "blocked")` on agent transitions in `World.observe()`. |
+| `herdrmon.sfx` | `boolean` (default `false`) | Optional mod-driven `playSound("done" \| "blocked")` on agent transitions in `World.observe()`, and the effects made by `tools/build-music.mjs` (`sfx()` in `music.js`). |
 | `herdrmon.trainerGender` | `"brendan" \| "may"` (default `"brendan"`) | Overworld player trainer choice in `Options`. |
 | `herdrmon.trainerColor` | `"green" \| "red" \| "blue"` (default `"green"`) | Game color in `Options`: persisted sprite-compatible keys map to user-facing Emerald/Ruby/Sapphire and recolor both the trainer outfit and Herdrmon chrome. |
 | `herdrmon.worldPx` | `number` (default `340`) | Saved `"world"` block height restored when exiting overworld-only mode (`kit.js`). |
@@ -48,7 +48,7 @@
 | `herdrmon.rngReport` | `{ tid, frame, seed, at, announce }` | Bar's latest public RNG sample; sampled on command or when opening Options. World displays announced samples for a short window; while World is hidden, Bar sends a toast. |
 | `herdrmon.skyFlight` | `{ token, at, pid, frame, spaceKey, weatherKind }` | Last transient Rayquaza flyover, written only by Bar. World and Sanctuary accept it once within 2.5 seconds and never replay a token older than the view. |
 | `herdrmon.rayquazaAfterWork` | `boolean` (default `false`) | Optional Tools preference for an additional flyover when the last regional agent stops working and none are blocked. |
-| `herdrmon.music` | `{ playing, n, at, since, vol, muted }` | Clock-based playback state shared across all roles. |
+| `herdrmon.music` | `{ playing, n, at, since, vol, muted, mode, back }` | Clock-based playback state shared across all roles. `mode` (`"place"` or `"battle"`) loops the track; `back` is what a battle interrupted. |
 | `herdrmon.emu` | `{ terminal, rom, name, system, overlayId, mode, muted, speed, paused }` \| `null` | Active `herdrmon-emu` session (`emu.js`), synced with `.status.json` and `hc get herdrmon-emu --json`. |
 | `herdrmon.emuRecent` | `Array<{ path, name, system, at }>` | Up to 10 recently launched absolute ROM paths shown in the Emulator dialog. |
 | `herdrmon.emuPrefs` | `{ palette, colorCorrect, swapAB, muted, keys }` | User preferences for `herdrmon-emu` (GB palette, GBA color correction, A/B swap, start muted, custom key map). |

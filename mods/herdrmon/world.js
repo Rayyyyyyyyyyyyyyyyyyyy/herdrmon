@@ -36,6 +36,7 @@ import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
 import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, roamHomes, standingTile, strollAt, strollFoeSpot, trainerLines } from "./field.js";
+import { sfx } from "./music.js";
 import { ROADS_KEY, dayOf, fieldMapOf, landPool, moveToRoad, outbreakOn, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -1407,6 +1408,7 @@ export default class World {
     const spots = trainerLines(walkSet, rival, entityTiles).find((line) => line.x === walkTo.x && line.y === walkTo.y)?.spots ?? null;
     const foe = { ...first, label: `訓練家的 ${monLabel(first.species)} Lv ${first.level}` };
     walkTo.fight = { mon, foe, spots, until, rival };
+    sfx(`cry_${foe.species}`);
     if (spots) walkTo.face = this.player.face = this.player.endFace = faceToward(walkTo.x, walkTo.y, spots.mon.x, spots.mon.y);
     this.say(`訓練家派出 ${battle.foes.map(({ species }) => monLabel(species)).join("、")} 來挑戰！去吧，${monLabel(mon.species)}！`, now, { until });
     this.sayOutcome(own, next, until);
@@ -1473,6 +1475,7 @@ export default class World {
     saveRoster(next, evolved, now);
     const until = now + GRASS_BATTLE_MS, foe = { ...met.foe, label: foeLabel(met.foe) };
     walkTo.fight = { mon, foe, spots: met.spots, until };
+    sfx(`cry_${foe.species}`);
     walkTo.face = this.player.face = this.player.endFace = faceToward(walkTo.x, walkTo.y, met.spots.mon.x, met.spots.mon.y);
     this.say(`${foe.label} 跳出來了！去吧，${monLabel(mon.species)}！`, now, { until });
     this.sayOutcome(own, next, until);

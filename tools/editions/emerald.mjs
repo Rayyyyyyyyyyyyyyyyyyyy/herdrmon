@@ -139,7 +139,7 @@ export default {
       `/${P}/people/`, `/${P}/pokemon/`, "/graphics/object_events/palettes/",
       "/graphics/pokemon/", "!/graphics/pokemon/**/footprint.png",
       "!/graphics/pokemon/unown/[b-z]/**", "!/graphics/pokemon/unown/*_mark/**",
-      "/graphics/text_window/", "/graphics/field_effects/pics/", "/graphics/balls/",
+      "/graphics/text_window/", "/graphics/field_effects/pics/", "/graphics/balls/", "/graphics/battle_anims/sprites/particles.png",
       "/graphics/bag/bag_male.png", "/graphics/bag/bag.pal", "/graphics/items/icons/", "/graphics/items/icon_palettes/",
       "/graphics/pokemon_storage/wallpapers/", "!/graphics/pokemon_storage/wallpapers/icons/",
       "/graphics/pokemon_storage/hand_cursor.png",
@@ -184,6 +184,8 @@ export default {
       .map((type) => [`tm_${type}`, "tm", `${type}_tm_hm`]),
   ].map(([key, icon = key, palette = key]) => [key, [`graphics/items/icons/${icon}.png`, `graphics/items/icon_palettes/${palette}.pal`]])),
   ballOpen: "graphics/balls/open.png",
+  // The fourth particle: the stars of a catch (MakeCaptureStars in battle_anim_throw.c).
+  caughtStar: { file: "graphics/battle_anims/sprites/particles.png", frame: 3 },
   // Bigger overworld sprites: [file, frame width, frame height, optional facing metadata].
   bigWalkers: {
     rayquaza: [`${P}/pokemon/rayquaza.png`, 64, 64],

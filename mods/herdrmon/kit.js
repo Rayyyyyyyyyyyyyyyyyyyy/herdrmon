@@ -476,7 +476,7 @@ export function renderBallFx(X, fx, now, prefix) {
     const shape = white ?? partnerIcon(X, who, false, `${id}-shape`, size / 32, face);
     layers.push(position(shape, cx - size / 2, feet - size, f.white * (white ? 1 : 0.75)));
   }
-  if (f.sprite) {
+  if (f.sprite && !spot.bare) { // `bare`: the view draws the Pokémon itself
     layers.push(position(partnerIcon(X, who, false, `${id}-sprite`, scale, face), cx - spriteSize / 2, feet - spriteSize, f.sprite));
   }
   if (f.beam) {
@@ -488,6 +488,9 @@ export function renderBallFx(X, fx, now, prefix) {
   if (f.ball && spec && file) {
     layers.push(position(cell(X, file, spec.w, spec.h, 3, spec[f.ball], `${id}-sheet`, u),
       cx - spec.w * u / 2 + f.x * u, feet - spec.h * u + f.y * u, f.opacity));
+    if (f.shade && X.art.effects.ball_shade) layers.push(position(effect(X, "ball_shade", `${id}-shade`, 500, false, u), cx - spec.w * u / 2, feet - spec.h * u, f.shade));
+    if (X.art.effects.caught_star) (f.stars ?? []).forEach((star, i) => layers.push(position(effect(X, "caught_star", `${id}-star-${i}`, 500, false, u),
+      cx + (star.x - 4) * u, feet - spec.h * u / 2 + (star.y - 4) * u, 1)));
   }
   if (f.flash) {
     const flash = X.art.effects.ball_open ? "ball_open" : "pokeball_glow";

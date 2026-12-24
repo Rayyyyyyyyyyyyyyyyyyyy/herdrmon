@@ -368,6 +368,9 @@ test("send-out and recall animate the closed, half-open, and open frames on the 
     assert.notEqual(f(kind, 660).x, 0, "and the ball shakes");
   }
   assert.deepEqual([f("catch", THROW_MS.catch).ball, f("catch", THROW_MS.catch).sprite], ["closed", 0]);
+  const caught = f("catch", Balls.CAUGHT_MS + 240);
+  assert.deepEqual([caught.ball, caught.stars.map(({ x }) => Math.sign(x)), caught.shade > 0], ["closed", [1, 1, -1], true], "then it darkens and three stars fly out");
+  assert.ok(!f("catch", Balls.CAUGHT_MS - 1).stars && !f("catch", THROW_MS.catch).stars && !f("catch", THROW_MS.catch).shade);
   assert.deepEqual([f("escape", THROW_MS.escape).ball, f("escape", THROW_MS.escape).sprite], [null, 1]);
   assert.equal(BALL_IN_MS, 500);
   assert.equal(BALL_OUT_MS, 500);

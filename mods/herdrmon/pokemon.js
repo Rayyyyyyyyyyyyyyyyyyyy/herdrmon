@@ -5,7 +5,7 @@ import { div, image } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, focused, props, setShared, shared, spaces } from "herdr";
 import { P, animPref, battleBox, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
-import { THROW_MS } from "./balls.js";
+import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
 import { ABILITY_NAMES, GROUP_NAMES } from "./editions/names.js";
@@ -210,10 +210,10 @@ export default class Pokemon {
         .child(label(`每隻只能丟一次球，抓到的會放進電腦。最多等你 ${WILD_CAP} 隻，再多時最舊的先離開，異色和傳說的不會走。異色必定抓到。`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
         .child(button("hm-mon-throw-all", "全部丟球", (_e, cx) => this.throwAt(ordinary(this.own), cx), { on: ordinary(own).length > 0 && !rolling, active: true, tip: "傳說的寶可夢要一隻一隻丟" })))
       .when(!!this.thrown, (e) => e.child(div().flex().flex_wrap().gap(8).children(this.thrown.list.map(({ foe, got, left }) => {
-        const kind = got ? "catch" : "escape", over = now - this.thrown.at >= THROW_MS[kind];
-        return card(foe, `hm-mon-thrown-${foe.id}`, over && got ? P.gold : P.line, { out: false,
+        const kind = got ? "catch" : "escape", over = now - this.thrown.at >= (got ? CAUGHT_MS : THROW_MS.escape);
+        return card(foe, `hm-mon-thrown-${foe.id}`, over && got ? P.gold : P.line, { out: now - this.thrown.at < 250 || (over && !got), // the same picture as on its card, until the ball takes it in
           over: div().absolute().left(0).top(0).w(204).h(120)
-            .child(renderBallFx(this.X, { actor: { id: foe.id, who: foe }, spot: { x: 0, y: 0, scale: 3, offsetX: 66 * GRASS - 16, offsetY: 70 * GRASS - 36 }, ball: foe.ball, at: this.thrown.at, kind }, now, "hm-mon")),
+            .child(renderBallFx(this.X, { actor: { id: foe.id, who: foe }, spot: { bare: true, x: 0, y: 0, scale: 3, offsetX: 66 * GRASS - 16, offsetY: 70 * GRASS - 36 }, ball: foe.ball, at: this.thrown.at, kind }, now, "hm-mon")),
           sub: !over ? "……" : got ? "抓到了！" : left ? `掙脫了，還能丟 ${left} 次` : "掙脫跑掉了" });
       }))))
       .child(own.wild.length ? div().flex().flex_wrap().gap(8).children(own.wild.map((foe) => card(foe, `hm-mon-w-${foe.id}`, foe.shiny || foe.balls ? P.gold : P.line, {

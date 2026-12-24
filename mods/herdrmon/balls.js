@@ -14,7 +14,10 @@ export const BALL_IN_MS = 500;
 export const BALL_OUT_MS = 500;
 export const BALL_WAIT_MS = 320;
 /** A thrown ball: in, then three shakes when it holds or two when the foe breaks out. */
-export const THROW_MS = Object.freeze({ catch: 1800, escape: 1480 });
+export const CAUGHT_MS = 1800; // when it clicks shut; the stars and the darkened ball come after
+export const THROW_MS = Object.freeze({ catch: CAUGHT_MS + 640, escape: 1480 });
+// The game's sCaptureStars: where each star lands from the ball's middle and how high it arcs, in game pixels, over 24 frames.
+const CAUGHT_STARS = [[10, 2, 3], [15, 0, 4], [-10, 2, 4]], STAR_MS = 400;
 export const FIELD_KEY = "herdrmon.fieldPresence";
 
 export function ballFromDraw16(draw16) {
@@ -281,6 +284,11 @@ export function ballFxFrame(kind, ms) {
     if (t < 420) return { ...f, ball: "open", white: 1, size: 1 - 0.9 * (t - 250) / 170 };
     if (t >= THROW_MS[kind]) return kind === "catch" ? { ...f, ball: "closed" } : { ...f, sprite: 1 };
     if (kind === "escape" && t >= 1400) return { ...f, ball: "open", white: 1, size: 0.1 + 0.9 * (t - 1400) / 80 };
+    if (t >= CAUGHT_MS && kind === "catch") {
+      const at = t - CAUGHT_MS, u = at / STAR_MS;
+      return { ...f, ball: "closed", shade: 0.375 * Math.min(1, (640 - at) / 300), // black over it, gone again by the end
+        stars: u < 1 && Math.floor(at / 40) % 2 === 0 ? CAUGHT_STARS.map(([x, y, arc]) => ({ x: x * u, y: y * u - Math.sin(u * Math.PI) * arc })) : [] };
+    }
     const shake = (t - 600) % 400;
     return { ...f, ball: "closed", x: t >= 600 && shake < 240 ? Math.sin(shake / 240 * Math.PI * 2) * 3 : 0 };
   }

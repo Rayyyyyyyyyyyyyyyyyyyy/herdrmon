@@ -124,16 +124,16 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   const items = Object.fromEntries(Object.keys(emerald.items).map((key) => [key, `items/${key}.png`]));
   const wallpapers = Object.fromEntries(Object.keys(emerald.pc.wallpapers).map((key) => [key, { file: `pc/${key}.png` }]));
   const battle = Object.fromEntries(Object.keys(emerald.battle.scenes).map((key) => [key, { file: `battle/${key}.png` }]));
-  const version = JSON.stringify({ caseVer: 1, battleVer: 3, battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers, ballVer: 1, ballFrame: emerald.ballFrame, balls,
-    effects: { ball_open: { file: "effects/ball_open.png" } }, iconWhite: "mons/treecko-icon-white.png",
+  const version = JSON.stringify({ caseVer: 1, battleVer: 3, battle, films: "battle/films", boxes: { hp: "battle/hp.png" }, trainers: Object.keys(emerald.battle.trainers).map((key) => `battle/trainers/${key}.png`), pcVer: 1, pc: { wallpapers, hand: { file: "pc/hand.png" } }, walkVer: 3, walkers, ballVer: 2, ballFrame: emerald.ballFrame, balls,
+    effects: { ball_open: { file: "effects/ball_open.png" }, ball_shade: { file: "effects/ball_shade.png" }, caught_star: { file: "effects/caught_star.png" } }, iconWhite: "mons/treecko-icon-white.png",
     itemVer: 1, items, bag: { file: "bag/bag.png", fw: 64, fh: 64, frames: 6 } });
   const schema = `${version} iconShiny iconCols walkVer brendan_red "sceneVer":5 "locations": "terrainAnchors": "entrance": "ground": "water": "scene":{"kind":"gym" fly_bird ${emerald.decomp.revision}`;
   assert.equal(artManifestCurrent(schema, edition), true);
-  for (const token of ['"ballVer":1', '"ballFrame":', '"balls":', '"ball_open":', '"iconWhite":', '"effects/ball_open.png"',
+  for (const token of ['"ballVer":2', '"ballFrame":', '"balls":', '"ball_open":', '"iconWhite":', '"effects/ball_open.png"',
     ...Object.values(balls).map((file) => `"${file}"`)]) {
     assert.equal(artManifestCurrent(schema.replace(token, ""), edition), false, token);
   }
-  for (const file of ["effects/ball_open.png", ...Object.values(balls), "bag/bag.png", ...Object.values(items)]) {
+  for (const file of ["effects/ball_open.png", "effects/ball_shade.png", "effects/caught_star.png", ...Object.values(balls), "bag/bag.png", ...Object.values(items)]) {
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
   }
   assert.equal(artManifestCurrent(schema.replace('"itemVer":1', '"itemVer":0'), edition), false, "Bag art predates itemVer 1");

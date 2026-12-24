@@ -668,10 +668,16 @@ function bake(source, badges) {
   }
   if (badges) { bakeBadgeCase(badges); manifest.caseVer = 1; }
   if (ed.balls) {
-    manifest.ballVer = 1;
+    manifest.ballVer = 2;
     manifest.ballFrame = ed.ballFrame;
     manifest.balls = Object.fromEntries(Object.entries(ed.balls).map(([key, file]) => [key, bakeBall(key, file, ed.ballFrame)]));
     manifest.effects.ball_open = bakeBallOpen(ed.ballOpen, ed.ballFrame);
+    // A catch: the closed ball in black, laid over the ball to darken it, and the star.
+    const shade = crop(keyOut(png(ed.balls.poke)), 0, 0, ed.ballFrame.w, ed.ballFrame.h);
+    shade.data.forEach((_, i) => { if (i % 4 < 3) shade.data[i] = 0; });
+    manifest.effects.ball_shade = { file: save("effects/ball_shade.png", scale(shade, K)), fw: shade.w, fh: shade.h, frames: 1 };
+    const star = crop(keyOut(png(ed.caughtStar.file)), 0, ed.caughtStar.frame * 8, 8, 8);
+    manifest.effects.caught_star = { file: save("effects/caught_star.png", scale(star, K)), fw: 8, fh: 8, frames: 1 };
   }
 
   for (const [bucket, entries] of [["towns", ed.towns], ["locations", ed.locations ?? []]]) {

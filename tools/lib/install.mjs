@@ -62,8 +62,8 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
     }
   }
   if (edition.balls) {
-    const ballSchema = ['"iconWhite":', '"balls":', '"ballFrame":', '"ballVer":1', '"ball_open":'];
-    const files = ["effects/ball_open.png", ...Object.keys(edition.balls).map((ball) => `balls/${ball}.png`)];
+    const ballSchema = ['"iconWhite":', '"balls":', '"ballFrame":', '"ballVer":2', '"ball_open":'];
+    const files = ["effects/ball_open.png", "effects/ball_shade.png", "effects/caught_star.png", ...Object.keys(edition.balls).map((ball) => `balls/${ball}.png`)];
     if (ballSchema.some((token) => !text.includes(token))
       || files.some((file) => !text.includes(`"${file}"`) || !hasAsset(file))) return false;
   }

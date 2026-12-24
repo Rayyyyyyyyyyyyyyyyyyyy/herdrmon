@@ -981,7 +981,7 @@ test("World observes a parallel crossing before the level write and drives sprit
   assert.equal(f.nodes.get("hm-t1-p").styles.left[0], left);
   assert.equal(f.nodes.has("hm-t1-wild"), false);
   assert.equal(f.nodes.has("hm-other-wild"), true);
-  assert.equal(f.world.evolutionBox(at).text, "What? 火稚雞 and 水躍魚 are evolving!");
+  assert.equal(f.world.evolutionBox(at).text, "什麼？火稚雞、水躍魚正在進化！");
   assert.equal(f.world.evolutionBox(at).focusOwned, false);
   assert.equal(f.nodes.has("hm-dialogue") && f.nodes.has("hm-evolution-stop"), true);
   assert.equal(f.focusCalls(), 0);
@@ -989,10 +989,10 @@ test("World observes a parallel crossing before the level write and drives sprit
   assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["flash:torchic:true"]);
   f.render(at + Evo.EVO_REVEAL_AT);
   assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["reveal:combusken:true"]);
-  assert.equal(f.world.evolutionBox(at + Evo.EVO_REVEAL_AT).text, "Congratulations! Your 火稚雞 evolved into 力壯雞!");
+  assert.equal(f.world.evolutionBox(at + Evo.EVO_REVEAL_AT).text, "恭喜！你的火稚雞進化成力壯雞了！");
   assert.equal(f.nodes.has("hm-evolution-stop"), false);
   f.render(at + 5510);
-  assert.equal(f.world.evolutionBox(at + 5510).text, "Congratulations! Your 水躍魚 evolved into 沼躍魚!");
+  assert.equal(f.world.evolutionBox(at + 5510).text, "恭喜！你的水躍魚進化成沼躍魚了！");
   const expiry = at + Evo.EVO_TOTAL_MS, wake = f.after.at(-1), pending = f.cx.notifications ?? 0;
   assert.equal(wake.ms, expiry - (at + 5510));
   wake.fn(f.cx);
@@ -1039,10 +1039,10 @@ test("World protects focus-owned conversations and offers passive mouse stop or 
     assert.equal(cancelled.cancelledAt, at + 2);
     assert.equal(f.sharedState.get("herdrmon.levels").t1, 16);
     assert.deepEqual(Object.keys(f.sharedState.get(Evo.EVERSTONE_KEY).entries), ["t1"]);
-    assert.equal(f.world.evolutionBox(at + 2).text, "Huh? 火稚雞 stopped evolving!");
+    assert.equal(f.world.evolutionBox(at + 2).text, "咦？火稚雞停止進化了！");
     assert.deepEqual(f.nodes.get("hm-t1-pi").kids, ["torchic", false]);
     f.render(at + 2 + Evo.EVO_CANCEL_MS);
-    assert.equal(f.world.evolutionBox(at + 2 + Evo.EVO_CANCEL_MS).text, "What? 火稚雞 is evolving!", "sibling continues");
+    assert.equal(f.world.evolutionBox(at + 2 + Evo.EVO_CANCEL_MS).text, "什麼？火稚雞正在進化！", "sibling continues");
   }
 });
 

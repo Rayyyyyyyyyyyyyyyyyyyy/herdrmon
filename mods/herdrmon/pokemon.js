@@ -203,10 +203,17 @@ export default class Pokemon {
     const guests = own.daycare.ids.map((id) => own.mons[id]);
     const chance = guests.length === 2 ? compatibility(...guests) : null;
     return div().flex().flex_col().gap(10)
-      .child(label("寄放兩隻寶可夢，每完成一個任務各得 256 經驗值；合得來就會生蛋。從電腦選一隻，再按右邊的「寄放」。", { size: 11, color: "#d4e8fc" }).whitespace_normal())
+      .child(label("寄放兩隻寶可夢，每完成一個任務各得 256 經驗值；合得來就會生蛋。從下面選一隻，再按右邊的「寄放」。", { size: 11, color: "#d4e8fc" }).whitespace_normal())
       .child(div().flex().gap(8).children(guests.map((mon) => this.card(own, mon, `hm-mon-c-${mon.id}`, mon.id === sel?.id))))
       .when(chance != null, (e) => e.child(label(chance ? `每個任務有 ${chance}% 機會發現蛋` : "這兩隻對彼此沒有興趣")))
-      .when(!!own.daycare.egg, (e) => e.child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx, { refused: "隊伍要先空出一格才能帶走蛋。" }), { active: true })));
+      .when(!!own.daycare.egg, (e) => e.child(button("hm-mon-egg", "領取蛋", (_e, cx) => this.save(takeEgg(this.own), cx, { refused: "隊伍要先空出一格才能帶走蛋。" }), { active: true })))
+      .when(guests.length < 2, (e) => {
+        // Only Pokémon in the PC can board, so the choice is right here.
+        const mons = bagOf(own).filter((mon) => !mon.egg), pager = this.pager("bag", mons.length), from = this.page * PAGE.bag;
+        return e.child(div().flex().items_center().justify_between().child(label(`電腦裡的寶可夢 · 還能寄放 ${2 - guests.length} 隻`)).child(pager))
+          .child(mons.length ? div().flex().flex_wrap().gap(6).children(mons.slice(from, from + PAGE.bag).map((mon) => this.card(own, mon, `hm-mon-cp-${mon.id}`, mon.id === sel?.id)))
+            : label("電腦裡沒有寶可夢。先到「隊伍」把一隻放進電腦，或到「野生」抓一隻。").whitespace_normal());
+      });
   }
 
   summary(own, mon) {

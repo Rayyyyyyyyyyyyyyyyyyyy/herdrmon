@@ -176,7 +176,7 @@ Top to bottom:
 
 - **Layout** `layouts/herdrmon.json`: a row of `party` (340 px column of `party-head` 40 px
   `window_drag` and `party-body`) and `workspace` (column of `bar` 40 px `window_drag`, `middle` row
-  wrapping `arena` column of `frame-top`, row `frame-left` / `main` / `frame-right`, `frame-bottom`,
+  wrapping `arena` column of `frame-top`, row `frame-left` / `main` (`battle` floating in its top right corner) / `frame-right`, `frame-bottom`,
   plus hidden `utility-panel` (`utility-stack`: `utility-files`, `utility-changes`),
   the frame blocks 16 px, and `world` 340 px). `main` is `{"tab": "active"}` with a
   `pane.header` mod (30 px, top, always shown) and `lone: true`. Every other block is the
@@ -195,6 +195,7 @@ Top to bottom:
   - `field.js`: pure collision-safe placement, multi-pasture paging, and BFS shared by World/Sanctuary;
   - `panels.js`: versioned per-space utility-panel state;
   - `pane.js`: the pane headers;
+  - `battle-view.js`: a live battle screen per session in a battle, floating over the terminals (`battle`);
   - `Frame` in `main.js`: one side of the text window frame (`props.side`);
   - `tracks.js`: the track list & playback controls popup;
   - `options.js` + `settings-model.js`: the grouped, sprite-guided top-bar Herdrmon settings dropdown;

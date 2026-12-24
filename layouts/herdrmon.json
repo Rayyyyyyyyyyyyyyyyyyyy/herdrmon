@@ -175,7 +175,21 @@
                           "gap": 6,
                           "lone": true
                         }
-                      }
+                      },
+                      "floating": [
+                        {
+                          "id": "battle",
+                          "content": {
+                            "mod": "herdrmon",
+                            "props": {
+                              "role": "battle",
+                              "edition": "emerald"
+                            }
+                          },
+                          "edge": "right",
+                          "align": "start"
+                        }
+                      ]
                     },
                     {
                       "id": "frame-right",

@@ -9,6 +9,7 @@
 //   pokemon your own party, bag, Pokédex, items and Day Care
 //   keys, fly, space-menu, sprites, fonts, options, tabs, reply, sanctuary,
 //   emulator, and emu-bar provide the remaining popups, dialogs, and emulator chrome.
+//   battle the battle screen floating over the terminals, live from the World
 //   bag    Files / Changes as an Emerald Bag (props.pocket), when Options picks a Bag style
 
 import { View, div, image } from "gpui-kit";
@@ -32,6 +33,7 @@ import SubagentView from "./subagent.js";
 import Sanctuary from "./sanctuary.js";
 import Emulator, { EmuBar } from "./emu.js";
 import Bag from "./bag.js";
+import BattleView from "./battle-view.js";
 
 class Frame {
   init(pr, X) { this.X = X; this.side = pr.side ?? "top"; }
@@ -48,7 +50,7 @@ class Frame {
   }
 }
 
-const ROLES = { bar: Bar, "party-head": PartyHead, party: Party, world: World, pane: PaneHead, frame: Frame, tracks: Tracks, keys: Keys, fly: Fly, "space-menu": SpaceMenu, sprites: Sprites, pokemon: Pokemon, fonts: FontsDialog, options: Options, tabs: TabsMenu, reply: Reply, subagent: SubagentView, sanctuary: Sanctuary, emulator: Emulator, "emu-bar": EmuBar, bag: Bag };
+const ROLES = { bar: Bar, "party-head": PartyHead, party: Party, world: World, pane: PaneHead, frame: Frame, tracks: Tracks, keys: Keys, fly: Fly, "space-menu": SpaceMenu, sprites: Sprites, pokemon: Pokemon, fonts: FontsDialog, options: Options, tabs: TabsMenu, reply: Reply, subagent: SubagentView, sanctuary: Sanctuary, emulator: Emulator, "emu-bar": EmuBar, bag: Bag, battle: BattleView };
 export const ROLE_NAMES = Object.freeze(Object.keys(ROLES));
 
 export default class Herdrmon extends View {

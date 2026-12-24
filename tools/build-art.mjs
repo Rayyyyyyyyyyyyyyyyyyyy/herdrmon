@@ -320,6 +320,12 @@ function bakeIconSheet(img) {
   return scale(sheet, K);
 }
 
+// Empty rows under a battle sprite, so it can stand on its platform.
+function rowsUnder(img) {
+  for (let y = img.h - 1; y >= 0; y--) for (let x = 0; x < img.w; x++) if (img.data[(y * img.w + x) * 4 + 3]) return img.h - 1 - y;
+  return 0;
+}
+
 function bakeMon(name, iconPal) {
   const dir = `graphics/pokemon/${name}`, out = {};
   const iconFile = existsSync(join(SRC, `${dir}/icon.png`)) ? `${dir}/icon.png` : `${dir}/a/icon.png`;
@@ -340,7 +346,12 @@ function bakeMon(name, iconPal) {
   const frontSrc = existsSync(join(SRC, `${frontDir}/anim_front.png`)) ? `${frontDir}/anim_front.png` : `${frontDir}/front.png`;
   const front = png(frontSrc);
   recolor(front, normalP);
-  out.front = save(`mons/${name}-front.png`, scale(keyOut(crop(front, 0, 0, 64, 64)), K));
+  const still = keyOut(crop(front, 0, 0, 64, 64)), back = png(`${frontDir}/back.png`);
+  out.front = save(`mons/${name}-front.png`, scale(still, K));
+  out.frontGap = rowsUnder(still);
+  recolor(back, normalP);
+  out.back = save(`mons/${name}-back.png`, scale(keyOut(back), K));
+  out.backGap = rowsUnder(back);
   if (existsSync(join(SRC, shinyPalFile))) {
     const shinyP = pal(shinyPalFile);
     const shinyIcon = png(iconFile);
@@ -349,6 +360,9 @@ function bakeMon(name, iconPal) {
     const shinyFront = png(frontSrc);
     recolor(shinyFront, shinyP);
     out.frontShiny = save(`mons/${name}-front-shiny.png`, scale(keyOut(crop(shinyFront, 0, 0, 64, 64)), K));
+    const shinyBack = png(`${frontDir}/back.png`);
+    recolor(shinyBack, shinyP);
+    out.backShiny = save(`mons/${name}-back-shiny.png`, scale(keyOut(shinyBack), K));
   }
   return out;
 }
@@ -474,6 +488,24 @@ function bakePc({ dir, wallpapers, hand }) {
   };
 }
 
+// A battle background: the 240 × 112 screen above the message box. Its palette file holds background
+// palettes 2 to 4.
+function bakeBattleScene(dir, name) {
+  const tiles = png(`${dir}/${name}/tiles.png`), colors = pal(`${dir}/${name}/palette.pal`), map = read(`${dir}/${name}/map.bin`);
+  const W = 32, H = 14, cols = tiles.w / 8, img = blank(W * 8, H * 8);
+  if (map.length < W * H * 2 || !tiles.index) throw new Error(`unexpected battle background: ${name}`);
+  for (let i = 0; i < W * H; i++) {
+    const e = map.readUInt16LE(i * 2), t = e & 0x3ff, hf = (e >> 10) & 1, vf = (e >> 11) & 1;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const at = (Math.floor(t / cols) * 8 + (vf ? 7 - y : y)) * tiles.w + (t % cols) * 8 + (hf ? 7 - x : x);
+      const c = colors[((e >> 12) - 2) * 16 + tiles.index[at]];
+      if (!c) throw new Error(`battle background colour out of range: ${name}`);
+      img.data.set([...c, 255], ((Math.floor(i / W) * 8 + y) * img.w + (i % W) * 8 + x) * 4);
+    }
+  }
+  return { file: save(`battle/${name}.png`, scale(crop(img, 0, 0, 240, img.h), K)) };
+}
+
 // ---- main --------------------------------------------------------------------------------------
 
 function bake(source) {
@@ -490,6 +522,10 @@ function bake(source) {
   if (ed.pc) {
     manifest.pcVer = 1;
     manifest.pc = bakePc(ed.pc);
+  }
+  if (ed.battle) {
+    manifest.battleVer = 1;
+    manifest.battle = Object.fromEntries(ed.battle.scenes.map((name) => [name, bakeBattleScene(ed.battle.dir, name)]));
   }
   if (ed.balls) {
     manifest.ballVer = 1;

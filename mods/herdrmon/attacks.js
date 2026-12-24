@@ -2,6 +2,7 @@
 // Pure declarative specs so both GPUI rendering and node --test can inspect them.
 
 import { monTypes } from "./editions/pokedex.js";
+import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
 import { MOVE_NAMES } from "./editions/names.js";
 import { hash } from "./shiny.js";
@@ -276,10 +277,21 @@ const keyOf = ({ name }) => name.toLowerCase().replace(/[ -]/g, "_");
 const ANIMATED = new Map(Object.entries(MOVES_BY_TYPE).flatMap(([type, list]) =>
   list.map((move) => [keyOf(move), { type, ...move, name: MOVE_NAMES[keyOf(move)] }])));
 
-/** One of your own Pokémon uses the moves it knows (`moves` index MOVES), the next one each `turn`.
- *  Without an animated move, or for anyone else's, it is a move of its first type. */
+/** How long a move stays on screen; every view counts turns from the clock, so all show the same one. */
+export const TURN_MS = 3000;
+export const turnAt = (now) => Math.floor(now / TURN_MS);
+
+/** A move's own effect, or for one that does damage without having one, an effect of its type. */
+function effectOf(index) {
+  const key = MOVES[index], own = ANIMATED.get(key), [type, power] = MOVE_STATS[index] ?? [];
+  if (own || !power || !MOVES_BY_TYPE[type]) return own;
+  return { type, ...MOVES_BY_TYPE[type][index % MOVES_BY_TYPE[type].length], name: MOVE_NAMES[key] };
+}
+
+/** One of your own Pokémon uses the attacks it knows (`moves` index MOVES), the next one each `turn`.
+ *  When it knows none, or for anyone else's, it is a move of its first type. */
 export function pickAttack(species, customFile = false, seed = "", moves = [], turn = 0) {
-  const known = moves.map((move) => ANIMATED.get(MOVES[move])).filter(Boolean);
+  const known = moves.map(effectOf).filter(Boolean);
   if (known.length) return known[turn % known.length];
   const types = customFile ? ["normal"] : monTypes(species);
   const h = hash(seed || species);

@@ -145,3 +145,17 @@ test("the trainer on a road follows the clock, brings that road's Pokémon near 
   const busy = { ...start, duty: { "a:1": { mon: "1", working: true } } };
   assert.deepEqual([L.battleRival(busy, X, rival, env()).roster === busy, L.battleRival(busy, X, rival, env()).battle], [true, null]);
 });
+
+test("one battle screen for each session in a battle, in any space", () => {
+  const person = (address, status, extra) => ({ kind: "agent", address, status, ...extra }), foe = { species: "zigzagoon", level: 4 };
+  const people = [person("a", "working"), person("b", "idle"), person("c", "working", { space: "other" }), person("d", "working", { evolving: true }),
+    person("e", "blocked"), { kind: "shell", address: "s", status: "working" }];
+  const ids = (played, now = 5, foeOf = () => foe) => B.liveBattles(people, played, now, foeOf).map(({ id }) => id);
+  assert.deepEqual(ids([]), ["a", "c"]);
+  assert.deepEqual(ids(null, 5, () => null), [], "no foe drawn yet");
+  const stroll = B.playedBattle("b", { foe, until: 10 }), grass = B.playedBattle("a", { mon: { species: "mudkip", level: 9 }, foe, until: 10 });
+  assert.deepEqual(ids([grass, stroll]), ["you-a", "b", "a", "c"], "yours in the grass beside the agent's own");
+  assert.deepEqual(ids([grass, stroll], 10), ["a", "c"], "over when its time is up");
+  assert.deepEqual(ids([B.playedBattle("a", { foe, until: 10 })]), ["a", "c"], "never two for one agent");
+  assert.deepEqual(ids([B.playedBattle("gone", { foe, until: 10 })]), ["a", "c"]);
+});

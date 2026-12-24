@@ -6,7 +6,7 @@
 import { div, svg } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, focused, machines, openOverlay, panes, run, setShared, shared, spaces, window } from "herdr";
-import { P, STATE, animOn, cell, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
+import { P, STATE, animOn, cell, armOverlayToggle, blockShown, chevron, clearEvolutionWake, clip, effect, flick, koStars, openUrl, partnerIcon, redrawEachTurn, regionFont, regionSize, renderAttack, shouldHop, spaceStatus, syncEvolutionWake, toggleOverlay, txt, uiFont, uiSz, upper, walker } from "./kit.js";
 import { pickAttack } from "./attacks.js";
 import { cast, demoSpaces, demoTown, effectiveSpaces, roster, towns } from "./model.js";
 import { TEAM_SIZE, hasRoster, nameOf, onDuty } from "./roster.js";
@@ -72,6 +72,7 @@ export default class Party {
     this.foldedMachines = new Set();
     try { this.shutSections = JSON.parse(localStorage.getItem("herdrmon.sections") ?? "{}"); } catch { this.shutSections = {}; }
     if (!this.shutSections || typeof this.shutSections !== "object" || Array.isArray(this.shutSections)) this.shutSections = {};
+    if (!this.demo) redrawEachTurn(cx, () => animOn("party"));
     this.unsub = this.demo || checking() ? null : gitStore.subscribe(cx);
     this.unsubSubs = this.demo || checking() ? null : subagentsStore.subscribe(cx);
   }

@@ -9,8 +9,8 @@
 import { div, image } from "gpui-kit";
 import * as host from "herdr";
 import { checking, focused, hc, machines, nextCommand, openOverlay, panes, playSound, run, setAgentOrder, setShared, settings, shared, spaces, terminalRows, terminals, window } from "herdr";
-import { D, P, STATE, txt, pxSz, uiFont, uiSz, upper, clip, walker, walkerSize, icon, partnerIcon, effect, flick, foePlate, koStars, renderAttack, renderBallFx, renderEvolution, shinySparkle, textWindow, frameT, front, animOn, animPref, shouldHop, blockShown, paneMode, setPaneMode, rayquazaSprite, surfStack, swimmerKey, fieldPartner, waterRipple } from "./kit.js";
-import { pickAttack } from "./attacks.js";
+import { D, P, STATE, txt, pxSz, uiFont, uiSz, upper, clip, walker, walkerSize, icon, partnerIcon, effect, flick, foePlate, koStars, renderAttack, renderBallFx, renderEvolution, shinySparkle, textWindow, frameT, front, animOn, animPref, shouldHop, blockShown, redrawEachTurn, paneMode, setPaneMode, rayquazaSprite, surfStack, swimmerKey, fieldPartner, waterRipple } from "./kit.js";
+import { pickAttack, turnAt } from "./attacks.js";
 import { colorway } from "./appearance.js";
 import { extractLastAgentMessage, extractShellCommandResult } from "./speech.js";
 import {
@@ -30,6 +30,8 @@ import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.j
 import { monLabel } from "./editions/pokedex.js";
 import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, wildInGrass } from "./roster.js";
 import { battleRival, rivalOn } from "./league.js";
+import { playedBattle } from "./battle.js";
+import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
@@ -166,10 +168,12 @@ export default class World {
     this.demoCapture = this.demo && pr.demoCapture === true;
     this.captureStage = null;
     this.size = { width: 1200, height: 320 };
+    if (!this.demo) redrawEachTurn(cx, () => animOn("world"));
     this.prev = {};      // address → last status, to see tasks finish
     this.prevKind = {};  // address → last kind ("agent" | "shell"), to spot crashes
     this.msgs = [];      // { text, until }
     this.lastRngReport = null;
+    this.battlesSent = "[]";
     this.bootAt = Date.now();
     this.lastRayToken = null;
     this.ray = null;
@@ -1493,7 +1497,7 @@ export default class World {
   }
 
   renderGrassBattle({ mon, foe, spots }, anim, look) {
-    const who = { ...partnerOfMon(mon), address: `grass-${mon.id}`, species: mon.species, visualSpecies: mon.species, shiny: mon.shiny, moves: mon.moves, turn: 0 };
+    const who = { ...partnerOfMon(mon), address: `grass-${mon.id}`, species: mon.species, visualSpecies: mon.species, shiny: mon.shiny, moves: mon.moves, turn: turnAt(Date.now()) };
     const { left, top } = fieldSpriteBox(spots.mon, { tile: T, scale: D, presentation: "land" });
     const face = spots.foe.x < spots.mon.x ? "left" : "right";
     return div().absolute().left(0).top(0)
@@ -2081,6 +2085,11 @@ export default class World {
     drawList.push(...strollBattles);
     if (rival && walkable) drawList.push({ kind: "rival", y: rival.y });
     if (fight?.spots) drawList.push({ kind: "grass-battle", y: fight.spots.mon.y, fight });
+    if (!this.demo && !checking()) {
+      const played = [...(fight ? [playedBattle(target?.address, fight)] : []), ...strollBattles.map(({ p, fight: met }) => playedBattle(p.address, met))];
+      const sent = JSON.stringify(played);
+      if (sent !== this.battlesSent) { this.battlesSent = sent; setShared(BATTLES_KEY, played); }
+    }
     for (const fx of this.ballState.fx.values()) drawList.push({ kind: "ball-fx", y: fx.spot.y, fx });
     drawList.sort((a, b) => a.y - b.y);
     const emotes = drawList.flatMap(({ kind, p }) => {

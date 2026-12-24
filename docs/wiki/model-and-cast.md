@@ -100,6 +100,7 @@ Pokémon belong to the player and sessions only borrow them.
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which
   settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.
+- Attack effects change every `TURN_MS` (3 s, `attacks.js`) by the clock, so World, Party, Sanctuary and the battle screen show the same move; `redrawEachTurn()` (`kit.js`) redraws them. `pickAttack()` goes through the attacks a Pokémon knows; one without its own effect borrows one of its type, and moves that do no damage are left out.
   Limit: a foe on water that no view has drawn is settled from the land pool.
 
 ## Levels & Evolutions

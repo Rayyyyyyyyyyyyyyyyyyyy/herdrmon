@@ -7,6 +7,7 @@ import { panes, props, run, shared, spaces } from "herdr";
 import { P, txt, uiFont, uiSz, upper, clip, partnerIcon, walker, stateWord, animOn, blockShown, clearEvolutionWake, shouldHop, syncEvolutionWake } from "./kit.js";
 import { cast } from "./model.js";
 import * as emu from "./emu.js";
+import { battleScreenOn } from "./battle-view.js";
 
 const button = (id, label, cmd, args) => div().id(id).flex_none().px(5).bg(P.cream).border(2).border_color(P.line).cursor_pointer()
   .hover((s) => s.bg(P.gold)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd, args))
@@ -63,7 +64,8 @@ export default class PaneHead {
       .bg(isFocused ? P.cream : "#d8d8c0").border_b(2).border_color(P.line)
       // narrow panes: lead and tab/folder text clip instead of running under or past the buttons
       .child(div().flex().min_w(0).overflow_hidden().child(lead))
-      .child(div().flex_1().min_w(0).overflow_hidden().child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#707070" })))
+      // the battle screen floats in the right corner: the buttons stay beside the title, clear of it
+      .child(div().when(!battleScreenOn(), (e) => e.flex_1()).min_w(0).overflow_hidden().child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#707070" })))
       .child(button(`hm-split-r-${pane}`, "▸", "pane.split", { pane, direction: "right" }))
       .child(button(`hm-split-d-${pane}`, "▾", "pane.split", { pane, direction: "down" }))
       .child(button(`hm-zoom-${pane}`, info?.zoomed ? "▫" : "□", "pane.zoom", { pane }))

@@ -11,6 +11,7 @@ import { SOOTOPOLIS_DEMO_KEY } from "./demo-scenes.js";
 import { netEnabled } from "./git.js";
 import { HOOKS_HELP, WORKTREES_KEY, agentHookState, agentLabel, installedHookAgents, loadHookAgents, setAgentsConnected, setWorktrees, worktreesEnabled } from "./agent-policy.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLES, PANEL_STYLE_KEY, readPanelShortcuts, readPanelStyle, setPanelShortcut } from "./panels.js";
+import { BATTLE_ON_KEY, battleScreenOn } from "./battle-view.js";
 import { GLOBAL_VIEWS, GLOBAL_VIEW_KEY, normalizeGlobalView } from "./pc-model.js";
 import { shinyOdds } from "./model.js";
 import { AFTER_WORK_KEY } from "./rayquaza.js";
@@ -405,6 +406,10 @@ export default class Options {
             }, { active: globalView === view.key, tip: view.tip }))),
           () => this.setPreference(GLOBAL_VIEW_KEY, globalView === "pc" ? "sanctuary" : "pc"))
           .tooltip("「N 工作中」（ctrl-shift-v）開啟的畫面：117 號道路保護區或電腦盒子"),
+        separator(),
+        row("hm-opt-battle", "對戰畫面",
+          pill("hm-opt-battle-pill", battleScreenOn() ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference(BATTLE_ON_KEY, !battleScreenOn()); }, { active: battleScreenOn() }),
+          () => this.setPreference(BATTLE_ON_KEY, !battleScreenOn())).tooltip("每個正在對戰的 session 在終端機右上角各開一格（可以拖到別的角落），跟著右側世界的戰況變化"),
         separator(),
         row("hm-opt-anim", "動畫",
           pill("hm-opt-anim-pill", pref ? "開" : "關", (_e, cx) => { cx.stop_propagation(); this.setPreference("herdrmon.animations", !pref); }, { active: pref }),

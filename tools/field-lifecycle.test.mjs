@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { playedBattle } from "../mods/herdrmon/battle.js";
 import * as Balls from "../mods/herdrmon/balls.js";
 import * as Field from "../mods/herdrmon/field.js";
 import * as Ix from "../mods/herdrmon/interactions.js";
@@ -86,7 +87,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     cast: () => state.cast, placeCast: spots, placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
     demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0] }), demoTown: () => X.towns[0],
     ROLLS_KEY: "rolls", readRolls: noop, shinyOdds: () => 0, colorway: () => ({ key: "green" }),
-    normalizeDemoScene: noop, run: noop, monLabel: (species) => species, foePlate: (label) => div().id("foe-plate").child(label), pickAttack: () => null,
+    normalizeDemoScene: noop, run: noop, monLabel: (species) => species, foePlate: (label) => div().id("foe-plate").child(label), pickAttack: () => null, turnAt: () => 0, redrawEachTurn: noop, playedBattle, BATTLES_KEY: "herdrmon.battles",
     roster: () => state.roster ?? Roster.readRoster(null), saveRoster: (next) => { state.roster = next; }, wildFoe: () => null,
     Math: Object.assign(Object.create(Math), { random: () => state.random ?? 0.5 }), waterRipple: () => div(), SOOTOPOLIS_DEMO_KEY: "sootopolis", Date: class extends Date { static now() { return state.now; } },
   };
@@ -467,10 +468,13 @@ test("walking through grass meets a wild Pokémon: the player stops, a free Pok�
   assert.ok(f.has("hm-grass-mon") && f.has("hm-grass-wild") && f.has("foe-plate"));
   assert.ok(!f.has("hm-a-p"), "the one that fights isn't drawn twice");
   assert.match(world.messageAt(12000).text, /zigzagoon.*跳出來了/);
+  const [shown] = f.sharedState.get("herdrmon.battles");
+  assert.deepEqual([shown.address, shown.mon.species, shown.foe.species], ["a", "treecko", "zigzagoon"], "the battle screen gets the same battle");
   f.render(world, 13000);
   assert.equal(f.state.roster.wild.length, 1, "paid once");
   f.render(world, 15600);
   assert.ok(!f.has("hm-grass-mon") && f.has("hm-a-p"));
+  assert.equal(f.sharedState.get("herdrmon.battles").length, 0, "and its end");
   assert.match(world.messageAt(15600).text, /要不要抓/);
 });
 

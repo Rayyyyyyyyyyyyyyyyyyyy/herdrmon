@@ -71,3 +71,24 @@ export function sceneAt({ rounds, mine, foes }, i) {
   };
   return { mine: side("mine", mine), foe: side("foe", foes) };
 }
+
+/** A battle the World plays for a fixed time, small enough to share. `mon` is set when it isn't the agent's own. */
+export function playedBattle(address, { mon, foe, until }) {
+  const slim = (who) => who ? { species: who.species, shiny: !!who.shiny, level: who.level, moves: who.moves } : null;
+  return { address, mon: slim(mon), foe: slim(foe), until };
+}
+
+/**
+ * Every battle going on at `now`, one per agent: [{ id, mon, person, foe }]. An agent at work fights the one
+ * `foeOf` gives; `played` are the World's, whose ends count here too because a hidden World stops writing.
+ */
+export function liveBattles(people, played, now, foeOf) {
+  const agents = people.filter(({ kind }) => kind === "agent"), of = (address) => agents.find((p) => p.address === address);
+  const on = (Array.isArray(played) ? played : []).filter((battle) => battle?.foe && now < battle.until);
+  const strolls = new Set(on.filter(({ mon }) => !mon).map(({ address }) => address));
+  return [
+    ...on.map(({ address, mon, foe }) => ({ id: mon ? `you-${address}` : address, mon, person: of(address), foe })),
+    ...agents.filter((p) => p.status === "working" && !p.evolving && !strolls.has(p.address))
+      .map((p) => ({ id: p.address, mon: null, person: p, foe: foeOf(p) })),
+  ].filter(({ mon, person, foe }) => foe && (mon || person));
+}

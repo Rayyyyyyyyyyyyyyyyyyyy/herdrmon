@@ -26,8 +26,9 @@ import {
   spaceKeyOf, sightWild, wildEncounter, WILD_SEEN_KEY,
 } from "../mods/herdrmon/rolls.js";
 import { mergeParentSubagents } from "../mods/herdrmon/subagents-model.js";
+import { playedBattle } from "../mods/herdrmon/battle.js";
 import * as SanctuaryModel from "../mods/herdrmon/sanctuary-model.js";
-import { MOVES_BY_TYPE, pickAttack } from "../mods/herdrmon/attacks.js";
+import { MOVES_BY_TYPE, pickAttack, turnAt } from "../mods/herdrmon/attacks.js";
 import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { extractLastAgentMessage, extractShellCommandResult, formatSpeechSnippet } from "../mods/herdrmon/speech.js";
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
@@ -298,6 +299,7 @@ function roleWithStubs(name, globals) {
   const code = runtimeSource(`${name}.js`).replace(/^import [\s\S]*?;\n/gm, "").replace(/^export (?:default )?/gm, "");
   const className = name === "subagents" ? "SubagentsStore" : `${name[0].toUpperCase()}${name.slice(1)}`;
   return runInNewContext(`${code}\n${className}`, {
+    playedBattle, BATTLES_KEY: "herdrmon.battles", BATTLE_ON_KEY: "herdrmon.battleScreen", battleScreenOn: () => true, turnAt, redrawEachTurn: () => {},
     ...Sky, ...Field, ...PcModel, renderPC: () => ({ info: "", body: null }), pcKey: () => {},
     evolutionIsStationary: Evo.evolutionIsStationary, wildEncounter, WILD_SEEN_KEY, wildFoe: wildFoeOver(new Map()), foePlate: () => null,
     SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying, EMU_KEY: "herdrmon.emu", ...globals,
@@ -543,7 +545,7 @@ test("cast propagates persisted balls to agents, KO, terminal children, and hook
   const startingPane = { pane: "p2", terminal: "starting", tab: "tab", program: { key: "cursor" } };
   let startingReport = false;
   const cast = runInNewContext(`${source}\ncast`, {
-    ...Evo, ...Roster, checking: () => false, animPref: () => true,
+    ...Evo, ...Roster, turnAt, checking: () => false, animPref: () => true,
     agents: () => [{ address: "root", status: "idle", space: "s1", tab: "tab", program: { key: "cursor" } },
       ...(startingReport ? [{ address: "starting", pane: "p2", status: "working", space: "s1", tab: "tab", program: startingPane.program }] : [])],
     panes: () => [{ terminal: "ko", tab: "tab" }, startingPane], shared: () => null,
@@ -584,7 +586,7 @@ test("actual cast keeps canonical combat identity, validated display names and t
   const X = { partners: { cursor: line }, trainers: ["may"], art: { mons: { treecko: true } }, evolutions: { treecko: line } };
   let check = false;
   const { cast, tabMeta, partnerKeyOf, customPartners } = runInNewContext(`${source}\n({ cast, tabMeta, partnerKeyOf, customPartners })`, {
-    ...Evo, ...Roster, checking: () => check, animPref: () => state.get("herdrmon.animations") !== false,
+    ...Evo, ...Roster, turnAt, checking: () => check, animPref: () => state.get("herdrmon.animations") !== false,
     agents: () => roster, panes: () => [], shared: (key) => state.get(key),
     pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, ballOfModel: Balls.ballOfModel, agentRollKey, spaceKeyOf, mergeParentSubagents, monLabel,
     createBlockedSeenTracker: () => ({ sync() {}, effectiveAgentStatus: (agent) => agent.status }),
@@ -884,6 +886,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
       : assert.fail("dialogue checked live terminals"),
     setAgentOrder: () => { if (!live) assert.fail("dialogue touched agent order"); },
     setShared: (key, value) => {
+      if (key === "herdrmon.battles") { sharedState.set(key, value); return; }
       if (live && key === Balls.FIELD_KEY) { sharedState.set(key, value); return; }
       if (!evolutionLive) assert.fail("dialogue wrote shared state");
       writes.push([key, value]);
@@ -3741,7 +3744,7 @@ test("Files & Changes style picks Herdr's panels or the Bag blocks, and the Bag 
   assert.ok(options.indexOf('"hm-opt-panel-shortcuts"') < options.indexOf('"hm-opt-panel-style"'), "the style sits right below Top-bar panels");
   assert.match(options, /\.\.\.\(panelShortcuts\.files \|\| panelShortcuts\.changes \? \[\s*separator\(\),\s*row\("hm-opt-panel-style"/,
     "hidden until a top-bar panel is enabled");
-  assert.match(src("main.js"), /bag: Bag \}/);
+  assert.match(src("main.js"), /bag: Bag, battle: BattleView \}/);
   const bag = src("bag.js");
   assert.match(bag, /Apache\s*(?:\/\/\s*)?License 2\.0, see LICENSE-herdr-mods\.txt/, "derived from Herdr's files/changes mods: keep the notice");
   assert.ok(fs.existsSync(path.join(import.meta.dirname, "..", "mods", "herdrmon", "LICENSE-herdr-mods.txt")));
@@ -4303,12 +4306,12 @@ test("MOVES_BY_TYPE covers every Pokédex type with 1-3 attack animations", () =
   assert.equal(custom.type, "normal");
 });
 
-test("your own Pokémon uses the moves it knows in turn, and its type's when none of them is animated", () => {
+test("your own Pokémon uses the moves it knows in turn, and its type's when none of them attacks", () => {
   const index = (...names) => names.map((name) => MOVES.indexOf(name));
   const known = index("growl", "vine_whip", "tackle", "shadow_ball");
   assert.ok(!known.includes(-1));
-  assert.deepEqual([0, 1, 2].map((turn) => pickAttack("charmander", null, "t1", known, turn).name), ["藤鞭", "暗影球", "藤鞭"]);
-  assert.equal(pickAttack("charmander", null, "t1", known, 1).type, "ghost");
+  assert.deepEqual([0, 1, 2, 3].map((turn) => pickAttack("charmander", null, "t1", known, turn).name), ["藤鞭", "撞擊", "暗影球", "藤鞭"]);
+  assert.deepEqual([1, 2].map((turn) => pickAttack("charmander", null, "t1", known, turn).type), ["normal", "ghost"], "Tackle borrows an effect of its type");
   assert.deepEqual(pickAttack("charmander", null, "t1", index("growl"), 5), pickAttack("charmander", null, "t1"));
   assert.deepEqual(pickAttack("charmander", null, "t1", [-1], 0), pickAttack("charmander", null, "t1"));
 });
@@ -5082,7 +5085,7 @@ test("cast lends your Pokémon to agents, KO'd terminals and sub-agents, and mar
   own = { ...own, team: ["1", "2"], mons: { ...own.mons, 2: extra("2", "ralts"), 3: { ...extra("3", "aron"), shiny: true } },
     duty: { "a:a": { mon: "1", working: false }, "a:b": { mon: null, working: false }, "a:ko": { mon: "2", working: false }, "h:a:job": { mon: "3", working: true } } };
   const { cast, saveRoster } = runInNewContext(`${source}\n({ cast, saveRoster })`, {
-    ...Evo, ...Roster, checking: () => false, animPref: () => true, monLabel,
+    ...Evo, ...Roster, turnAt, checking: () => false, animPref: () => true, monLabel,
     agents: () => ["a", "b"].map((address) => ({ address, status: "idle", space: "s", tab: "tab", program })),
     panes: () => [{ terminal: "ko", tab: "tab" }], shared: (key) => state.get(key), setShared: (key, value) => state.set(key, value),
     pick: (items) => items[0], shinyOddsOf, shinyOf, ballOf, ballOfModel: Balls.ballOfModel, agentRollKey, spaceKeyOf, mergeParentSubagents,

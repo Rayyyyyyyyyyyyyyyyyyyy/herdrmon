@@ -3,10 +3,11 @@
 
 import { div, image, svg } from "gpui-kit";
 import { TextView } from "gpui-base";
-import { checking, closeOverlay, exec, layout, openOverlay, panes, run, setShared, settings, shared, spaces, window } from "herdr";
+import { agents, checking, closeOverlay, exec, layout, openOverlay, panes, run, setShared, settings, shared, spaces, window } from "herdr";
 import emerald from "./editions/emerald.js";
 import emeraldArt from "./art/emerald/manifest.js";
 import { FONT_DEFAULTS, FONT_DESIGN_SIZES, colorway, scaleFontSize } from "./appearance.js";
+import { TURN_MS } from "./attacks.js";
 import { hash, pick } from "./shiny.js";
 import { ballFxFrame } from "./balls.js";
 import { EVO_BURST_END, EVOLVING_KEY, evolutionFrame, evolutionIsStationary, evolutionWake } from "./evolution.js";
@@ -149,6 +150,17 @@ export function cyclePaneMode() {
 }
 export const animOn = (block) => animPref() && window()?.visible !== false && (!block || blockShown(block));
 export const shouldHop = (p, anim = true) => (!anim || !p || p.evolving ? false : p.status === "working" ? "fast" : p.status === "blocked" && p.focused);
+
+/** Redraw a view at each change of move while an agent is at work and the view is on screen. */
+export function redrawEachTurn(cx, visible) {
+  if (checking()) return;
+  const wait = () => TURN_MS - Date.now() % TURN_MS;
+  const tick = (c) => {
+    if (visible() && agents().some((a) => a.status === "working")) c.notify();
+    c.timer.after(wait(), tick);
+  };
+  cx.timer.after(wait(), tick);
+}
 
 export function clearEvolutionWake(view) {
   view.evoWake?.timer?.cancel?.();

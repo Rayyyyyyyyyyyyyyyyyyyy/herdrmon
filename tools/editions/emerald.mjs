@@ -125,12 +125,13 @@ export default {
       "!/data/tilesets/**/anim/",
       "/src/data/object_events/", "/src/data/wild_encounters.json", "/src/data/field_effects/", "/src/event_object_movement.c", "/src/pokemon_icon.c",
       `/${P}/people/`, `/${P}/pokemon/`, "/graphics/object_events/palettes/",
-      "/graphics/pokemon/", "!/graphics/pokemon/**/footprint.png", "!/graphics/pokemon/**/back.png",
+      "/graphics/pokemon/", "!/graphics/pokemon/**/footprint.png",
       "!/graphics/pokemon/unown/[b-z]/**", "!/graphics/pokemon/unown/*_mark/**",
       "/graphics/text_window/", "/graphics/field_effects/pics/", "/graphics/balls/",
       "/graphics/bag/bag_male.png", "/graphics/bag/bag.pal", "/graphics/items/icons/", "/graphics/items/icon_palettes/",
       "/graphics/pokemon_storage/wallpapers/", "!/graphics/pokemon_storage/wallpapers/icons/",
       "/graphics/pokemon_storage/hand_cursor.png",
+      ...["tall_grass", "water"].map((key) => `/graphics/battle_environment/${key}/`),
     ],
   },
   surfVariants: {
@@ -146,6 +147,8 @@ export default {
   // Bag screen (Files / Changes "Bag" styles): the Bag sprite sheet and item icons recoloured with
   // their own palettes. [icon, palette] per baked key.
   bag: { sheet: "graphics/bag/bag_male.png", pal: "graphics/bag/bag.pal", frame: 64 },
+  // The battle screen's backgrounds (battle-view.js).
+  battle: { dir: "graphics/battle_environment", scenes: ["tall_grass", "water"] },
   // PC Boxes: Emerald's sixteen standard wallpapers (in the game's default box order) and the hand.
   // [frame, bg] tile counts are graphics_file_rules.mk's -num_tiles (null keeps the whole sheet).
   pc: {

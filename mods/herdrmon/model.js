@@ -8,6 +8,7 @@
 //                Once you picked a starter, both borrow your own Pokémon instead (roster.js)
 //   shell      → a townsperson, dressed for what runs in it (a hiker builds, a scientist tests…)
 
+import { turnAt } from "./attacks.js";
 import { agents, checking, machines, panes, spaces, terminals, shared, setShared } from "herdr";
 import { animPref, pick } from "./kit.js";
 import { shinyOddsOf } from "./shiny.js";
@@ -279,7 +280,7 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
       name: a.pane_name ?? a.program?.name ?? "Agent", program: a.program, app: a.app ?? null,
       labels: sceneLabels(terminal?.labels), parent: null,
       trainer: pick(X.trainers, a.address), level, ...partner, rental: owned && !mon,
-      moves: mon?.moves, turn: rollState.wild.minute ?? 0,
+      moves: mon?.moves, turn: turnAt(now),
       shiny: mon ? mon.shiny : !partner.customFile && shinyOf(rollState, rollKey, odds), subs: [],
     });
   }
@@ -297,7 +298,7 @@ export function cast(X, { space = null, demo = false, demoScene = null, spaceLis
     if (!owned) continue;
     for (const sub of parent.subs) {
       const mon = dutyMon(own, sub.rollKey);
-      if (mon) Object.assign(sub, { species: mon.species, shiny: mon.shiny, level: mon.level, monId: mon.id, moves: mon.moves, turn: rollState.wild.minute ?? 0 });
+      if (mon) Object.assign(sub, { species: mon.species, shiny: mon.shiny, level: mon.level, monId: mon.id, moves: mon.moves, turn: turnAt(now) });
       else sub.rental = true;
     }
   }

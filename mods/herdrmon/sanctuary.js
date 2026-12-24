@@ -8,7 +8,7 @@ import {
 } from "herdr";
 import {
   D, P, STATE, animOn, clearEvolutionWake, clip, effect, fieldPartner, foePlate, frameT, front, icon, koStars, renderAttack,
-  rayquazaSprite, renderBallFx, sanctuaryTabShown, setPaneMode, shinySparkle, swimmerKey, syncEvolutionWake, textWindow,
+  rayquazaSprite, redrawEachTurn, renderBallFx, sanctuaryTabShown, setPaneMode, shinySparkle, swimmerKey, syncEvolutionWake, textWindow,
   txt, uiFont, uiSz, upper, walker, walkerSize, waterRipple,
 } from "./kit.js";
 import { ballActorsOf, ballIsHidden, ballTickDelay, createBallState, FIELD_KEY, monBallId, subBallId, trackBallActors } from "./balls.js";
@@ -117,6 +117,7 @@ export default class Sanctuary {
     this.evoAnchors = new Map();
     if (checking() || this.demo) return;
     this.unsubSubs = subagentsStore.subscribe(cx);
+    redrawEachTurn(cx, () => animOn() && this.surfaceVisible());
     this.ignoredDemoToken = shared(SOOTOPOLIS_DEMO_KEY)?.token ?? null;
     cx.timer.every(2500, (c) => {
       if (checking()) return;

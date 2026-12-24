@@ -363,6 +363,130 @@ test("stages count for damage, for who goes first and for hitting, and are gone 
   assert.equal(pair.mine.team[0].pp[0], 29, "its PP stays spent");
 });
 
+const AILING = { sleep: ["sing", "sleep_powder", "hypnosis", "lovely_kiss", "spore", "grass_whistle"], paralysis: ["stun_spore", "thunder_wave", "glare"],
+  poison: ["poison_powder", "poison_gas"], toxic: ["toxic"], burn: ["will_o_wisp"], confusion: ["supersonic", "confuse_ray", "sweet_kiss", "swagger", "flatter", "teeter_dance"] };
+const HEALING = ["recover", "slack_off", "soft_boiled", "milk_drink", "morning_sun", "synthesis", "moonlight", "rest"];
+/** Its status set as if a move had done it. */
+const ail = (who, kind, turns = 0) => { who.status = { kind, turns }; };
+
+test("every move that brings a status does, says so, and one at a time", () => {
+  const says = { sleep: "睡著了", paralysis: "麻痺了", poison: "中毒了", toxic: "中了劇毒", burn: "灼傷了", confusion: "混亂了" };
+  for (const [kind, moves] of Object.entries(AILING)) for (const move of moves) {
+    const d = duel([move], { mine: "ninjask" }), text = told(d.battle, () => d.turn(move));
+    assert.match(text, new RegExp(`對手的 卡比獸 ${says[kind]}`), move);
+    assert.ok(kind === "confusion" ? d.it.confused > 0 && !d.it.status : d.it.status.kind === kind, move);
+    assert.deepEqual(d.it.stages, stagesOf({ swagger: [2], flatter: [0, 0, 0, 1] }[move] ?? []), move);
+    const pp = d.me.pp[0];
+    if (kind !== "confusion") { d.it.status = { kind: "burn", turns: 0 }; assert.match(told(d.battle, () => d.turn(move)), /但是失敗了/, move); assert.deepEqual([d.it.status.kind, d.me.pp[0]], ["burn", pp - 1]); }
+  }
+  const twice = duel(["swagger", "confuse_ray"], { mine: "ninjask" });
+  twice.it.confused = 5;
+  assert.match(told(twice.battle, () => twice.turn("confuse_ray")), /但是失敗了/);
+  twice.turn("swagger");
+  assert.equal(twice.it.stages[1], 2, "Swagger still raises Attack");
+});
+
+test("types keep some statuses away, a miss says so, and both cost the PP", () => {
+  const tries = (move, foe) => { const d = duel([move], { foe }), text = told(d.battle, () => d.turn(move)); return [/沒有效果/.test(text), d.it.status?.kind ?? null, d.me.pp[0] < MOVE_STATS[id(move)][3]]; };
+  for (const [move, foe] of [["toxic", "steelix"], ["poison_powder", "muk"], ["will_o_wisp", "charizard"], ["thunder_wave", "sandslash"], ["glare", "gengar"]]) assert.deepEqual(tries(move, foe), [true, null, true], `${move} on ${foe}`);
+  for (const [move, foe, kind] of [["stun_spore", "sandslash", "paralysis"], ["thunder_wave", "raichu", "paralysis"], ["sleep_powder", "vileplume", "sleep"]]) assert.deepEqual(tries(move, foe), [false, kind, true], `${move} on ${foe}`);
+  const d = duel(["sing"]);
+  assert.match(told(d.battle, () => d.turn("sing", () => 99)), /使出了 唱歌！\n沒有打中！/);
+  assert.deepEqual([d.it.status, d.me.pp[0]], [null, 14]);
+});
+
+test("sleep, paralysis and confusion may cost a turn but no PP, and sleep and confusion end", () => {
+  const d = duel(["tackle"], { mine: "ninjask" }), mine = (rounds) => rounds.filter(({ by, on }) => by === "mine" || on === "mine").map(({ what, move }) => what ?? MOVES[move]);
+  ail(d.me, "sleep", 3);
+  assert.match(told(d.battle, () => d.turn("tackle")), /鐵面忍者 正在呼呼大睡！/);
+  assert.deepEqual(mine(d.turn("tackle")), ["stops"]);
+  assert.equal(d.me.pp[0], 35);
+  d.me.hp = d.me.stats[0];
+  assert.deepEqual(mine(d.turn("tackle")), ["ends", "tackle"], "it acts as it wakes up");
+  assert.equal(d.me.status, null);
+  const slept = new Set();
+  for (let seed = 1; seed < 80; seed++) { const s = duel(["spore"], { mine: "ninjask" }); s.turn("spore", lcg(seed)); slept.add(s.it.status.turns); }
+  assert.deepEqual([...slept].sort(), [1, 2, 3, 4], "turns still to sleep after the first lost one is counted");
+
+  const p = duel(["tackle"]);
+  ail(p.me, "paralysis");
+  p.battle.foe.team[0].stages[6] = -6;
+  assert.deepEqual([mine(p.turn("tackle", () => 0)), p.me.pp[0]], [["stops"], 35]);
+  assert.ok(mine(p.turn("tackle", () => 1)).includes("tackle"));
+  const quick = duel(["tackle"], { mine: "pidgeot" });
+  assert.equal(quick.turn("tackle", () => 1)[0].by, "mine");
+  ail(quick.me, "paralysis");
+  assert.equal(quick.turn("tackle", () => 1)[0].by, "foe", "a quarter of the speed");
+
+  const c = duel(["tackle"], { mine: "ninjask" }), hp = c.me.hp;
+  c.me.confused = 3;
+  const text = told(c.battle, () => c.turn("tackle", () => 0));
+  assert.match(text, /正在混亂中！\n鐵面忍者 在混亂中攻擊了自己！/);
+  assert.ok(c.me.hp < hp && c.me.pp[0] === 35);
+  assert.deepEqual(mine(c.turn("tackle", () => 1)), ["lingers", "tackle"]);
+  c.me.hp = c.me.stats[0];
+  assert.deepEqual(mine(c.turn("tackle", () => 0)), ["ends", "tackle"]);
+});
+
+test("poison and burns hurt at the end of the turn, toxic more each time, and a burn halves physical damage", () => {
+  const loss = (kind, turns = 1) => { const d = duel(["growl"], { foeMoves: ["growl"] }), full = d.it.stats[0], out = []; ail(d.it, kind); d.me.stages[1] = d.it.stages[1] = -6;
+    for (let i = 0; i < turns; i++) { d.it.hp = full; const [last] = d.turn("growl").filter(({ what, on }) => what === "hurts" && on === "foe"); out.push(last.damage); } return [out, full]; };
+  const [poison, full] = loss("poison", 2);
+  assert.deepEqual(poison, [Math.floor(full / 8), Math.floor(full / 8)]);
+  assert.deepEqual(loss("burn")[0], [Math.floor(full / 8)]);
+  assert.deepEqual(loss("toxic", 17)[0].map((n) => n / Math.floor(full / 16)), [...Array.from({ length: 15 }, (_, i) => i + 1), 15, 15]);
+  const hit = (move, burnt) => { const d = duel([move]); if (burnt) ail(d.me, "burn"); return d.turn(move).find(({ by, damage, move: used }) => by === "mine" && used != null && damage).damage; };
+  assert.ok(Math.abs(hit("body_slam", true) - hit("body_slam") / 2) <= 2);
+  assert.equal(hit("surf", true), hit("surf"));
+
+  const pair = B.openBattle([mon("snorlax", 50, ["growl"]), mon("snorlax", 50, ["growl"])], [mon("snorlax", 50, ["tackle"])]), [first] = pair.mine.team;
+  ail(first, "toxic"); first.confused = 4;
+  B.takeTurn(pair, { move: id("growl") }, () => 1);
+  B.takeTurn(pair, { to: 1 }, () => 1);
+  assert.deepEqual([first.status, first.confused], [{ kind: "toxic", turns: 0 }, 0], "a switch ends confusion and starts toxic over, but doesn't cure it");
+  assert.equal(B.takeTurn(pair, { to: 0 }, () => 1)[0].status, "toxic", "shown as it comes back");
+});
+
+test("healing moves give half the HP back, Rest all of it asleep, and none at full HP", () => {
+  for (const move of HEALING) {
+    const d = duel([move], { foeMoves: ["growl"] }), full = d.me.stats[0];
+    d.me.stages[3] = 6; // before the foe struggles
+    assert.match(told(d.battle, () => d.turn(move)), /體力是滿的/, move);
+    d.it.stages[1] = -6; d.me.stages[3] = -6;
+    d.me.hp = 5 + Math.floor(full / 4);
+    ail(d.me, "paralysis");
+    const text = told(d.battle, () => d.turn(move, () => 1));
+    assert.match(text, /卡比獸 的體力回復了！/, move);
+    if (move === "rest") assert.deepEqual([d.me.hp, d.me.status], [full, { kind: "sleep", turns: 3 }]);
+    else assert.ok(d.me.hp > full / 2 && d.me.hp <= 5 + Math.floor(full / 4) + Math.floor(full / 2) && d.me.status.kind === "paralysis", move);
+  }
+});
+
+test("whatever makes a foe faint pays the one who was out, and both may faint in one turn", () => {
+  const start = own(60), leader = L.LEAGUE[0], play = (prepare, rand16) => {
+    const battle = L.startChallenge(start, "roxanne"), it = battle.foe.team[0];
+    prepare(battle, it);
+    const rounds = B.takeTurn(battle, { move: battle.mine.team[0].mon.moves[0] }, rand16);
+    assert.equal(it.hp, 0);
+    assert.ok(rounds.at(-1).sent && rounds.at(-1).by === "foe", "its next one comes in");
+    return L.settleChallenge(start, "roxanne", { ...battle, won: true, rounds }, env()).roster.mons[1].exp - start.mons[1].exp;
+  };
+  const { species, level } = leader.party[0], one = Math.floor(G.battleExp(species, level) * 1.5);
+  assert.equal(play((battle, it) => { battle.mine.team[0].confused = 9; it.hp = 1; ail(it, "poison"); battle.mine.team[0].stages[3] = 6; it.stages[6] = -6; }, () => 98), one, "poison");
+  assert.equal(play((battle, it) => { it.hp = 1; it.confused = 5; it.stages[3] = 6; battle.mine.team[0].stages[3] = -6; }, () => 0), one, "its own confusion");
+
+  const both = (mine, foes) => { const battle = B.openBattle(mine, foes); for (const { team } of [battle.mine, battle.foe]) { team[0].hp = 1; ail(team[0], "burn"); team[0].stages[6] = -6; } return battle; };
+  const two = () => [mon("snorlax", 50, ["tackle"]), mon("snorlax", 50, ["tackle"])], miss = () => 97;
+  const on = both(two(), two()), text = told(on, () => B.takeTurn(on, { move: id("tackle") }, miss));
+  assert.match(text, /受到了灼傷的傷害！\n.*倒下了！\n.*受到了灼傷的傷害！\n.*倒下了！\n館主 派出了 卡比獸！$/);
+  assert.ok(B.mustSwitch(on) && B.wonBattle(on) === null);
+  assert.equal(B.takeTurn(on, { to: 1 }, miss).length, 1);
+  assert.notEqual(B.onField(on).mine, null);
+  const last = both(two().slice(1), two().slice(1));
+  B.takeTurn(last, { move: id("tackle") }, miss);
+  assert.notEqual(B.wonBattle(last), null, "decided by who fainted first");
+});
+
 test("a challenge settles on the roster as it is by then", () => {
   const start = own(60), battle = L.startChallenge(start, "roxanne"), foes = L.LEAGUE[0].party;
   battle.rounds = B.fight([start.mons[1]], foes, lcg(1)).rounds;

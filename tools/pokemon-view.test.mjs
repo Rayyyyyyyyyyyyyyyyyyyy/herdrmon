@@ -269,6 +269,26 @@ test("you can switch Pokémon; leaving keeps the battle, and giving up is a loss
   assert.match(f.text(), /挑戰 杜娟 輸了/);
 });
 
+test("status moves show their story with and without animations, and the HP box shows the status", () => {
+  const own = strong(60), move = (key) => MOVES.indexOf(key), moves = ["toxic", "swords_dance", "disable"].map(move);
+  for (const animate of [true, false]) {
+    const f = fixture({ own: { ...own, mons: { 1: { ...own.mons[1], moves } } }, animate }), seen = new Set();
+    const go = (key) => { f.click(`hm-mon-fight-move-${move(key)}`); if (animate) play(f, 100, () => seen.add(f.text())); else seen.add(f.text()); };
+    f.state.random = 0;
+    f.click("hm-mon-tab-gym");
+    f.click("hm-mon-challenge-roxanne");
+    play(f, 100);
+    assert.ok(!f.can(`hm-mon-fight-move-${move("disable")}`));
+    assert.match(f.tip(`hm-mon-fight-move-${move("disable")}`), /這裡還不支援這招$/);
+    go("swords_dance");
+    go("toxic");
+    const said = [...seen].join("\n");
+    for (const line of ["巨沼怪 的攻擊大幅提高了！", "對手的 小拳石 中了劇毒！", "對手的 小拳石 受到了毒的傷害！"]) assert.ok(said.includes(line), `${line} ${animate}`);
+    assert.equal(textOf(f.find("hm-mon-hp-foe-status")), "劇毒");
+    assert.ok(!f.find("hm-mon-hp-mine-status"));
+  }
+});
+
 test("throwing at everyone leaves a legendary alone; it can be tried again until its throws run out", () => {
   const foe = (id, species, extra) => ({ id, species, level: 50, shiny: false, ball: "poke", at: 0, ...extra });
   const f = fixture({ own: { ...withBox([]), wild: [foe("8", "zigzagoon"), foe("9", "mewtwo", { balls: 2 })] } });

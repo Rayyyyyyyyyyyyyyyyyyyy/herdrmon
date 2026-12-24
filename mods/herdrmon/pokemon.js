@@ -17,7 +17,7 @@ import {
   BADGES, ITEMS, ROSTER_CAP, TEAM_SIZE, WILD_CAP, applyItem, badgeCount, bagOf, boxList, caughtCount, chooseStarter, claimPrize, decideMove, forMon, fromDaycare, hasRoster, itemName,
   itemsText, letGo, midTask, moveUp, nameOf, nextMilestone, onDuty, readRoster, release, swapIn, takeEgg, takeItem, throwBalls, toBag, toDaycare, toTeam,
 } from "./roster.js";
-import { beatSound, beatsOf, movesOf, mustSwitch, onField, opening, supports, takeTurn, wonBattle } from "./battle.js";
+import { AILMENTS, beatSound, beatsOf, movesOf, mustSwitch, onField, opening, supports, takeTurn, wonBattle } from "./battle.js";
 import * as music from "./music.js";
 import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
@@ -424,8 +424,8 @@ export default class Pokemon {
     const box = (side, who) => who ? [hpBox(X, `hm-mon-hp-${side}`, who, who.hp, side === "mine", SCENE)] : [];
     const move = (id, i) => { const [type, power, , pp] = MOVE_STATS[id]; return button(`hm-mon-fight-move-${id}`, `${moveLabel(id)} · ${TYPE_LABELS[type]} ${power || "—"} · PP ${team[out].pp[i]}/${pp}`, (_e, cx) => this.choose({ move: id }, cx), { on: usable.includes(id), tip: moveTip(id, team[out].mon.species) }).w(380); };
     const choices = fallen || party
-      ? [row().children(team.map(({ mon, hp, stats }, at) => div().w(250).flex().items_center().gap(4).child(icon(X, mon.species, false, `hm-mon-fight-i-${at}`, 1, mon.shiny))
-        .child(button(`hm-mon-fight-to-${at}`, `${monLabel(mon.species)} Lv${mon.level} · ${hp}/${stats[0]}`, (_e, cx) => this.choose({ to: at }, cx), { on: hp > 0 && at !== out, tip: mon.moves.map(moveLabel).join("、") }))))]
+      ? [row().children(team.map(({ mon, hp, stats, status }, at) => div().w(250).flex().items_center().gap(4).child(icon(X, mon.species, false, `hm-mon-fight-i-${at}`, 1, mon.shiny))
+        .child(button(`hm-mon-fight-to-${at}`, `${monLabel(mon.species)} Lv${mon.level} · ${hp}/${stats[0]}${status ? ` · ${AILMENTS[status.kind].label}` : ""}`, (_e, cx) => this.choose({ to: at }, cx), { on: hp > 0 && at !== out, tip: mon.moves.map(moveLabel).join("、") }))))]
       : [row().children(team[out].mon.moves.map(move)).children(usable[0] == null ? [button("hm-mon-fight-struggle", "掙扎", (_e, cx) => this.choose({ move: null }, cx))] : [])];
     return this.arena(battleScene(X, { id: "hm-mon-fight", place: this.hall(leader), mine: mine?.mon ?? null, foe: foe.mon, s: SCENE, anim: animPref() })
       .children(box("foe", foe)).children(box("mine", mine)).children(readAhead(X, this.pictures(battle))),

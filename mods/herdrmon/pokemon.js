@@ -5,11 +5,10 @@
 import { div, image } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, focused, props, setShared, shared, spaces } from "herdr";
-import { P, animPref, effect, front, icon, renderBallFx, txt, uiFont, uiSz, upper } from "./kit.js";
+import { P, animPref, effect, front, icon, renderBallFx, txt, uiFont, uiSz } from "./kit.js";
 import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
 import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
-import { ABILITY_NAMES, GROUP_NAMES } from "./editions/names.js";
 import { monLabel } from "./editions/pokedex.js";
 import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
@@ -26,19 +25,19 @@ import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-sce
 import { actionBox, bagScreen, moveBox, partyScreen, saysBox } from "./battle-menu.js";
 import { TAB, genderMark, partyMenu } from "./party-menu.js";
 import { drawBox } from "./pc.js";
+import { SHEETS, ivChart, summaryScreen } from "./summary-screen.js";
 import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
 import { LEAGUE, STORY_FOES, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import { LEAGUE_LINES, STORY, nextStory } from "./story.js";
 import {
-  MAX_LEVEL, NATURES, STAT_LABELS, TYPE_LABELS, abilityOf, evolutionHints, expAt, expRatio, genderOf, growthOf, learnable, moveLabel,
-  natureEffect, natureOf, pairing, statsOf,
+  MAX_LEVEL, TYPE_LABELS, evolutionHints, expAt, expRatio, learnable, moveLabel, pairing,
 } from "./growth.js";
 
 const TABS = [["team", "隊伍"], ["bag", "電腦"], ["wild", "野生"], ["gym", "道館"], ["dex", "圖鑑"], ["items", "道具"], ["daycare", "培育屋"]];
-const MET = { starter: "最初的夥伴", wild: "野外捕捉", egg: "從蛋孵化" };
 const BALLS = { poke: "精靈球", great: "超級球", ultra: "高級球", master: "大師球" };
 const SORTS = [["recent", "最近加入"], ["level", "等級"], ["dex", "圖鑑編號"], ["ivs", "個體值合計"]];
 const SCENE = 3.5; // logical px per game pixel
+const SUMMARY = 328 / 240; // and on the summary, as wide as its column
 const GRASS = 1.6; // logical px per game pixel on a wild card
 const PAGE = { dex: 40 };
 // The Day Care's yard on the picture of Route 117, at half its size, and where its guests and an egg are, in px.
@@ -83,7 +82,7 @@ export default class Pokemon {
   init(pr, X, cx) {
     this.X = X; this.cx = cx;
     this.live = !pr.demo && !checking();
-    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.matching = false; this.item = null; this.releasing = null; this.picks = null; this.note = null; this.slot = null; this.meets = null;
+    this.fight = this.live ? ongoing : null; this.tab = pr.tab ?? (this.fight ? "gym" : "team"); this.thrown = null; this.sel = null; this.page = 0; this.box = { sort: "recent", type: null, shiny: false, evolves: false }; this.menu = null; this.matching = false; this.item = null; this.releasing = null; this.picks = null; this.note = null; this.slot = null; this.meets = null; this.sheet = null; this.over = null;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
@@ -604,6 +603,8 @@ export default class Pokemon {
     if (this.fight && this.fight.won == null) return this.command();
     if (this.meets) return this.meeting();
     const next = nextLeader(own), story = this.live ? STORY[own.story] : null;
+    // Who you can battle comes first: the next one, then rematches, then the others in the League's order.
+    const place = (leader) => leader === next ? 0 : isRematch(own, leader.key) ? 1 : 2;
     return div().flex().flex_col().gap(6)
       .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
         .children(this.fight.after ? [label(titleOf(this.fight.leader), { size: 14 }), ...spoken(this.fight.after, 13)] : [])
@@ -611,8 +612,8 @@ export default class Pokemon {
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .when(!!story, (e) => e.child(label(`${story.chapter}：${nextStory(own) ? `${story.name}在路上等你說話。`
         : `要先打贏 ${LEAGUE.find(({ key }) => key === story.after).name}，故事才會繼續。`}`, { size: 11, color: "#d4e8fc" }).id("hm-mon-story")))
-      .children(LEAGUE.map((leader, i) => {
-        const block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
+      .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {
+        const i = LEAGUE.indexOf(leader), block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
           rest: "隊伍在休息，完成任一個任務後才能再挑戰" }[block] ?? (again ? `已打贏 · ${dateOf(own.gym.badges[leader.key])}，再戰只給經驗值` : `獎勵：${itemsText(leader.items)}`);
         return div().id(`hm-mon-gym-${leader.key}`).flex().items_center().gap(8).p(6).rounded(5).bg(won ? P.seaHi : P.seaLo).border(2).border_color(won ? P.gold : P.line)
@@ -694,8 +695,30 @@ export default class Pokemon {
         .child(list && this.menu ? side.children(this.choices(list)) : care()));
   }
 
+  /** Another page of the summary, kept for the next Pokémon. */
+  turn(n, cx) { this.sheet = SHEETS[n][0]; this.over = null; cx.notify(); }
+
+  /** What stands on the page of the moves, and what a click does: forget one for the move it wants to learn, else list what can replace it. */
+  moveRows(mon) {
+    const learning = mon.learn.length > 0, free = !learning && mon.moves.length < 4 && Object.values(learnable(mon)).flat().length > 0;
+    const rows = mon.moves.map((move, at) => ({ id: learning ? `hm-mon-a-mv-${at}` : `hm-mon-move-${at}`, move, on: true, tip: moveTip(move) }));
+    if (free) rows.push({ id: `hm-mon-move-${mon.moves.length}`, on: true, tip: "多學一招" });
+    if (learning) rows.push({ id: "hm-mon-move-new", move: mon.learn[0], on: false, tip: moveTip(mon.learn[0]) });
+    const swapping = this.slot?.id === mon.id ? this.slot.at : null;
+    return { rows, hand: { at: this.over?.id === mon.id ? this.over.at : learning ? rows.length - 1 : swapping ?? 0,
+      over: (at, cx) => { if (this.over?.id !== mon.id || this.over.at !== at) { this.over = { id: mon.id, at }; cx.notify(); } },
+      pick: (at, cx) => {
+        this.over = null;
+        if (learning) return this.save(decideMove(this.own, mon.id, at), cx);
+        this.slot = swapping === at ? null : { id: mon.id, at };
+        cx.notify();
+      } } };
+  }
+
   summary(own, mon) {
-    const box = div().id("hm-mon-summary").w(330).flex_none().h_full().p(8).flex().flex_col().gap(4).bg(P.seaLo).border_l(2).border_color(P.line).overflow_y_scroll();
+    const sheet = this.sheet ?? (mon.learn?.length ? "moves" : "info");
+    const box = div().id("hm-mon-summary").w(330).flex_none().h_full().flex().flex_col().bg(P.seaLo).border_l(2).border_color(P.line).overflow_y_scroll()
+      .child(summaryScreen(this.X, mon, { sheet, turn: (n, cx) => this.turn(n, cx), face: mon.egg ? this.face(mon, "hm-mon-sheet-egg", 2 * SUMMARY) : null, ...(mon.egg ? {} : this.moveRows(mon)) }, SUMMARY));
     const act = (id, text, change, opts) => button(`hm-mon-a-${id}`, text, (_e, cx) => this.save(change(this.own, mon.id), cx), opts);
     const inTeam = own.team.includes(mon.id), boarded = own.daycare.ids.includes(mon.id), out = onDuty(own, mon.id);
     const busy = midTask(own, mon.id), reserves = own.team.filter((id) => id !== mon.id && !own.mons[id].egg);
@@ -721,43 +744,24 @@ export default class Pokemon {
         return act(`swap-${id}`, other.egg ? "蛋" : `${nameOf(other)} Lv ${other.level}`, (r, inId) => swapIn(r, inId, id),
           { on: !out && !busy, tip: out ? "這隻正在上場，不能換進隊伍" : busy ? "任務進行中，完成後才能替換" : null });
       })))
-      .when(boarded, (e) => e.child(act("back", "送回電腦", fromDaycare)));
-    if (mon.egg) return box.child(txt("蛋", { size: 17, color: P.paper, shadow: P.line })).child(label(`帶在隊伍裡再完成 ${mon.egg} 個任務就會孵化。`)).child(actions);
+      .when(boarded, (e) => e.child(act("back", "送回電腦", fromDaycare)))
+      .when(!!mon.item, (e) => e.child(act("take", `取下${itemName(mon.item)}`, takeItem)));
+    const below = div().p(8).flex().flex_col().gap(6).child(actions);
+    if (mon.egg) return box.child(below);
 
-    const nature = natureEffect(natureOf(mon)), stats = statsOf(mon);
-    const row = (cells, color) => div().flex().children(cells.map((text, i) => div().w(i ? 58 : 66).flex_none().child(label(text, { size: 11, color: color ?? P.paper }))));
     const line = (text) => label(text, { size: 11, color: "#d4e8fc" }).whitespace_normal();
-    const sick = mon.pokerus ? mon.pokerus.until > Date.now() ? " · 寶可病毒" : " · 寶可病毒已痊癒" : "";
     const pool = learnable(mon), options = [["level", "升級學會的", pool.level], ["tm", "招式機", pool.tm]].filter(([, , moves]) => moves.length);
     const picking = !mon.learn.length && this.slot?.id === mon.id ? this.slot.at : null;
-    const slotButton = (at, text, tip) => button(`hm-mon-move-${at}`, text, (_e, cx) => { this.slot = picking === at ? null : { id: mon.id, at }; cx.notify(); }, { active: picking === at, tip });
-    const effort = mon.evs.reduce((a, b) => a + b, 0);
-    return box
-      .child(div().flex().items_center().gap(8).child(front(this.X, mon.species, 72, mon.shiny))
-        .child(div().flex().flex_col().gap(3)
-          .child(txt(`${upper(monLabel(mon.species))}${mon.shiny ? " ★" : ""}`, { size: 16, color: P.paper, shadow: P.line }))
-          .child(label(`Lv ${mon.level} ${{ m: "♂", f: "♀" }[genderOf(mon)] ?? ""}${sick}`))
-          .child(label(`個性${NATURES[natureOf(mon)]} · 特性 ${ABILITY_NAMES[abilityOf(mon)]}`, { size: 10.5, color: "#d4e8fc" }))))
-      .child(div().h(7).w(306).bg(P.line).child(div().h_full().w(Math.round(306 * expRatio(mon))).bg("#40c8f8")))
-      .child(line(mon.level < MAX_LEVEL ? `經驗值 ${mon.exp} · 距離升級還差 ${toNext(mon)}` : `經驗值 ${mon.exp} · 已滿級`))
-      .child(actions)
-      .child(div().flex_none().flex().flex_col().child(row(["能力", "數值", "個體值", "努力值"], P.gold))
-      .children(STAT_LABELS.map((name, i) => row([`${name}${nature?.up === i ? "↑" : nature?.down === i ? "↓" : ""}`, stats[i], mon.ivs[i], mon.evs[i]]))))
-      .child(line(`努力值合計 ${effort} / 510 · 親密度 ${mon.friendship} / 255 · 美麗 ${mon.beauty}`))
-      .when(!!mon.item, (e) => e.child(div().flex().items_center().gap(6).child(line(`攜帶：${itemName(mon.item)}`)).child(picture(this.X, this.X.art.items?.[mon.item], 24)).child(act("take", "取下", takeItem))))
+    return box.child(below
       .when(mon.learn.length > 0, (e) => e.child(div().p(6).bg(P.pickLo).rounded(4).flex().items_center().gap(6)
-        .child(div().id("hm-mon-learn").flex_1().min_w(0).tooltip(moveTip(mon.learn[0])).child(label(`想學 ${moveLabel(mon.learn[0])}！點下面一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
+        .child(div().id("hm-mon-learn").flex_1().min_w(0).cursor_pointer().tooltip(moveTip(mon.learn[0])).on_click((_e, cx) => this.turn(2, cx)).child(label(`想學 ${moveLabel(mon.learn[0])}！在「對戰招式」點一個招式忘掉它，或：`, { size: 11 }).whitespace_normal()))
         .child(act("skip", "放棄學習", (r, id) => decideMove(r, id, null)))))
-      .child(div().flex().flex_wrap().gap(4).children(mon.moves.map((move, slot) => mon.learn.length
-        ? act(`mv-${slot}`, moveLabel(move), (r, id) => decideMove(r, id, slot), { tip: moveTip(move) })
-        : slotButton(slot, moveLabel(move), moveTip(move))))
-        .when(mon.moves.length < 4 && !mon.learn.length && options.length > 0, (e) => e.child(slotButton(mon.moves.length, "＋", "多學一招"))))
       .when(picking != null, (e) => e.child(line(picking < mon.moves.length ? `把 ${moveLabel(mon.moves[picking])} 換成：` : "多學一招：")).children(options.map(([key, name, moves]) => div().id(`hm-mon-pool-${key}`).flex_none().flex().flex_col().gap(4)
         .child(label(name, { size: 11, color: P.gold }))
         .child(div().flex().flex_wrap().gap(4).children(moves.map((move) => button(`hm-mon-learn-${move}`, moveLabel(move), (_e, cx) => { this.slot = null; this.save(setMove(this.own, mon.id, picking, move), cx); }, { tip: moveTip(move) })))))))
-      .children([this.hints(mon.species).join("　")].filter(Boolean).map(line))
-      .child(line(`蛋群 ${growthOf(mon.species).groups.map((key) => GROUP_NAMES[key]).join("、")}`))
-      .child(line(`${MET[mon.met.how]} · ${dateOf(mon.met.at)} · 當時 Lv ${mon.met.level}`));
+      .child(ivChart(mon))
+      .child(line(`努力值合計 ${mon.evs.reduce((a, b) => a + b, 0)} / 510 · 美麗 ${mon.beauty}`))
+      .children([this.hints(mon.species).join("　")].filter(Boolean).map(line)));
   }
 }
 

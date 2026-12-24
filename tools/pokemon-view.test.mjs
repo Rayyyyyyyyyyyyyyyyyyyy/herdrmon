@@ -10,6 +10,7 @@ import * as League from "../mods/herdrmon/league.js";
 import * as Balls from "../mods/herdrmon/balls.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as Roster from "../mods/herdrmon/roster.js";
+import * as Story from "../mods/herdrmon/story.js";
 import * as Scenes from "../mods/herdrmon/scenes.js";
 import * as Dex from "../mods/herdrmon/editions/pokedex.js";
 import * as Names from "../mods/herdrmon/editions/names.js";
@@ -41,7 +42,7 @@ function fixture({ demo = false, own = Roster.chooseStarter(Roster.readRoster(nu
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), battleBox: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Story, ...Growth, ...Scenes, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => false, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, _hop, id) => div().id(id).child(species), front: (_X, species) => div().child(species),
     renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
@@ -341,4 +342,19 @@ test("throwing at everyone leaves a legendary alone; it can be tried again until
   f.click("hm-mon-throw-9");
   assert.match(f.text(), /掙脫跑掉了/);
   assert.equal(f.state.own.wild.length, 0);
+});
+
+test("the 道館 tab says whom to look for on the road, or whom to beat first, until the story is over", () => {
+  const f = fixture(), line = () => { const node = f.find("hm-mon-story"); return node ? textOf(node) : null; };
+  f.click("hm-mon-tab-gym");
+  assert.equal(line(), "序章：小田卷博士在路上等你說話。");
+  f.state.own = { ...f.state.own, story: 2 };
+  assert.equal(line(), "第 2 章：要先打贏 杜娟，故事才會繼續。");
+  f.state.own = { ...f.state.own, gym: { badges: { roxanne: 1 }, rest: false } };
+  assert.equal(line(), "第 2 章：大吾在路上等你說話。");
+  f.state.own = { ...f.state.own, story: Story.STORY.length };
+  assert.equal(line(), null);
+  const demo = fixture({ demo: true });
+  demo.click("hm-mon-tab-gym");
+  assert.ok(!demo.find("hm-mon-story"));
 });

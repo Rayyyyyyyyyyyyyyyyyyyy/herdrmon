@@ -23,6 +23,7 @@ import { pickAttack } from "./attacks.js";
 import { FILM_MS, MOVE_MS, filmMs, filmOf } from "./move-films.js";
 import { battleScene, hpBox, picturesOf, readAhead, trimmed } from "./battle-scene.js";
 import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
+import { STORY, nextStory } from "./story.js";
 import {
   MAX_LEVEL, NATURES, STAT_LABELS, abilityOf, compatibility, evolutionHints, expAt, expRatio, genderOf, growthOf, moveLabel,
   natureEffect, natureOf, statsOf,
@@ -457,11 +458,13 @@ export default class Pokemon {
     const beat = this.fight && this.beat();
     if (beat) return this.replay(beat);
     if (this.fight && this.fight.won == null) return this.command();
-    const next = nextLeader(own);
+    const next = nextLeader(own), story = this.live ? STORY[own.story] : null;
     return div().flex().flex_col().gap(6)
       .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
+      .when(!!story, (e) => e.child(label(`${story.chapter}：${nextStory(own) ? `${story.name}在路上等你說話。`
+        : `要先打贏 ${LEAGUE.find(({ key }) => key === story.after).name}，故事才會繼續。`}`, { size: 11, color: "#d4e8fc" }).id("hm-mon-story")))
       .children(LEAGUE.map((leader, i) => {
         const block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,

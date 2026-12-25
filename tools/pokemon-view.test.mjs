@@ -19,6 +19,7 @@ import { MOVE_STATS } from "../mods/herdrmon/editions/battle-data.js";
 import { MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { ABILITY_TEXT, MOVE_TEXT } from "../mods/herdrmon/editions/move-text.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
+import { kidsOf } from "./lib/fake-div.mjs";
 
 // Each file keeps its own names, as a module does, and hands its exports to the next one.
 const code = ["battle-scene.js", "battle-menu.js", "party-menu.js", "pc.js", "summary-screen.js", "pokemon.js"].map((file) => {
@@ -34,12 +35,7 @@ function div() {
   const node = new Proxy(data, { get(target, key) {
     if (key in target) return target[key];
     if (key === "when") return (ok, fn) => ok ? fn(node) : node;
-    // As strict as the app: one child, or one list of them, with no list or gap inside.
-    if (key === "child" || key === "children") return (...args) => {
-      const kids = key === "child" ? args : [...args[0]];
-      assert.ok(args.length === 1 && kids.every((kid) => typeof kid === "string" || kid?.kids), `${key}() of something that is no element`);
-      data.kids.push(...kids); return node;
-    };
+    if (key === "child" || key === "children") return (...args) => { data.kids.push(...kidsOf(key, args)); return node; };
     return (...args) => { data.props[key] = args.at(-1); return node; };
   } });
   return node;

@@ -6,6 +6,7 @@ import path from "node:path";
 import { runInNewContext } from "node:vm";
 import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
+import { kidsOf } from "./lib/fake-div.mjs";
 import * as S from "../mods/herdrmon/spaces.js";
 import { isShiny, isShinyPid, shinyOddsOf, shinyThreshold, trainerId, trainerIds, SHINY_ODDS } from "../mods/herdrmon/shiny.js";
 import { advance, createRng, step } from "../mods/herdrmon/rng.js";
@@ -301,7 +302,7 @@ function roleWithStubs(name, globals) {
   const className = name === "subagents" ? "SubagentsStore" : `${name[0].toUpperCase()}${name.slice(1)}`;
   return runInNewContext(`${code}\n${className}`, {
     playedBattle, BATTLES_KEY: "herdrmon.battles", BATTLE_ON_KEY: "herdrmon.battleScreen", battleScreenOn: () => true, turnAt, redrawEachTurn: () => {}, restingTeam: () => [],
-    ...Sky, ...Field, ...PcModel, renderPC: () => ({ info: "", body: null }), pcKey: () => {},
+    ...Sky, ...Field, ...PcModel, renderPC: () => ({ info: "", body: "" }), pcKey: () => {},
     evolutionIsStationary: Evo.evolutionIsStationary, wildEncounter, WILD_SEEN_KEY, wildFoe: wildFoeOver(new Map()), foePlate: () => null,
     SOOTOPOLIS_DEMO_KEY, sootopolisDemoPlaying, EMU_KEY: "herdrmon.emu", sfx: () => {}, ...globals,
   });
@@ -789,7 +790,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
       if (key === "data") return target;
       if (key === "id") return (id) => { nodes.set(id, target); return el; };
       if (key === "when") return (ok, fn) => ok ? fn(el) : el;
-      if (key === "child" || key === "children") return (...args) => { (target.kids ??= []).push(...args.flat()); return el; };
+      if (key === "child" || key === "children") return (...args) => { (target.kids ??= []).push(...kidsOf(key, args)); return el; };
       if (key.startsWith("on_")) return (...args) => { target[key] = args.at(-1); return el; };
       return (...args) => { (target.styles ??= {})[key] = args; return el; };
     } });
@@ -820,18 +821,18 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
     }),
   };
   const World = roleWithStubs("world", {
-    ...Dialogue, ...Balls, ...Evo, ...Ix, ...WalkerFrames, D: 2, P: {}, STATE: { idle: {} }, div, image: div,
+    ...Dialogue, ...Balls, ...Evo, ...Ix, ...WalkerFrames, D: 2, P: {}, STATE: { idle: { word: "Idle" } }, div, image: div,
     txt: (value) => div().child(value), effect: div, monLabel,
     icon: (_x, _species, _hop, id, _scale, _shiny, face) => { icons.set(id, face); return div().id(id); },
     partnerIcon: (_x, p, hop, id, _scale, face) => {
       icons.set(id, face);
-      return div().id(id).child(p?.visualSpecies ?? p?.species).child(hop);
+      return div().id(id).child(String(p?.visualSpecies ?? p?.species)).child(!!hop);
     },
     renderEvolution: (_x, p, _hop, id) => div().id(id).child(`${p.evoDisplay.phase}:${p.visualSpecies}:${!!p.shiny}`),
     fieldPartner: (_x, p, _spot, face, { id, evolving, hop }) => {
       icons.set(id, face);
       return evolving ? div().id(id).child(`${p.evoDisplay.phase}:${p.visualSpecies}:${!!p.shiny}`)
-        : div().id(id).child(p?.visualSpecies ?? p?.species).child(hop);
+        : div().id(id).child(String(p?.visualSpecies ?? p?.species)).child(!!hop);
     },
     swimmerKey: () => "swimmer_m", waterRipple: (_x, id) => div().id(id),
     shouldHop: (p, enabled) => !!(enabled && p.status === "working" && !p.evolving),
@@ -1235,7 +1236,7 @@ function sanctuarySkyFixture() {
       if (method in target) return target[method];
       if (method === "id") return (id) => { nodes.set(id, target); return el; };
       if (method === "when") return (ok, fn) => ok ? fn(el) : el;
-      if (method === "child" || method === "children") return (...args) => { (target.kids ??= []).push(...args.flat()); return el; };
+      if (method === "child" || method === "children") return (...args) => { (target.kids ??= []).push(...kidsOf(method, args)); return el; };
       return (...args) => { (target.styles ??= {})[method] = args; return el; };
     } });
     return el;
@@ -4992,7 +4993,7 @@ test("PC renders the hand on the selected agent, and its menu replies to or open
       if (method in target) return target[method];
       if (method === "id") return (id) => { nodes.set(id, target); return el; };
       if (method === "when") return (ok, fn) => ok ? fn(el) : el;
-      if (method === "child" || method === "children") return (...args) => { (target.kids ??= []).push(...args.flat()); return el; };
+      if (method === "child" || method === "children") return (...args) => { (target.kids ??= []).push(...kidsOf(method, args)); return el; };
       return (...args) => { (target.styles ??= {})[method] = args; return el; };
     } });
     return el;

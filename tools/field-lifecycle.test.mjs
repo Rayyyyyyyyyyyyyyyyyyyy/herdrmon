@@ -19,6 +19,7 @@ import * as Story from "../mods/herdrmon/story.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import { FILM_MS } from "../mods/herdrmon/move-films.js";
 import { createOverlayTracker } from "../mods/herdrmon/overlay-toggle.js";
+import { kidsOf } from "./lib/fake-div.mjs";
 
 const source = (name) => readFileSync(new URL(`../mods/herdrmon/${name}.js`, import.meta.url), "utf8");
 const role = (name, globals) => runInNewContext(source(name)
@@ -43,7 +44,7 @@ function div() {
   const node = new Proxy(data, { get(target, key) {
     if (key in target) return target[key];
     if (key === "when") return (ok, fn) => ok ? fn(node) : node;
-    if (key === "child" || key === "children") return (...args) => { data.kids.push(...args.flat(Infinity)); return node; };
+    if (key === "child" || key === "children") return (...args) => { data.kids.push(...kidsOf(key, args)); return node; };
     return (...args) => { data.props[key] = args.at(-1); return node; };
   } });
   return node;

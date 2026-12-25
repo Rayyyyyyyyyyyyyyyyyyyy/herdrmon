@@ -51,7 +51,10 @@ export default {
     [["route104", "down"], ["route105", "up"]],
     [["route105", "down"], ["route106", "up"]],
     [["route106", "down"], ["dewford", "up"]],
-    [["dewford", "right"], ["slateport", "right", [28, 13]]], // by boat
+    [["dewford", "right"], ["route107", "left"]],
+    [["route107", "right"], ["route108", "left"]],
+    [["route108", "right"], ["route109", "left"]],
+    [["route109", "up"], ["slateport", "down"]],
     [["mauville", "up"], ["route111", "down"]],
     [["route111", "left", [0, 68]], ["route112", "right"]],
     [["route111", "left", [0, 9]], ["route113", "right"]],
@@ -85,6 +88,10 @@ export default {
     // Water routes: no land Pokémon of their own, so no trainers or swarms either.
     { key: "route105", name: "105 號水路", layout: "LAYOUT_ROUTE105" },
     { key: "route106", name: "106 號水路", layout: "LAYOUT_ROUTE106" },
+    { key: "route107", name: "107 號水路", layout: "LAYOUT_ROUTE107" },
+    // Its only land is the way up to the Abandoned Ship: shallow water (23) and stairs (27).
+    { key: "route108", name: "108 號水路", layout: "LAYOUT_ROUTE108", walkFrom: [29, 6], walkOn: [23, 27] },
+    { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109" },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -622,7 +629,7 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route101: 12, route102: 12, route103: 12, route104: 22, route105: 22, route106: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
+      route101: 12, route102: 12, route103: 12, route104: 22, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
       route117: 38, route118: 53, route120: 55, route121: 55 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },

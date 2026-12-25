@@ -3391,12 +3391,16 @@ test("shared placement keeps entities unique and uses additional real-map pastur
   const allTargets = [fullSpot.wildSpot, ...fullSpot.subWildSpots.filter(Boolean)];
   assert.equal(allTargets.length, 3);
   assert.equal(new Set(allTargets.map(({ x, y }) => `${x},${y}`)).size, allTargets.length);
-  const tinyActive = F.placeCast(subBattle, {
-    town: [0, 0, 2, 2],
-    walk: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]],
-  }, "too-dense");
+  const tiny = { town: [0, 0, 2, 2], walk: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]] };
+  const tinyActive = F.placeCast(subBattle, tiny, "too-dense");
   assert.deepEqual(Object.keys(tinyActive.out), []);
   assert.deepEqual(tinyActive.overflow.map((p) => p.address), ["idle-parent"]);
+  const shore = { ...tiny, surf: [[2, 0, 1], [2, 1, 1]], waterWild: { slots: [{ species: "tentacool" }] } };
+  for (const kind of ["agent", "shell"]) for (const status of ["idle", "working"]) for (let i = 0; i < 20; i++) {
+    const crowd = Array.from({ length: 8 }, (_, n) => ({ kind: "agent", address: `a${n}`, species: "marill", status, subs: [] }));
+    const { out } = F.placeCast([...crowd, { ...crowd[0], kind, address: "z", focused: true }], shore, `s${i}`);
+    assert.ok(out.z, "the player always has someone to go to");
+  }
 });
 
 test("scene choreography plans verified, unique actors and deterministic static frames", async () => {
@@ -3860,7 +3864,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = [101, 102, 103, 104, 110, 111, 112, 113, 116, 118, 120, 121].map((n) => `route${n}`), seas = ["route105", "route106"];
+  const roads = [101, 102, 103, 104, 110, 111, 112, 113, 116, 118, 120, 121].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109].map((n) => `route${n}`);
   const stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
   // Every town has its own road, and the field shows it once it is baked. Route 111 lies between two of them.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));

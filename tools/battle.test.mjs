@@ -39,7 +39,7 @@ test("battle data matches Emerald, and saved move indexes still name the same mo
     ["glacia", "walrein", 53], ["drake", "salamence", 55], ["wallace", "milotic", 58]]);
   assert.deepEqual(LEADERS[0].party.map(({ iv }) => iv), [12, 12, 24]);
   for (const { party } of LEADERS) for (const { species, moves } of party) assert.ok(GROWTH[species] && moves.length && moves.every((move) => MOVES[move]), species);
-  assert.deepEqual(Object.keys(ROAD_WILD).sort(), emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route") && !["route105", "route106"].includes(key)).sort(), "every road; no one lives on the land of a water route");
+  assert.deepEqual(Object.keys(ROAD_WILD).sort(), emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route") && ![105, 106, 107, 108, 109].includes(+key.slice(5))).sort(), "every road; no one lives on the land of a water route");
   assert.deepEqual([ROAD_WILD.route101, ROAD_WILD.route111], [["wurmple", "poochyena", "zigzagoon"], ["sandshrew", "trapinch", "baltoy", "cacnea"]]);
 });
 

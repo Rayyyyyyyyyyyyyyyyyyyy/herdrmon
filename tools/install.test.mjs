@@ -408,12 +408,13 @@ test("no agent and no Pokémon of the party is put on a way out of a baked map",
   for (const key of new Set(emerald.links.flat().map(([name]) => name))) {
     const { map } = mapAt(X, key), exits = exitsOf(X, key), closed = new Set(exits.map(({ x, y }) => `${x},${y}`));
     for (let i = 0; i < 60; i++) {
-      const cast = Array.from({ length: 8 }, (_, n) => ({ address: `${key}:${i}:${n}`, kind: n < 6 ? "agent" : "shell", species: n % 2 ? "marill" : "treecko", status: n % 3 ? "idle" : "working",
+      const cast = Array.from({ length: 8 }, (_, n) => ({ address: `${key}:${i}:${n}`, kind: n < 6 ? "agent" : "shell", species: n % 2 ? "marill" : "treecko", focused: n === i % 8, status: n % 3 ? "idle" : "working",
         subs: n % 3 === 1 ? [{ species: "treecko", status: "working" }, { species: "marill", status: "idle" }] : [], ko: n === 7 ? { species: "treecko" } : null }));
-      const { out, reservedTiles } = placeCast(cast, map, `s${i}`, { exits }), spots = Object.values(out);
+      const { out, reservedTiles, overflow } = placeCast(cast, map, `s${i}`, { exits }), spots = Object.values(out);
       const homes = roamHomes(map, spots, ["1", "2", "3", "4", "5", "6"].map((id) => `${i}:${id}`), reservedTiles);
       const stood = [...homes.values(), ...spots.flatMap((spot) => [spot, spot.trainerSpot, spot.battleTrainerSpot, spot.wildSpot, spot.koSpot, ...spot.subSpots ?? [], ...spot.subWildSpots ?? []])].filter(Boolean);
-      assert.equal(spots.length, cast.length, key);
+      assert.ok(cast.every(({ address, focused }) => focused ? out[address] : out[address] || overflow.some((person) => person.address === address)), key);
+      if (map.walk.length > 20) assert.equal(spots.length, cast.length, key); // only islets are too small for all
       for (const { x, y } of stood) assert.ok(!closed.has(`${x},${y}`), `${key}: ${x},${y}`);
     }
   }

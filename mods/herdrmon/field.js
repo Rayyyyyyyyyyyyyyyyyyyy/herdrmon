@@ -192,7 +192,8 @@ function nearbyFree(set, origin, occupied, local, maxDistance) {
   return null;
 }
 
-/** Tiles for everyone in `list`; nobody gets one of `exits`, where they would shut the way out. */
+/** Tiles for everyone in `list`; nobody gets one of `exits`, where they would shut the way out. Whoever is `focused` always
+ *  gets one, shared if need be: the player goes to them. The rest may be in `overflow`. */
 export function placeCast(list, map, seed = "", { demo = false, strict = false, pinned = new Map(), water = true, exits = [] } = {}) {
   const [ox, oy, w, h] = map.town;
   const walkSet = walkSetOf(map), surfSet = surfSetOf(map);
@@ -460,7 +461,7 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
         }
       }
       const fallback = lock ? (lock.terrain !== "water" ? [lock.x, lock.y, lock.grass ? 1 : 0] : null)
-        : !chosen && !preferWater && !strict && !activeEncounter && spots.length
+        : !chosen && !strict && (person.focused || (!preferWater && !activeEncounter)) && spots.length
           ? (lockedTiles.has(keyOf(spots[start][0], spots[start][1]))
             ? spots.find(([x, y]) => !lockedTiles.has(keyOf(x, y))) : spots[start]) : null;
       if (!chosen && fallback) {
@@ -544,7 +545,7 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
         if (chosen) break;
       }
     }
-    if (!chosen && !preferWater && !strict && spots.length) {
+    if (!chosen && !strict && (person.focused || !preferWater) && spots.length) {
       const spot = spots[start];
       chosen = {
         ...fieldSpot(spot[0], spot[1]), grass: spot[2] === 1,

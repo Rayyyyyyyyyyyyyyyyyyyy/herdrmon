@@ -62,6 +62,7 @@ export const ROAD_WILD = {
   route103: ["poochyena","wingull","zigzagoon"],
   route104: ["poochyena","wurmple","marill","taillow","wingull"],
   route110: ["electrike","poochyena","gulpin","minun","oddish","wingull","plusle"],
+  route111: ["sandshrew","trapinch","baltoy","cacnea"],
   route112: ["numel","marill"],
   route113: ["spinda","slugma","skarmory"],
   route116: ["poochyena","whismur","nincada","taillow","abra","skitty"],

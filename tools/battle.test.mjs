@@ -39,8 +39,8 @@ test("battle data matches Emerald, and saved move indexes still name the same mo
     ["glacia", "walrein", 53], ["drake", "salamence", 55], ["wallace", "milotic", 58]]);
   assert.deepEqual(LEADERS[0].party.map(({ iv }) => iv), [12, 12, 24]);
   for (const { party } of LEADERS) for (const { species, moves } of party) assert.ok(GROWTH[species] && moves.length && moves.every((move) => MOVES[move]), species);
-  assert.deepEqual(Object.keys(ROAD_WILD).sort(), emerald.towns.map(({ route }) => route).sort());
-  assert.deepEqual(ROAD_WILD.route101, ["wurmple", "poochyena", "zigzagoon"]);
+  assert.deepEqual(Object.keys(ROAD_WILD).sort(), emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route")).sort());
+  assert.deepEqual([ROAD_WILD.route101, ROAD_WILD.route111], [["wurmple", "poochyena", "zigzagoon"], ["sandshrew", "trapinch", "baltoy", "cacnea"]]);
 });
 
 test("the four battles of the story have Emerald's parties, with the last four moves of their level where the game names none", () => {
@@ -86,7 +86,8 @@ test("a fight goes in order to the last one standing, always ends, and changes n
 });
 
 test("battles nobody steers stay as they were: attacks alone, and the same seed gives the same rounds", () => {
-  const rand16 = lcg(1), seen = createHash("sha1"), pool = [...new Set(Object.values(ROAD_WILD).flat())];
+  const { route111, ...then } = ROAD_WILD; // added since the recording
+  const rand16 = lcg(1), seen = createHash("sha1"), pool = [...new Set(Object.values(then).flat())];
   for (let i = 0; i < 60; i++) for (const { party } of L.LEAGUE) {
     const mine = party.map(({ level }) => L.grownMon(pool[rand16() % pool.length], Math.min(100, level + i % 9), rand16));
     seen.update(JSON.stringify(B.fight(mine, party, rand16)));

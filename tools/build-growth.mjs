@@ -144,7 +144,7 @@ for (const [, attack, defend, by] of one(/gTypeEffectiveness\[\d+\] =\s*\{([\s\S
 
 const wild = JSON.parse(encounters).wild_encounter_groups.find(({ label }) => label === "gWildMonHeaders");
 const landRates = wild.fields.find(({ type }) => type === "land_mons").encounter_rates;
-const roadWild = Object.fromEntries(runtime.towns.map(({ route }) => route).sort().map((road) => {
+const roadWild = Object.fromEntries(runtime.locations.map(({ key }) => key).filter((key) => /^route\d+$/.test(key)).sort().map((road) => {
   const { mons } = wild.encounters.find(({ map }) => map === `MAP_${road.toUpperCase()}`).land_mons, rates = {};
   for (const [i, { species }] of mons.entries()) { const key = low(species, "SPECIES_"); rates[key] = (rates[key] ?? 0) + landRates[i]; }
   return [road, Object.keys(rates).sort((a, b) => rates[b] - rates[a])];

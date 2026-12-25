@@ -138,7 +138,7 @@ export function sceneLocationFor(locations, kind, { town = null, seed = "", avai
 
 /** { [spaceId]: road key }: where the player walked with that space. Missing: the road beside its town. */
 export const ROADS_KEY = "herdrmon.roads";
-const roadsOf = (X) => X.towns.map((town) => town.route).filter((key) => key && X.art.locations?.[key]);
+const roadsOf = (X) => Object.keys(ROAD_WILD).filter((key) => X.art.locations?.[key]);
 
 /** The map a space's field shows: the road it walked to, else the wild road beside its town, or the town
  *  in art baked without roads. */

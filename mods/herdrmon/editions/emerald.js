@@ -42,6 +42,8 @@ export default {
     { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 0, 50, 22] },
     { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
     { key: "route110", name: "110 號道路", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
+    // Between Mauville City and Routes 112 and 113: no town's own road.
+    { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111" },
     { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [0, 38, 40, 22] },
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
     { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
@@ -438,7 +440,7 @@ export default {
     route104: ["magikarp", "horsea", "clamperl", "relicanth", "spheal", "snorunt"],
     route110: ["magnemite", "voltorb", "koffing", "grimer", "porygon", "carvanha"],
     route112: ["machop", "vulpix", "growlithe", "ponyta", "torkoal", "spoink", "meditite"],
-    route113: ["sandshrew", "trapinch", "cacnea", "baltoy", "swablu", "lunatone", "solrock", "beldum"],
+    route113: ["swablu", "lunatone", "solrock", "beldum"],
     route116: ["geodude", "nosepass", "zubat", "aron", "makuhita", "sableye", "mawile", "onix"],
     route117: ["roselia", "ditto", "chansey", "castform", "tyrogue", "zangoose", "seviper"],
     route118: ["barboach", "feebas", "slowpoke", "lileep", "anorith", "dratini"],
@@ -585,7 +587,7 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route101: 12, route102: 12, route103: 12, route104: 22, route110: 38, route112: 38, route113: 44, route116: 22,
+      route101: 12, route102: 12, route103: 12, route104: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
       route117: 38, route118: 53, route120: 55, route121: 55 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },

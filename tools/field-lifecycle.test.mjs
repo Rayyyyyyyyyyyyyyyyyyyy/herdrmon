@@ -605,33 +605,33 @@ test("walking off the edge takes the whole space to another road, in from the ot
   const f = fieldFixture(), world = f.make("world");
   delete world.syncPlayer;
   f.walk(Field.walkSetOf(map()));
-  f.X.towns = [{ key: "town", route: "r1" }, { key: "two", route: "r2" }];
-  f.X.locations.push({ key: "r1", name: "ROUTE 1" }, { key: "r2", name: "ROUTE 2" });
-  Object.assign(f.X.art.locations, { r1: map(), r2: map() });
+  f.X.towns = [{ key: "town", route: "route102" }];
+  f.X.locations.push({ key: "route102", name: "ROUTE 102" }, { key: "route111", name: "ROUTE 111" });
+  Object.assign(f.X.art.locations, { route102: map(), route111: map() });
   f.X.outbreaks = ["treecko"];
-  let day = new Date(2026, 11, 24, 12).getTime(); // one when they swarm on the other road
-  while (Scenes.outbreakOn(f.X, Scenes.dayOf(day)).road !== "r2") day += 86400000;
-  f.sharedState.set(Scenes.ROADS_KEY, { closed: "r1" });
+  // One when they swarm on the other road.
+  const day = Array.from({ length: 99 }, (_, i) => new Date(2026, 11, 24 + i, 12).getTime()).find((at) => Scenes.outbreakOn(f.X, Scenes.dayOf(at)).road === "route111");
+  f.sharedState.set(Scenes.ROADS_KEY, { closed: "route102" });
   f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle" })];
   f.render(world, day + 0);
-  assert.equal(world.player.townKey, "r1");
+  assert.equal(world.player.townKey, "route102");
   assert.ok(f.has("hm-exit-0"));
   f.id("hm-map").props.on_mouse_down({ local_position: { x: 119, y: 75 }, bounds: { width: 120, height: 120 } }, f.cx);
   assert.equal(world.walkTo.exit, "right");
   f.render(world, day + 1);
   assert.equal(f.sharedState.get(Scenes.ROADS_KEY).s, undefined, "not before the player gets there");
   f.render(world, day + 9000);
-  assert.deepEqual({ ...f.sharedState.get(Scenes.ROADS_KEY) }, { s: "r2" }, "closed spaces are dropped");
-  assert.match(world.messageAt(day + 9000).text, /ROUTE 2 了！今天這裡有大量的 treecko 出沒/);
+  assert.deepEqual({ ...f.sharedState.get(Scenes.ROADS_KEY) }, { s: "route111" }, "closed spaces are dropped");
+  assert.match(world.messageAt(day + 9000).text, /ROUTE 111 了！今天這裡有大量的 treecko 出沒/);
   f.render(world, day + 9020);
-  assert.deepEqual([world.player.townKey, world.player.mode, world.player.path[0][0]], ["r2", "run", 0], "in from the left");
+  assert.deepEqual([world.player.townKey, world.player.mode, world.player.path[0][0]], ["route111", "run", 0], "in from the left");
   assert.ok(f.has("hm-a-p") && f.has("hm-b-p"));
   f.render(world, day + 20000);
-  assert.deepEqual([world.player.townKey, world.player.x, world.player.y], ["r2", 2, 8]);
+  assert.deepEqual([world.player.townKey, world.player.x, world.player.y], ["route111", 2, 8]);
   const reloaded = f.make("world");
   delete reloaded.syncPlayer;
   f.render(reloaded, day + 20001);
-  assert.equal(reloaded.player.townKey, "r2");
+  assert.equal(reloaded.player.townKey, "route111");
 });
 
 test("a trainer stands on the road: a press walks you over, the battle is saved once, and they are gone", () => {

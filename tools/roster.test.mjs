@@ -418,7 +418,7 @@ test("a resting Pokémon's battle on a stroll pays once per five minutes, and ne
   assert.ok(R.battleOnStroll({ ...own, duty: {} }, id, pool, env(START)), "one without a session meets them too");
 });
 
-const ROADS = emerald.towns.map(({ route }) => route);
+const ROADS = emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route"));
 const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries(ROADS.map((key) => [key, { key }])) } };
 const DAY = S.dayOf(new Date(2026, 11, 24, 15).getTime());
 /** A day without a swarm on `road`. */

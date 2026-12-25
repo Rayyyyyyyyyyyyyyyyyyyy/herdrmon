@@ -15,10 +15,10 @@ These core rules govern the overworld and are kept consistent across enhancement
 
 - **The field is a wild road, not the town:** each `towns[]` entry names the road beside it (`route`, a key in
   `locations`), and `fieldMapOf()` (`scenes.js`) gives World and Bar's map sign that road, or the town map when the
-  bake has no roads. The space keeps its town for Fly, Gyms, music and Sanctuary groups. Demo and check runs stay in
+  bake has no roads. Route 111 belongs to no town. The space keeps its town for Fly, Gyms, music and Sanctuary groups. Demo and check runs stay in
   town.
 - **Each road has its own wild Pokémon:** `landPool()` (`scenes.js`) gives a road's land species from Emerald (`ROAD_WILD`)
-  plus the guests in `X.roadGuests`; maps without a list use `X.wild`. Tasks, grass and strolls all draw from it; wet
+  plus the guests in `X.roadGuests`, whom no road has of its own; maps without a list use `X.wild`. Tasks, grass and strolls all draw from it; wet
   encounters follow the road's own `waterWild`. Each day `outbreakOn()` picks one road and one of `X.outbreaks` for a swarm, which
   the 野生 tab and the message on arriving there name.
 - Shared `field.js` `placeCast(list, map, seed, { demo, strict, pinned, water })` hashes addresses into the town band (`seed` uses `spaceId` for linked worktrees). `tryAgentWaterAnchor()` and `tryShellWaterAnchor()` only probe shore tiles when the map has both `surf` and `waterWild`; preference is proportional to available shore, capped at 40% for shells/non-Water agents, and doubled for Water types. Demo can explicitly choose land or water. Every candidate is reachable by the deterministic probe; incomplete wet placements leave no reservations and retry before falling back to land.

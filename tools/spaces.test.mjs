@@ -3834,11 +3834,11 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = [101, 102, 103, 104, 110, 112, 113, 116, 118, 120, 121].map((n) => `route${n}`);
+  const roads = [101, 102, 103, 104, 110, 111, 112, 113, 116, 118, 120, 121].map((n) => `route${n}`);
   const stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
-  // Every town has its own road, and the field shows it once it is baked.
+  // Every town has its own road, and the field shows it once it is baked. Route 111 lies between two of them.
   const { towns } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
-  assert.deepEqual(towns.map((town) => town.route).sort(), [...roads, "route117"].sort());
+  assert.deepEqual([...towns.map((town) => town.route), "route111"].sort(), [...roads, "route117"].sort());
   const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" }, route101: { id: "walked" } } }, oldale = towns.find(({ key }) => key === "oldale");
   assert.deepEqual(fieldMapOf({ towns, locations, art }, oldale), { key: "route103", name: "103 號道路", map: art.locations.route103 });
   assert.equal(fieldMapOf({ towns, locations, art }, oldale, "route101").map, art.locations.route101);
@@ -5195,6 +5195,7 @@ test("every track has its song, and every road and town its own theme", async ()
   for (const { key, route } of towns) assert.ok(soundtrack.towns[key] && soundtrack.towns[route], `${key} and ${route}`);
   const X = { ...art, art: { towns: {}, locations: Object.fromEntries(towns.map(({ route }) => [route, {}])) } };
   assert.deepEqual(themeOf(X, towns.find(({ key }) => key === "oldale"), "route101"), { name: "101 號道路", track: number("Route 101") });
+  assert.deepEqual(themeOf({ ...X, art: { towns: {}, locations: { route111: {} } } }, towns[0], "route111"), { name: "111 號道路", track: number("Desert") });
   assert.deepEqual(Object.values(soundtrack.battles), [number("Gym Leader Battle"), number("Elite 4 Battle"), number("Champ Battle")]);
 });
 

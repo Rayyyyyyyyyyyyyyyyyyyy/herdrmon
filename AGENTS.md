@@ -18,6 +18,7 @@ When the user corrects you, fix the mistake and add its rule here. If the rule i
 | Rule | Enforced by |
 | --- | --- |
 | Search inside this repo and the paths in the wiki index only; ask before you look anywhere else on the computer. | `.claude/settings.json` refuses `find` from `/` and the home folder, in Claude Code only; the rest is up to you |
+| The main checkout stays on `main`; never change its branch. Start every task in a worktree: `git worktree add ../herdrmon-ft-<name> -b <branch> main`. Merge back from the main checkout, then `git worktree remove` it. | `.claude/settings.json` refuses `git switch` and `git checkout -b`, in Claude Code only; other ways to change branch are up to you |
 | Specs, the game's files and art are found from "Where things are" in `docs/wiki/index.md`. Had to search? Add a row. | `tools/wiki-lint.mjs`: every path exists, every `docs/*.md` has a row; looking there first is up to you |
 | Place names are written once, in `mods/herdrmon/editions/emerald.js`. | `tools/check.mjs` |
 | A fake `div()` in a test adds its children with `kidsOf()` (`tools/lib/fake-div.mjs`), as strict as Herdr. | `tools/check.mjs` |

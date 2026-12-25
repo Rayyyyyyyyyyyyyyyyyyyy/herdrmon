@@ -6,7 +6,15 @@
       "Bash(find $HOME *)",
       "Bash(rtk find / *)",
       "Bash(rtk find ~ *)",
-      "Bash(rtk find $HOME *)"
+      "Bash(rtk find $HOME *)",
+      "Bash(git switch *)",
+      "Bash(git checkout -b *)",
+      "Bash(git checkout -B *)",
+      "Bash(git checkout main *)",
+      "Bash(rtk git switch *)",
+      "Bash(rtk git checkout -b *)",
+      "Bash(rtk git checkout -B *)",
+      "Bash(rtk git checkout main *)"
     ]
   }
 }

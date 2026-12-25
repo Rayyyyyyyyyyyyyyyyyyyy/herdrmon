@@ -93,8 +93,9 @@ const GRASS_BEHAVIORS = new Set([2, 3, 36]); // tall, long and ash grass
 const WALK_BEHAVIORS = new Set([0, ...GRASS_BEHAVIORS, 7, 10, 33, 116, 117, 118, 119, 120]);
 // Water remains non-walkable for ordinary placement. Exported ground/water terrain lets scripted
 // scenes use deliberate landmarks (including blocked rock) without weakening ordinary placement.
-const WATER_BEHAVIORS = new Set([16, 17, 18, 19, 20, 21, 23, 24, 25, 26]);
-const SURF_BEHAVIORS = new Set([16, 17, 18, 20, 21]);
+const RAPIDS = [80, 81, 82, 83]; // they carry no one off here: one surfs across them both ways
+const WATER_BEHAVIORS = new Set([16, 17, 18, 19, 20, 21, 23, 24, 25, 26, ...RAPIDS]);
+const SURF_BEHAVIORS = new Set([16, 17, 18, 20, 21, ...RAPIDS]);
 const SURF_MIN = 6;
 const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const NUM_PRIMARY_TILES = 512, NUM_PRIMARY_METATILES = 512, NUM_PRIMARY_PALS = 6;

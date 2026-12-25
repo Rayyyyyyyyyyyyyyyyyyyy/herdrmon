@@ -708,6 +708,49 @@ test("walking off the edge takes the whole space where that way leads, in at its
   }
 });
 
+test("the water's edge leads out too: off it surfing, in on the water, and on to the agent; whoever walks off comes in on land", () => {
+  // Land on the left and water on the right, both up to the top and bottom edges.
+  const half = () => { const field = map(), wet = ([x]) => x > 6; return { ...field, surf: field.walk.filter(wet).map(([x, y]) => [x, y, x === 7 ? 1 : 0]), walk: field.walk.filter((tile) => !wet(tile)) }; };
+  const f = fieldFixture(), world = f.make("world");
+  delete world.syncPlayer;
+  f.state.placeCast = Field.placeCast;
+  f.X.towns = [{ key: "town", name: "TOWN", route: "route102" }];
+  f.X.locations.push({ key: "route102", name: "ROUTE 102" });
+  f.X.art.towns.town = half();
+  f.X.art.locations.route102 = half();
+  f.X.links = [[["route102", "down"], ["town", "up"]]];
+  f.state.cast = [person("a", { status: "idle", focused: true })];
+  let now = 0;
+  const leave = (x, y) => {
+    f.id("hm-map").props.on_mouse_down({ local_position: { x: (x + 0.5) * 10, y: (y + 0.5) * 10 }, bounds: { width: 120, height: 120 } }, f.cx);
+    f.render(world, now += 20);
+    f.render(world, now += 9000);
+    f.render(world, now += 20);
+    const { townKey, path } = world.player, surfing = f.has("hm-player-surf-rider");
+    f.render(world, now += 9000);
+    assert.ok(!f.has("hm-player-surf-rider") && world.player.mode === "idle" && world.player.x <= 6, "ends ashore, beside the agent");
+    return { townKey, wet: path[0][0] > 6, y: path[0][1], surfing };
+  };
+  f.render(world, now);
+  assert.ok(f.has("hm-exit-0") && !f.has("hm-exit-1"), "one arrow for the shore and the water beside it");
+  assert.deepEqual(leave(9, 11), { townKey: "town", wet: true, y: 0, surfing: true });
+  assert.deepEqual(leave(10, 0), { townKey: "route102", wet: true, y: 11, surfing: true }, "and back the same way");
+  assert.deepEqual(leave(3, 11), { townKey: "town", wet: false, y: 0, surfing: false });
+});
+
+test("no one is put on water that leads out", () => {
+  const all = map().walk, edge = ([x]) => x === 11, wet = ([x]) => x > 9;
+  const field = { ...map(), walk: all.filter((tile) => !wet(tile)), surf: all.filter(wet).map(([x, y]) => [x, y, x === 10 ? 1 : 0]), waterWild: { slots: [{ species: "marill", min: 5, max: 9, rate: 60 }] } };
+  const exits = Field.roadExits(field), shut = new Set(field.surf.filter(edge).map(([x, y]) => `${x},${y}`));
+  assert.deepEqual(exits.filter(({ side }) => side === "right").map(({ x, y }) => `${x},${y}`).sort(), [...shut].sort());
+  for (let i = 0; i < 40; i++) {
+    const cast = ["a", "b", "c"].map((name) => ({ address: `${name}${i}`, kind: "agent", species: "marill", status: "working", subs: [{ species: "marill", status: "working" }] }));
+    for (const spot of Object.values(Field.placeCast(cast, field, `s${i}`, { exits }).out)) {
+      for (const at of [spot, spot.wildSpot, ...spot.subSpots, ...spot.subWildSpots]) assert.ok(!at || !shut.has(`${at.x},${at.y}`), `${i}`);
+    }
+  }
+});
+
 test("nobody waits or strolls on the one tile that leads out, so that way is always open", () => {
   const field = { ...map(), walk: Array.from({ length: 15 }, (_, i) => [4 + i % 5, 4 + Math.floor(i / 5)]) };
   const own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), [first] = own.team;

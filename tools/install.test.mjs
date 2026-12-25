@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { placeCast, roamHomes } from "../mods/herdrmon/field.js";
+import { bfsPath, placeCast, roamHomes } from "../mods/herdrmon/field.js";
 import { exitsOf, gatesOf, mapAt } from "../mods/herdrmon/scenes.js";
 import emerald, { encounterMapOf, readRayScene, readWaterWild } from "./editions/emerald.mjs";
 import { blank, crop, decode, encodeIndexed, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
@@ -390,12 +390,15 @@ function bakedEdition() {
   return { ...emerald, art: JSON.parse(baked) };
 }
 
-test("every way out of a baked map is ground you can stand on", () => {
+test("every way out of a baked map can be reached on foot and surfing, leads one way, and leads back", () => {
   const X = bakedEdition();
   if (!X) return;
-  for (const end of emerald.links.flat()) {
-    const gates = gatesOf(X, end), ground = new Set(mapAt(X, end[0]).map.walk.map(([x, y]) => `${x},${y}`));
-    assert.ok(gates.length && gates.every(({ x, y }) => ground.has(`${x},${y}`)), end.join(" "));
+  for (const [a, b] of emerald.links.flatMap(([a, b]) => [[a, b], [b, a]])) {
+    const { map } = mapAt(X, a[0]), exits = exitsOf(X, a[0]), gates = gatesOf(X, a);
+    const ground = new Set([...map.walk, ...map.surf].map(([x, y]) => `${x},${y}`)), [home] = map.walk;
+    assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${a[0]} leads one way`);
+    assert.ok(gates.length && gates.every(({ x, y }) => bfsPath(ground, home[0], home[1], x, y)), a.join(" "));
+    for (const { x, y } of gates) assert.equal(exits.find((exit) => exit.x === x && exit.y === y).to, b, a.join(" "));
   }
 });
 

@@ -34,15 +34,15 @@ These core rules govern the overworld and are kept consistent across enhancement
 - **Shore and scripted Surf travel:** Visiting shore actors still routes over `walkSet`; if another entity blocks the dry corridor, the trainer snaps to the dry destination without traversing water. A scripted Sootopolis water arrival uses a short fade and the selected Brendan/May Surf rider, never Fly, and neither trainer sprite draws during `playerHidden`.
 - **Surfing by hand:** `travelSet()` (`field.js`) adds `map.surf` to the ground the player may cross only when the walk starts or
   ends on water, so a walk between two land tiles stays on land. The tile underfoot picks the picture (`surfStack()` or the walker) at
-  every step; `player.surf` stays for scripted scenes alone. No wild Pokémon appear on water yet, and ways out on water don't work yet.
+  every step; `player.surf` stays for scripted scenes alone. No wild Pokémon appear on water yet.
 - **Click to walk (`walkPlayer()`):** Pressing open ground or water in World sends the player to the nearest free tile of
   `map.walk` or `map.surf` and moves the camera there. `walkTo` lives in the view and only replaces the trainer spot given to `syncPlayer()`; no
   terminal gains focus. Clicking a Pokémon or townsperson, switching agents or changing map or scene calls the player
   back. Sprites stop their own presses, so they never count as ground. Off in demos and scripted scenes.
 - **Walking to another map (`crossRoad()`):** roads and towns are joined as in the game by `links` (`editions/emerald.js`), each row
-  a way in both directions: `[map, side, tile?]` at either end, all the walkable tiles on that side (`roadExits()`, `field.js`) or
+  a way in both directions: `[map, side, tile?]` at either end, all the tiles of land and water on that side (`roadExits()`, `field.js`) or
   the one tile, counted from the crop's corner. `exitsOf()` (`scenes.js`) gives a map's ways out, marked with arrows; walking onto
-  one moves the whole space to the other end (`gatesOf()`). Edges without a link and links to a map that isn't baked have no arrow
+  one moves the whole space to the other end (`gatesOf()`), in on water if the player left by water and on land if by land, where that end has both. Edges without a link and links to a map that isn't baked have no arrow
   and lead nowhere. Nobody shuts one: `placeCast()` gives no one a tile in `exits`, and the party's homes and strolls keep off them. Where maps are missing the way skips them: Petalburg Woods, Rusturf Tunnel, Route 119 and the boats.
   In a town there are no trainers or swarms, only the story's people, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
   and Fly entry stay the same.

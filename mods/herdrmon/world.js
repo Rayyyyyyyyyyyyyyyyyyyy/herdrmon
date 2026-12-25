@@ -38,7 +38,7 @@ import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roamHomes, standingTile, strollAt, strollFoeSpot, trainerLines, travelSet } from "./field.js";
+import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roamHomes, standingTile, strollAt, strollFoeSpot, surfSetOf, trainerLines, travelSet } from "./field.js";
 import { sfx } from "./music.js";
 import { ROADS_KEY, dayOf, exitsOf, fieldMapOf, gatesOf, landPool, mapAt, moveToRoad, outbreakOn, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
@@ -1309,9 +1309,9 @@ export default class World {
           this.ensureAnimTicker(cx);
         } else {
           this.doorFade = { startedAt: now, until: now + DOOR_FADE_MS };
-          const ex = Number(entrance?.x), ey = Number(entrance?.y);
+          const ex = Number(entrance?.x), ey = Number(entrance?.y), shore = travelSet(walkSet, surfSet, { x: ex, y: ey });
           const path = (interior || entered) && Number.isFinite(ex) && Number.isFinite(ey)
-            ? (bfsPath(walkSet, ex, ey, tx, ty, entityTiles) ?? bfsPath(walkSet, ex, ey, tx, ty))
+            ? (bfsPath(shore, ex, ey, tx, ty, entityTiles) ?? bfsPath(shore, ex, ey, tx, ty))
             : null;
           if (path && path.length > 1) {
             const steps = path.length - 1;
@@ -1586,10 +1586,12 @@ export default class World {
       .child(walker(X, rival.look, met && at ? faceToward(rival.x, rival.y, at.x, at.y) : "down", false, "hm-rival-w"));
   }
 
-  /** The player stands on a way out: the whole space moves to the map it leads to, in at the other end of the link. */
-  crossRoad({ spaceId, exit }, spaceList, now, cx) {
+  /** The player stands on a way out: the whole space moves to the map it leads to, in at the other end of the link,
+   *  by water if they left by water and by land if by land, where that end has both. */
+  crossRoad({ spaceId, exit, x, y }, surfSet, spaceList, now, cx) {
     this.walkTo = null;
-    const X = this.X, [next] = exit, gates = gatesOf(X, exit), gate = gates[Math.floor(gates.length / 2)];
+    const X = this.X, [next] = exit, all = gatesOf(X, exit), wet = surfSetOf(mapAt(X, next).map), left = surfSet.has(keyOf(x, y));
+    const same = all.filter((tile) => wet.has(keyOf(tile.x, tile.y)) === left), gates = same.length ? same : all, gate = gates[Math.floor(gates.length / 2)];
     setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), spaceList, spaceId, next));
     this.entering = { spaceId, mapKey: next, x: gate?.x, y: gate?.y };
     const swarm = outbreakOn(X, dayOf(now));
@@ -2132,7 +2134,7 @@ export default class World {
     }
     if (this.duel?.won && rival?.story?.id === this.duel.id && !this.dialogue) this.startStory(rival.story, now, cx);
     if (walkTo?.exit && playerState?.mode === "idle" && playerState.x === walkTo.x && playerState.y === walkTo.y) {
-      this.crossRoad(walkTo, allSpaces, now, cx);
+      this.crossRoad(walkTo, surfSet, allSpaces, now, cx);
     }
     const fight = walkTo?.fight && now < walkTo.fight.until ? walkTo.fight : null;
     this.strollUntil = Infinity;

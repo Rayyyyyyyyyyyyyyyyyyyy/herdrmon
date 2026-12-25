@@ -595,10 +595,10 @@ export function nearestWalkable(map, x, y, blocked = new Set()) {
   return best;
 }
 
-/** Walkable tiles on the edge of the map, where a link of the edition can lead to another one. */
+/** Tiles of land and water on the edge of the map, where a link of the edition can lead to another one. */
 export const roadExits = (map) => {
   const [ox, oy, w, h] = map.town;
-  return map.walk.flatMap(([x, y]) => {
+  return [...map.walk, ...(map.surf ?? [])].flatMap(([x, y]) => {
     const side = x === ox ? "left" : x === ox + w - 1 ? "right" : y === oy ? "up" : y === oy + h - 1 ? "down" : null;
     return side ? [{ x, y, side }] : [];
   });

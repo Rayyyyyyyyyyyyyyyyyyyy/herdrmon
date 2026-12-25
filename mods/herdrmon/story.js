@@ -24,7 +24,7 @@ export const STORY = Object.freeze([
     text: "千里：四枚徽章……你真的做到了。\n約好的事，爸爸不會賴帳。來橙華道館吧。\n先說好，站上場我就是館主，不會手下留情。" },
   { id: "6", chapter: "第 6 章", after: "norman", where: "route119", look: "aqua_member_f", name: "阿泉",
     text: "阿泉：啊哈哈哈！敢管海洋隊的閒事，你是膽子大，還是什麼都不懂？\n……強得真討人厭！熔岩隊已經夠煩了，現在又多了你。\n算了，我們真正要找的東西不在天氣研究所。撤！" },
-  { id: "7-1", chapter: "第 7 章", after: "winona", where: "route121", look: "archie", name: "水梧桐", place: "mt_pyre",
+  { id: "7-1", chapter: "第 7 章", after: "winona", where: "route122", look: "archie", name: "水梧桐", place: "mt_pyre",
     text: "水梧桐：熔岩隊搶先了一步，不過送神山的朱紅色寶珠，現在是我的了！\n呼呼呼……離我們的理想只差最後一步。全體，出發！" },
   { id: "7-2", chapter: "第 7 章", after: "winona", where: "route112", look: "maxie", name: "赤焰松",
     text: "赤焰松：固拉多，看看這顆靛藍色寶珠！醒過來吧！\n……怎麼回事？固拉多，你要去哪裡！\n是你搞的鬼嗎？哼，這座基地也不必留了，我要去追固拉多！" },

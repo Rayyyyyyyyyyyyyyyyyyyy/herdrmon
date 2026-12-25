@@ -1294,7 +1294,7 @@ test("three events are told where they happen: the road darkens, the two stand f
     f.render(world, 20000 + 2 * FADE);
     assert.equal(f.dark(), 0);
     assert.equal(f.tick(FILM_MS, 21000), 0, "nothing goes on in the background");
-    assert.notEqual(f.id("hm-rival").props.tooltip, undefined, "the story goes on");
+    assert.equal(f.has("hm-rival"), event.where !== "route122", "the story goes on, or a trainer stands there; none on a water route");
   }
 });
 

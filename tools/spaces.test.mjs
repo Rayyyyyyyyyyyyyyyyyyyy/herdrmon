@@ -3850,6 +3850,8 @@ test("the maps are joined as in the game: every one can be reached, and each way
   assert.deepEqual([beside("petalburg_woods"), beside("rustboro")], [["route104", "route104_north"], ["route104_north", "route116"]]);
   assert.equal(STORY.find(({ id }) => id === "1").where, "petalburg_woods");
   assert.deepEqual([beside("granite_cave"), beside("granite_cave_steven")], [["granite_cave_steven", "route106"], ["granite_cave"]]);
+  assert.deepEqual([beside("route122"), beside("route123")], [["route121", "route123"], ["route118", "route122"]]);
+  assert.equal(STORY.find(({ id }) => id === "7-1").where, "route122", "at the foot of Mt. Pyre");
   assert.equal(STORY.find(({ id }) => id === "2").where, "granite_cave_steven", "where Steven looks for stones");
   assert.equal(STORY.find(({ id }) => id === "6").where, "route119", "near the Weather Institute");
   for (const [key, exits] of Object.entries(next)) {
@@ -3874,11 +3876,11 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = [101, 102, 103, 104, "104_north", 110, 111, 112, 113, 116, 118, 119, 120, 121].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109].map((n) => `route${n}`);
+  const roads = [101, 102, 103, 104, "104_north", 110, 111, 112, 113, 116, 118, 119, 120, 121, 123].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109, 122].map((n) => `route${n}`);
   const caves = ["granite_cave", "granite_cave_steven"], stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
-  // Every town has its own road, and the field shows it once it is baked. Routes 111 and 119 and the north of Route 104 belong to none.
+  // Every town has its own road, and the field shows it once it is baked. Routes 111, 119 and 123 and the north of Route 104 belong to none.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
-  assert.deepEqual([...towns.map((town) => town.route), "route111", "route119", "route104_north"].sort(), [...roads, "route117"].sort());
+  assert.deepEqual([...towns.map((town) => town.route), "route111", "route119", "route123", "route104_north"].sort(), [...roads, "route117"].sort());
   const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" }, route101: { id: "walked" } } }, oldale = towns.find(({ key }) => key === "oldale");
   assert.deepEqual(fieldMapOf({ towns, locations, links, art }, oldale), { key: "route103", name: "103 號道路", map: art.locations.route103 });
   assert.equal(fieldMapOf({ towns, locations, links, art }, oldale, "route101").map, art.locations.route101);

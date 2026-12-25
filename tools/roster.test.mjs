@@ -419,7 +419,7 @@ test("a resting Pokémon's battle on a stroll pays once per five minutes, and ne
   assert.ok(R.battleOnStroll({ ...own, duty: {} }, id, pool, env(START)), "one without a session meets them too");
 });
 
-const ROADS = Object.keys(ROAD_WILD), SEAS = [105, 106, 107, 108, 109].map((n) => `route${n}`);
+const ROADS = Object.keys(ROAD_WILD), SEAS = [105, 106, 107, 108, 109, 122].map((n) => `route${n}`);
 const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries([...ROADS, ...SEAS].map((key) => [key, { key }])) } };
 const DAY = S.dayOf(new Date(2026, 11, 24, 15).getTime());
 /** A day without a swarm on `road`. */
@@ -430,7 +430,8 @@ test("each road has its own Pokémon, and together with swarms, evolution, eggs 
   const reach = new Set(Object.values(homes).flatMap((pool) => [...pool]));
   assert.deepEqual(emerald.wild.filter((species) => !reach.has(species)), []);
   assert.deepEqual(ROADS.flatMap((road) => ROADS.filter((other) => road !== other && [...homes[road]].every((species) => homes[other].has(species))).map((other) => `${road} in ${other}`)),
-    ["granite_cave in route116", "granite_cave_steven in route116", "route104_north in route104"], "but for the cave's, who are guests on Route 116, and the two parts of Route 104");
+    ["granite_cave in route116", "granite_cave_steven in route116", "route104_north in route104", "route123 in route121"],
+    "but for the cave's, who are guests on Route 116, the two parts of Route 104, and Route 123, which has those of Route 121 in the game");
   const grow = (set) => { for (const species of set) {
     for (const [, , to] of GROWTH[species].evo ?? []) set.add(to);
     if (!GROWTH[species].groups.includes("no_eggs_discovered")) set.add(G.babyOf(species));

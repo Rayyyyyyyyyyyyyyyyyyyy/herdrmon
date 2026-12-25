@@ -71,6 +71,9 @@ export default {
     [["fortree", "right"], ["route120", "up"]], // the start of Route 120 is left out
     [["route120", "right"], ["route121", "left"]],
     [["route121", "right"], ["pacifidlog", "left"]], // by boat
+    [["route121", "down"], ["route122", "up"]],
+    [["route122", "down"], ["route123", "up"]],
+    [["route123", "left", [3, 6]], ["route118", "right"]], // the west of Route 123 is left out
   ],
 
   // Activity and interaction locations. These are independent of stable space→town assignment.
@@ -94,7 +97,8 @@ export default {
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", shores: true },
     { key: "route119", name: "119 號道路", layout: "LAYOUT_ROUTE119", crop: [0, 0, 40, 80] },
     { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [0, 38, 40, 30] },
-    { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
+    { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121" },
+    { key: "route123", name: "123 號道路", layout: "LAYOUT_ROUTE123", crop: [76, 0, 64, 20] },
     // Water routes: no land Pokémon of their own, so no trainers or swarms either.
     { key: "route105", name: "105 號水路", layout: "LAYOUT_ROUTE105" },
     { key: "route106", name: "106 號水路", layout: "LAYOUT_ROUTE106" },
@@ -102,6 +106,8 @@ export default {
     // Its only land is the way up to the Abandoned Ship: shallow water (23) and stairs (27).
     { key: "route108", name: "108 號水路", layout: "LAYOUT_ROUTE108", walkFrom: [29, 6], walkOn: [23, 27] },
     { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109" },
+    // The foot of Mt. Pyre and, across the water, the way down to Route 123.
+    { key: "route122", name: "122 號水路", layout: "LAYOUT_ROUTE122", shores: true },
     // Between the two parts of Route 104.
     { key: "petalburg_woods", name: "橙華森林", layout: "LAYOUT_PETALBURG_WOODS" },
     // Cave floor (8). The first floor is in two pieces: this is the one behind the way in.
@@ -645,7 +651,7 @@ export default {
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
       route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
-      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55 },
+      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },
   },

@@ -1990,13 +1990,13 @@ export default class World {
         const previous = this.evoAnchors.get(p.address);
         return [p.address, evolutionAnchor(p, previous, previous)];
       }));
+    const open = !scenePlan && !sceneMap && !this.demo && !checking(), exits = open ? exitsOf(X, mapKey) : [];
     const placed = scenePlan
       ? { out: {}, walkSet: new Set((town.walk ?? []).map(([x, y]) => `${x},${y}`)), entityTiles: new Set(scenePlan.entityTiles) }
       : this.demo
         ? placeCast(requestedList, town, "", { demo: true })
-        : placeCast(requestedList, town, townInfo.linked ? spaceId : "", { pinned });
+        : placeCast(requestedList, town, townInfo.linked ? spaceId : "", { pinned, exits });
     const { out: spots, walkSet, entityTiles } = placed;
-    const open = !scenePlan && !sceneMap && !this.demo && !checking(), exits = open ? exitsOf(X, mapKey) : [];
     const rival = open ? this.rivalAt(spaceId, mapKey, town, placed, exits, now) : null;
     if (rival) entityTiles.add(keyOf(rival.x, rival.y));
     const list = requestedList.filter((person) => spots[person.address]);
@@ -2136,7 +2136,7 @@ export default class World {
       : this.roamers(`${spaceId}:${mapKey}`, town, Object.values(spots), new Set([...entityTiles, ...(placed.reservedTiles ?? [])]), fight?.mon.id);
     if (!fxOn || frame) this.strollFights.clear();
     else {
-      const homes = [...Object.values(spots), ...roamers.map(({ home }) => home)], blocked = new Set([...entityTiles, ...[walkTo ?? targetSpot?.trainerSpot, ...Object.values(fight?.spots ?? {})].filter(Boolean).map(({ x, y }) => `${x},${y}`)]);
+      const homes = [...Object.values(spots), ...roamers.map(({ home }) => home)], blocked = new Set([...entityTiles, ...[walkTo ?? targetSpot?.trainerSpot, ...exits, ...Object.values(fight?.spots ?? {})].filter(Boolean).map(({ x, y }) => `${x},${y}`)]);
       for (const p of list) {
         const home = spots[p.address];
         // The Pokémon you stand beside waits with you; it strolls once you walk off.

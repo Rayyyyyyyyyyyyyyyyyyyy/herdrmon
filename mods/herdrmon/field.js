@@ -188,20 +188,22 @@ function nearbyFree(set, origin, occupied, local, maxDistance) {
   return null;
 }
 
-export function placeCast(list, map, seed = "", { demo = false, strict = false, pinned = new Map(), water = true } = {}) {
+/** Tiles for everyone in `list`; nobody gets one of `exits`, where they would shut the way out. */
+export function placeCast(list, map, seed = "", { demo = false, strict = false, pinned = new Map(), water = true, exits = [] } = {}) {
   const [ox, oy, w, h] = map.town;
   const walkSet = walkSetOf(map), surfSet = surfSetOf(map);
   const inBand = demo
     ? ([x, y]) => x >= ox + 2 && y >= oy + 12 && x < ox + w - 3 && y <= oy + 17
     : ([x, y]) => x >= ox + 1 && y >= oy + 2 && x < ox + w - 2 && y < oy + h - 1;
-  const inTown = map.walk.filter(inBand);
-  const spots = inTown.length ? inTown : map.walk;
+  const closed = new Set(exits.map(spotKey)), open = map.walk.filter(([x, y]) => !closed.has(keyOf(x, y)));
+  const inTown = open.filter(inBand);
+  const spots = inTown.length ? inTown : open;
   const shores = water && map.surf?.length && map.waterWild?.slots?.length
     ? map.surf.filter(([, , shore]) => shore === 1) : [];
   const shoreBand = shores.filter(inBand);
   const waterCands = demo && !shoreBand.length ? shores : shoreBand;
   const waterShare = waterCands.length ? Math.min(40, Math.round(100 * waterCands.length / (waterCands.length + spots.length))) : 0;
-  const occupied = new Set();
+  const occupied = new Set(closed);
   const entityTiles = new Set();
   const anchors = [];
   const out = {};

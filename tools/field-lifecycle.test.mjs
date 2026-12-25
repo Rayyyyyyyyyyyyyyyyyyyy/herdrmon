@@ -96,7 +96,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     machines: () => [{ name: "remote", layout: state.ready ? "ready" : "loading" }], setAgentOrder: noop,
     gitStore: { subscribe: noop, snapshot: noop }, subagentsStore: { subscribe: noop, talk: () => state.edges },
     sanctuaryTabShown: () => true, sanctuarySpace: () => null, syncEvolutionWake: noop,
-    cast: () => state.cast, placeCast: spots, placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
+    cast: () => state.cast, placeCast: (...args) => (state.placeCast ?? spots)(...args), placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
     demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0], other: X.towns[0] }), demoTown: () => X.towns[0],
     ROLLS_KEY: "rolls", readRolls: noop, shinyOdds: () => 0, colorway: () => ({ key: "green" }),
     normalizeDemoScene: noop, run: noop, monLabel: (species) => species, foePlate: (label) => div().id("foe-plate").child(label), pickAttack: () => null, turnAt: () => 0, redrawEachTurn: noop, playedBattle, BATTLES_KEY: "herdrmon.battles",
@@ -656,6 +656,32 @@ test("walking off the edge takes the whole space where that way leads, in at its
     quiet.render(view, 0);
     assert.equal(quiet.has("hm-map"), !!options.demo);
     assert.ok(!quiet.has("hm-exit-0"), "no way out");
+  }
+});
+
+test("nobody waits or strolls on the one tile that leads out, so that way is always open", () => {
+  const field = { ...map(), walk: Array.from({ length: 15 }, (_, i) => [4 + i % 5, 4 + Math.floor(i / 5)]) };
+  const own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), [first] = own.team;
+  for (let i = 0; i < 40; i++) {
+    const f = fieldFixture(), world = f.make("world"), ids = [first, `${i}-90`, `${i}-91`];
+    delete world.syncPlayer;
+    f.state.placeCast = Field.placeCast;
+    f.X.towns = [{ key: "town", name: "TOWN", route: "route102" }];
+    f.X.locations.push({ key: "route102", name: "ROUTE 102" });
+    f.X.art.locations.route102 = field;
+    f.X.links = [[["route102", "up", [6, 5]], ["town", "down"]]];
+    f.state.roster = { ...own, team: ids, mons: Object.fromEntries(ids.map((id) => [id, { ...own.mons[first], id }])) };
+    f.state.cast = [person("a", { status: "idle", focused: true, address: `a${i}` })];
+    f.state.focus = `a${i}`;
+    for (let at = 0; at < 12000; at += Field.STROLL_STEP_MS) {
+      f.render(world, at);
+      for (const id of ids) if (f.has(`hm-roam-${id}`)) {
+        const { left, top } = f.id(`hm-roam-${id}`).props, box = Ix.fieldSpriteBox({ x: 6, y: 5 }, { tile: 32, scale: 2, presentation: "land" });
+        assert.ok(left !== box.left || top !== box.top, `${id} at ${at}`);
+      }
+    }
+    f.id("hm-map").props.on_mouse_down({ local_position: { x: 65, y: 55 }, bounds: { width: 120, height: 120 } }, f.cx);
+    assert.deepEqual([...world.walkTo.exit], ["town", "down"], `a${i}`);
   }
 });
 

@@ -40,6 +40,7 @@ import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagent
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
 import { battleSpots, besideTiles, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, rivalTile, roamHomes, strollAt, strollFoeSpot, surfSetOf, trainerLines, travelSet, walkSetOf } from "./field.js";
 import { sfx } from "./music.js";
+import { ROAD_RATE } from "./editions/battle-data.js";
 import { ROADS_KEY, dayOf, exitsOf, fieldMapOf, gatesOf, landPool, mapAt, moveToRoad, outbreakOn, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
@@ -67,7 +68,7 @@ const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
 
-const GRASS_ODDS = 9;      // Emerald: a rate of 20 in tall grass is 1 step in 9
+const GRASS_ODDS = 9;      // Emerald: a rate of 20 on land, the usual one (ROAD_RATE), is 1 step in 9
 // shortcut: the usual rate of 4 on every water, though Petalburg and Sootopolis have 1; bake `encounter_rate` to tell them apart
 const WATER_ODDS = GRASS_ODDS * 20 / 4;
 const GRASS_BATTLE_MS = 3600;
@@ -1373,7 +1374,7 @@ export default class World {
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
     const ground = travelSet(walkSet, surfSet, { x, y }, to);
     const path = bfsPath(ground, x, y, to.x, to.y, entityTiles) ?? bfsPath(ground, x, y, to.x, to.y);
-    const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, surfSet, entityTiles, target, landPool(this.X, mapKey, dayOf(Date.now()))) : null;
+    const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, surfSet, entityTiles, target, landPool(this.X, mapKey, dayOf(Date.now())), Math.round(GRASS_ODDS * 20 / (ROAD_RATE[mapKey] ?? 20))) : null;
     if (met) to = { x: path[met.step][0], y: path[met.step][1] };
     const [px, py] = (met ? path[met.step - 1] : path?.at(-2)) ?? [x, y];
     this.sendPlayer({ spaceId, mapKey, address: target.address, ...to, met,
@@ -1625,13 +1626,13 @@ export default class World {
     });
   }
 
-  /** The first step on the way, in grass or on water, where a wild Pokémon of that terrain jumps out, or null. */
-  meetOnPath(path, town, walkSet, surfSet, entityTiles, target, grassPool) {
-    const grass = new Set(town.walk.filter(([, , g]) => g === 1).map(([x, y]) => `${x},${y}`));
+  /** The first step on the way, in grass, on deep sand or cave floor (2 in `walk`), or on water, where a wild Pokémon of that terrain jumps out, or null. */
+  meetOnPath(path, town, walkSet, surfSet, entityTiles, target, grassPool, grassOdds) {
+    const grass = new Set(town.walk.filter(([, , g]) => g).map(([x, y]) => `${x},${y}`));
     const waterPool = town.waterWild?.slots.flatMap(({ species, rate }) => Array(rate).fill(species));
     for (let step = 1; step < path.length; step++) {
       const [x, y] = path[step], wet = surfSet.has(keyOf(x, y)), pool = wet ? waterPool : grassPool;
-      if (!(wet ? pool : grass.has(keyOf(x, y))) || rand16() % (wet ? WATER_ODDS : GRASS_ODDS)) continue;
+      if (!(wet ? pool : grass.has(keyOf(x, y))) || rand16() % (wet ? WATER_ODDS : grassOdds)) continue;
       const spots = battleSpots(wet ? surfSet : walkSet, { x, y }, entityTiles, wet ? "water" : "land");
       const met = spots && wildInGrass(roster(), pool, { rand16, odds: shinyOdds(), ball: target.modelBall });
       if (met) return { ...met, spots, step };

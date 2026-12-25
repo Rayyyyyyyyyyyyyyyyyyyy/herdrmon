@@ -78,4 +78,13 @@ export const ROAD_WILD = {
   route120: ["mightyena","oddish","poochyena","marill","absol","kecleon","seedot"],
   route121: ["shuppet","poochyena","mightyena","oddish","wingull","gloom","kecleon"],
   route123: ["shuppet","poochyena","mightyena","oddish","wingull","gloom","kecleon"],
+  safari_north: ["phanpy","oddish","natu","gloom","xatu","heracross"],
+  safari_northeast: ["aipom","teddiursa","sunkern","ledyba","hoothoot","pineco","houndour","miltank"],
+  safari_northwest: ["rhyhorn","oddish","doduo","gloom","dodrio","pinsir"],
+  safari_south: ["oddish","girafarig","natu","doduo","wobbuffet","gloom","pikachu"],
+  safari_southeast: ["sunkern","mareep","aipom","spinarak","hoothoot","snubbull","stantler","gligar"],
+  safari_southwest: ["oddish","girafarig","natu","doduo","wobbuffet","gloom","pikachu"],
 };
+
+// How often they come: 20 is a step in nine.
+export const ROAD_RATE = {"granite_cave":10,"granite_cave_steven":10,"petalburg_woods":20,"route101":20,"route102":20,"route103":20,"route104":20,"route104_north":20,"route110":20,"route111":10,"route112":20,"route113":20,"route114":20,"route115":20,"route116":20,"route117":20,"route118":20,"route119":15,"route120":20,"route121":20,"route123":20,"safari_north":25,"safari_northeast":25,"safari_northwest":25,"safari_south":25,"safari_southeast":25,"safari_southwest":25};

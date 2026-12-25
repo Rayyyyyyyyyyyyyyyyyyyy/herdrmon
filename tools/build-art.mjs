@@ -90,6 +90,7 @@ const save = (name, img) => { const f = join(bakeDir, name); mkdirSync(dirname(f
 // ---- towns: real maps, rendered from tilesets, metatiles and block data ----------------------
 
 const GRASS_BEHAVIORS = new Set([2, 3, 36]); // tall, long and ash grass
+const WILD_GROUND = new Set([6, 8]); // deep sand and cave floor: wild Pokémon as in grass, without the blades
 const WALK_BEHAVIORS = new Set([0, ...GRASS_BEHAVIORS, 7, 10, 33, 116, 117, 118, 119, 120]);
 // Water remains non-walkable for ordinary placement. Exported ground/water terrain lets scripted
 // scenes use deliberate landmarks (including blocked rock) without weakening ordinary placement.
@@ -186,7 +187,7 @@ function bakeMap(entry, layouts, bucket) {
     if (ed.surfVariants && inside && collision === 0 && SURF_BEHAVIORS.has(b)) rawSurf.set(`${tx},${ty}`, [tx, ty]);
     if (entry.steps?.some(([x, y]) => x === mx && y === my)
       || (collision === 0 && (WALK_BEHAVIORS.has(b) || entry.walkOn?.includes(b)) && !(ltype === 0 && hasL1 && b !== 120))) {
-      rawWalk.set(`${tx},${ty}`, [tx, ty, GRASS_BEHAVIORS.has(b) ? 1 : 0]);
+      rawWalk.set(`${tx},${ty}`, [tx, ty, GRASS_BEHAVIORS.has(b) ? 1 : WILD_GROUND.has(b) ? 2 : 0]);
     }
   }
   // Keep only the largest 4-connected walkable component so isolated water/cliff pockets are unreachable.

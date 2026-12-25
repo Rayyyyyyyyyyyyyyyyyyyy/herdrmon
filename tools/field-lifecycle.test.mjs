@@ -16,6 +16,7 @@ import * as Roster from "../mods/herdrmon/roster.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as League from "../mods/herdrmon/league.js";
 import * as Story from "../mods/herdrmon/story.js";
+import { ROAD_RATE, ROAD_WILD } from "../mods/herdrmon/editions/battle-data.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import { FILM_MS } from "../mods/herdrmon/move-films.js";
 import { createOverlayTracker } from "../mods/herdrmon/overlay-toggle.js";
@@ -77,7 +78,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     subSpots: p.subs.map((_, j) => ({ x: 2 + j * 2, y: 5 })) }])), walkSet, entityTiles: new Set(), reservedTiles: new Set() });
   const globals = {
     sfx: () => {}, openOverlay, closeOverlay, registerOverlay: tracker.register, armOverlayToggle: tracker.arm, isOverlayOpen: tracker.isOpen,
-    ...Balls, ...Roster, ...League, ...Story, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
+    ROAD_RATE, ...Balls, ...Roster, ...League, ...Story, ...Field, ...Ix, ...Stage, ...Scenes, ...Evo, ...Dialogue, ...Pasture, ...PcModel,
     renderPC: () => ({ info: "", body: null }), pcKey: () => {}, D: 2, P: {}, STATE: { working: {} },
     div, image: (file) => div().child(file), txt: (value) => div().child(value), effect: (_x, _key, id) => div().id(id),
     cell: (_x, file, _w, _h, _n, col, id) => div().id(id).child(`${file}:${col}`),
@@ -545,6 +546,29 @@ test("walking through grass meets a wild Pokémon: the player stops, a free Pok�
   assert.ok(!f.has("hm-grass-mon") && f.has("hm-a-p"));
   assert.equal(f.sharedState.get("herdrmon.battles").length, 0, "and its end");
   assert.match(world.messageAt(15600).text, /要不要抓/);
+});
+
+test("deep sand and cave floor bring wild Pokémon too, as often as the game has it on that road", () => {
+  const f = fieldFixture(), world = f.make("world"), field = map(), own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 });
+  delete world.syncPlayer;
+  field.walk = field.walk.map(([x, y]) => [x, y, 2]);
+  f.X.towns = [{ key: "town", route: "route111" }];
+  f.X.links = [[["route111", "up"], ["unbaked", "down"]]];
+  f.X.locations.push({ key: "route111", name: "ROUTE 111" });
+  f.X.art.locations.route111 = field;
+  f.walk(Field.walkSetOf(field));
+  f.state.roster = own;
+  f.state.cast = [person("a", { status: "idle", focused: true })];
+  const press = (draw) => {
+    f.state.random = draw / 65536;
+    world.walkTo = null;
+    f.render(world, 0);
+    f.id("hm-map").props.on_mouse_down({ local_position: { x: 95, y: 85 }, bounds: { width: 120, height: 120 } }, f.cx);
+    return world.walkTo.met?.foe.species ?? null;
+  };
+  assert.ok(ROAD_WILD.route111.includes(press(0)));
+  assert.equal(press(9), null, "enough on a road with a rate of 20, but the desert has 10: 1 step in 18");
+  assert.ok(ROAD_WILD.route111.includes(press(18)));
 });
 
 test("surfing meets the Pokémon of that water, less often than grass meets its own, and both fight on the water", () => {

@@ -419,6 +419,8 @@ test("deep sand and land behind treetops and roofs are joined to the rest of the
   const WAYS = { // from a tile of the main land to each piece, counted from the corner of the place
     route103: [[60, 12], [58, 6], [67, 7]],
     route111: [[9, 36], [23, 37]],
+    safari_south: [[32, 34], [29, 0], [0, 20], [39, 16]],
+    safari_southwest: [[39, 20], [39, 36], [8, 0]],
     route114: [[8, 64], [16, 11], [31, 46]],
     route115: [[11, 18], [8, 6], [13, 6], [18, 14]],
     route116: [[2, 9], [17, 2], [33, 11]],
@@ -428,6 +430,17 @@ test("deep sand and land behind treetops and roofs are joined to the rest of the
   for (const [key, [[sx, sy], ...ends]] of Object.entries(WAYS)) {
     const { walk, town: [ox, oy] } = X.art.towns[key] ?? X.art.locations[key], land = new Set(walk.map(([x, y]) => `${x},${y}`));
     for (const [x, y] of ends) assert.ok(bfsPath(land, ox + sx, oy + sy, ox + x, oy + y), `${key}: ${x},${y}`);
+  }
+});
+
+test("wild Pokémon live on the desert's deep sand and the cave's floor, and every link has its way out in the art", () => {
+  const X = bakedEdition();
+  if (!X) return;
+  const kinds = (key) => new Set(X.art.locations[key].walk.map(([, , kind]) => kind));
+  assert.deepEqual([kinds("route111").has(2), kinds("granite_cave").has(2), kinds("route101").has(2)], [true, true, false]);
+  for (const end of emerald.links.flat()) {
+    const { map } = mapAt(X, end[0]), open = new Set([...map.walk, ...map.surf].map(([x, y]) => `${x},${y}`)), gates = gatesOf(X, end);
+    assert.ok(gates.length && gates.every(({ x, y }) => open.has(`${x},${y}`)), end.join(" "));
   }
 });
 

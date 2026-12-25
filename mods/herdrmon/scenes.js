@@ -139,7 +139,9 @@ export function sceneLocationFor(locations, kind, { town = null, seed = "", avai
 
 /** { [spaceId]: road or town key }: where the player walked with that space. Missing: the road beside its town. */
 export const ROADS_KEY = "herdrmon.roads";
-const roadsOf = (X) => Object.keys(ROAD_WILD).filter((key) => X.art.locations?.[key]);
+const roadsOf = (X) => Object.keys(ROAD_WILD).filter((key) => X.art.locations?.[key] && !inSafari(X, key));
+/** In the Safari Zone, where no trainers and no swarms come. */
+export const inSafari = (X, key) => !!X.locations?.find((place) => place.key === key)?.safari;
 
 /** A map in the edition's `links`: { key, name, map }. Null for any other and before it is baked. */
 export function mapAt(X, key) {

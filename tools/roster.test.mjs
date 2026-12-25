@@ -430,8 +430,8 @@ test("each road has its own Pokémon, and together with swarms, evolution, eggs 
   const reach = new Set(Object.values(homes).flatMap((pool) => [...pool]));
   assert.deepEqual(emerald.wild.filter((species) => !reach.has(species)), []);
   assert.deepEqual(ROADS.flatMap((road) => ROADS.filter((other) => road !== other && [...homes[road]].every((species) => homes[other].has(species))).map((other) => `${road} in ${other}`)),
-    ["granite_cave in route116", "granite_cave_steven in route116", "route104_north in route104", "route123 in route121"],
-    "but for the cave's, who are guests on Route 116, the two parts of Route 104, and Route 123, which has those of Route 121 in the game");
+    ["granite_cave in route116", "granite_cave_steven in route116", "route104_north in route104", "route123 in route121", "safari_south in safari_southwest", "safari_southwest in safari_south"],
+    "but for the cave's, who are guests on Route 116, the two parts of Route 104, and Route 123 and the south of the Safari Zone, which have those of the map beside them in the game");
   const grow = (set) => { for (const species of set) {
     for (const [, , to] of GROWTH[species].evo ?? []) set.add(to);
     if (!GROWTH[species].groups.includes("no_eggs_discovered")) set.add(G.babyOf(species));
@@ -446,6 +446,16 @@ test("each road has its own Pokémon, and together with swarms, evolution, eggs 
   assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "treecko")], [["113 號道路"], []]);
 });
 
+test("the Safari Zone has its own Pokémon, but no swarms and no trainers", () => {
+  const areas = ROADS.filter((key) => key.startsWith("safari_"));
+  assert.equal(areas.length, 6);
+  assert.ok(S.landPool(HOENN, "safari_southeast", DAY).includes("mareep") && S.landPool(HOENN, "safari_northeast", DAY).includes("teddiursa"));
+  for (const road of areas) {
+    assert.ok(Array.from({ length: 365 }, (_, i) => S.outbreakOn(HOENN, DAY + i).road).every((other) => other !== road));
+    assert.equal(rivalOn(HOENN, starter(), { spaceId: "s", road, now: START }), null);
+  }
+});
+
 test("a swarm fills half of one road for a local day, and every species has its turn before one returns", () => {
   const { road, species } = S.outbreakOn(HOENN, DAY), pool = S.landPool(HOENN, road, DAY);
   assert.equal(pool.filter((other) => other === species).length, pool.length / 2);
@@ -454,7 +464,7 @@ test("a swarm fills half of one road for a local day, and every species has its 
   assert.deepEqual([at(0, 0), at(23, 59), at(24, 0)], [DAY, DAY, DAY + 1]);
   const round = emerald.outbreaks.map((_, i) => S.outbreakOn(HOENN, DAY + i));
   assert.equal(new Set(round.map((day) => day.species)).size, emerald.outbreaks.length);
-  assert.equal(new Set(Array.from({ length: 365 }, (_, i) => S.outbreakOn(HOENN, DAY + i).road)).size, ROADS.length, "the road is drawn anew each day");
+  assert.equal(new Set(Array.from({ length: 365 }, (_, i) => S.outbreakOn(HOENN, DAY + i).road)).size, ROADS.filter((road) => !S.inSafari(HOENN, road)).length, "the road is drawn anew each day");
   assert.equal(S.outbreakOn({ ...HOENN, art: { locations: {} } }, DAY), null, "art without roads");
 });
 

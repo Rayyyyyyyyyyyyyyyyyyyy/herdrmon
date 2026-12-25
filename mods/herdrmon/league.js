@@ -7,7 +7,7 @@ import emerald from "./editions/emerald.js";
 import { monLabel } from "./editions/pokedex.js";
 import { LEADERS, ROAD_WILD, STORY_PARTIES } from "./editions/battle-data.js";
 import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
-import { dayOf, landPool } from "./scenes.js";
+import { dayOf, inSafari, landPool } from "./scenes.js";
 import { hash, pick } from "./shiny.js";
 import { STORY, nextStory } from "./story.js";
 
@@ -107,7 +107,7 @@ export const RIVAL_MS = 30 * 60000;
  *  roads, before a starter, and once you have battled. */
 export function rivalOn(X, roster, { spaceId, road, now }) {
   const key = `${spaceId}:${road}:${Math.floor(now / RIVAL_MS)}`;
-  if (!hasRoster(roster) || !Object.hasOwn(ROAD_WILD, road) || roster.rivals[key]) return null;
+  if (!hasRoster(roster) || !Object.hasOwn(ROAD_WILD, road) || inSafari(X, road) || roster.rivals[key]) return null;
   // Brendan and May are the player's own looks.
   return { key, road, look: pick(X.trainers.filter((name) => name !== "brendan" && name !== "may"), `look:${key}`), roll: hash(`spot:${key}`) };
 }

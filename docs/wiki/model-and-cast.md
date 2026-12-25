@@ -156,7 +156,7 @@ Pokémon belong to the player and sessions only borrow them.
   (`storyWon`) the rest, again with the speaker's name first. Nothing depends on it: Gyms open as before, and an old save starts at the prologue.
   The speakers stand on the [map](overworld-and-weather.md) `where` names. The 道館 tab says whom to look for and where, with 前往 to take the
   space there once that map is baked (`goTo()`, the swarm's button too), or whom to beat first.
-- `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `STORY_PARTIES`, `ROAD_WILD`).
+- `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `STORY_PARTIES`, `ROAD_WILD`, `ROAD_RATE`).
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which
   settles against the rolls from before the tick, so a task ending as the minute turns keeps its foe.

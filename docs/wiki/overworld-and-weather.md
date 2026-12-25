@@ -41,7 +41,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   the one tile, counted from the crop's corner. `exitsOf()` (`scenes.js`) gives a map's ways out, marked with arrows; walking onto
   one moves the whole space to the other end (`gatesOf()`). Edges without a link and links to a map that isn't baked have no arrow
   and lead nowhere. Nobody shuts one: `placeCast()` gives no one a tile in `exits`, and the party's homes and strolls keep off them. Where maps are missing the way skips them: Petalburg Woods, Rusturf Tunnel, Route 119 and the boats.
-  In a town there are no trainers or swarms, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
+  In a town there are no trainers or swarms, only the story's people, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
   and Fly entry stay the same.
 - **Wild Pokémon in the grass (`meetOnPath()`, `startGrassBattle()`):** Each grass step of such a walk has Emerald's 1 in 9
   chance of an encounter, which ends the walk there. The first party member not in the middle of a task fights
@@ -61,8 +61,9 @@ These core rules govern the overworld and are kept consistent across enhancement
   no Pokémon are drawn; on arrival `battleRival()` sends the party members not in the middle of a task and saves the result, and the grass battle's
   picture plays. A win pays 1.5× EXP and an item, a loss costs nothing, and either way they leave (`rivals`). If nobody is free they
   only say so. Off in demos, checks and scene maps.
-- **The story on the road (`storyOn()` in `story.js`, `startStory()`):** While the player has a story event to read, its speaker
-  stands there instead of a trainer, on whatever wild road the space is on. `rivalAt()`, `visitRival()` and `renderRival()` serve
+- **The story on the map (`storyOn()` in `story.js`, `startStory()`):** While the player has a story event to read, its speaker
+  stands on one map, `where`, a road or a town, as near to the game's own place as the baked maps get; the two events of the end
+  (`null`) are on any wild road. On other roads trainers stand as ever. `rivalAt()`, `visitRival()` and `renderRival()` serve
   both; the player walks right up to a speaker, and on arrival the dialogue box opens. Reading to the last page and pressing 好
   counts; closing it (a press on the ground, another space or map) doesn't, and they stay to tell it again. A speaker without a
   baked walker doesn't appear, and trainers stand there as before. See [Model & Cast](model-and-cast.md) for the events.

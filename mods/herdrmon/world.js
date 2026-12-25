@@ -1385,7 +1385,7 @@ export default class World {
     cx?.notify?.();
   }
 
-  /** Who stands on this road, the story's next speaker before any trainer, and the tile they keep; or null. */
+  /** Who stands on this map, the story's next speaker before any trainer, and the tile they keep; or null. */
   rivalAt(spaceId, mapKey, town, { entityTiles, reservedTiles }, exits, now) {
     const fight = this.walkTo?.fight;
     if (fight?.rival && now < fight.until) return fight.rival;

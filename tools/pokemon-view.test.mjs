@@ -47,7 +47,7 @@ const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).ma
 function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, ...props } = {}) {
   const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), sounds: [], town: emerald.towns[0] };
   const spaces = [{ id: "s", active: true }];
-  const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: {}, locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
+  const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: Object.fromEntries(emerald.towns.map(({ key }) => [key, {}])), locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
     ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Story, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, ABILITY_TEXT, PathBuilder, window: { paint_path: ({ points }) => div().points(points) }, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
@@ -776,14 +776,24 @@ test("throwing at everyone leaves a legendary alone; it can be tried again until
   assert.equal(f.state.own.wild.length, 0);
 });
 
-test("the 道館 tab says whom to look for on the road, or whom to beat first, until the story is over", () => {
+test("the 道館 tab says whom to look for and where, and takes the space there, or whom to beat first, until the story is over", () => {
   const f = fixture(), line = () => { const node = f.find("hm-mon-story"); return node ? textOf(node) : null; };
   f.click("hm-mon-tab-gym");
-  assert.equal(line(), "序章：小田卷博士在路上等你說話。");
+  assert.equal(line(), "序章：小田卷博士在101 號道路等你說話。");
+  f.state.town = f.X.towns.find(({ key }) => key === "fortree");
+  f.click("hm-mon-story-go");
+  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "route101" });
+  assert.ok(!f.can("hm-mon-story-go") && textOf(f.find("hm-mon-story-go")) === "已經在那裡");
   f.state.own = { ...f.state.own, story: 2 };
   assert.equal(line(), "第 2 章：要先打贏 杜娟，故事才會繼續。");
+  assert.ok(!f.find("hm-mon-story-go"), "nowhere to go yet");
   f.state.own = { ...f.state.own, gym: { badges: { roxanne: 1 }, rest: false } };
-  assert.equal(line(), "第 2 章：大吾在路上等你說話。");
+  assert.equal(line(), "第 2 章：大吾在武鬥鎮等你說話。");
+  f.click("hm-mon-story-go");
+  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "dewford" }, "a town too");
+  f.state.own = before("final-1");
+  assert.equal(line(), "終章：滿充在路上等你說話。");
+  assert.ok(!f.find("hm-mon-story-go"), "on any road");
   f.state.own = { ...f.state.own, story: Story.STORY.length };
   assert.equal(line(), null);
   const demo = fixture({ demo: true });

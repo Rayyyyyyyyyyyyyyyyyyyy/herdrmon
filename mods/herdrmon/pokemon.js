@@ -8,7 +8,7 @@ import { checking, closeOverlay, focused, props, setShared, shared, spaces } fro
 import { P, animPref, effect, front, icon, renderBallFx, txt, uiFont, uiSz } from "./kit.js";
 import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
-import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
+import { ROADS_KEY, dayOf, fieldMapOf, homesOf, mapAt, moveToRoad, outbreakOn } from "./scenes.js";
 import { monLabel } from "./editions/pokedex.js";
 import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
@@ -311,19 +311,23 @@ export default class Pokemon {
     cx.timer.after(40, tick);
   }
 
-  /** Today's swarm, and a button that takes the space you are in to its road. */
+  /** A button that takes the space you are in to a road or town. */
+  goTo(id, key) {
+    const X = this.X, all = this.live ? spaces() : [], at = this.live ? focused()?.space : null, space = all.find((s) => s.id === at) ?? all.find((s) => s.active);
+    const there = !!space && fieldMapOf(X, towns(X, all)[space.id] ?? X.towns[0], shared(ROADS_KEY)?.[space.id]).key === key;
+    return button(id, there ? "已經在那裡" : "前往", (_e, cx) => {
+      setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), all, space.id, key));
+      cx.notify();
+    }, { on: !!space && !there, active: !there });
+  }
+
+  /** Today's swarm, and the way to its road. */
   swarm() {
     const X = this.X, today = outbreakOn(X, dayOf(Date.now()));
-    if (!today) return null;
-    const all = this.live ? spaces() : [], id = this.live ? focused()?.space : null, space = all.find((s) => s.id === id) ?? all.find((s) => s.active);
-    const there = !!space && fieldMapOf(X, towns(X, all)[space.id] ?? X.towns[0], shared(ROADS_KEY)?.[space.id]).key === today.road;
-    return div().flex().items_center().gap(8).p(6).rounded(5).bg(P.seaHi).border(2).border_color(P.gold)
+    return today && div().flex().items_center().gap(8).p(6).rounded(5).bg(P.seaHi).border(2).border_color(P.gold)
       .child(icon(X, today.species, false, "hm-mon-swarm-i", 1.1))
       .child(label(`今天 ${X.locations.find(({ key }) => key === today.road).name} 有大量的 ${monLabel(today.species)} 出沒！`).flex_1().min_w(0).whitespace_normal())
-      .child(button("hm-mon-swarm", there ? "已經在那裡" : "前往", (_e, cx) => {
-        setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), all, space.id, today.road));
-        cx.notify();
-      }, { on: !!space && !there, active: !there }));
+      .child(this.goTo("hm-mon-swarm", today.road));
   }
 
   wild(own) {
@@ -602,7 +606,7 @@ export default class Pokemon {
     if (beat) return this.replay(beat);
     if (this.fight && this.fight.won == null) return this.command();
     if (this.meets) return this.meeting();
-    const next = nextLeader(own), story = this.live ? STORY[own.story] : null;
+    const next = nextLeader(own), story = this.live ? STORY[own.story] : null, told = story && nextStory(own), spot = told && mapAt(this.X, story.where);
     // Who you can battle comes first: the next one, then rematches, then the others in the League's order.
     const place = (leader) => leader === next ? 0 : isRematch(own, leader.key) ? 1 : 2;
     return div().flex().flex_col().gap(6)
@@ -610,8 +614,10 @@ export default class Pokemon {
         .children(this.fight.after ? [label(titleOf(this.fight.leader), { size: 14 }), ...spoken(this.fight.after, 13)] : [])
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
-      .when(!!story, (e) => e.child(label(`${story.chapter}：${nextStory(own) ? `${story.name}在路上等你說話。`
-        : `要先打贏 ${LEAGUE.find(({ key }) => key === story.after).name}，故事才會繼續。`}`, { size: 11, color: "#d4e8fc" }).id("hm-mon-story")))
+      .when(!!story, (e) => e.child(div().flex().items_center().gap(8)
+        .child(label(`${story.chapter}：${told ? `${story.name}在${spot?.name ?? "路上"}等你說話。`
+          : `要先打贏 ${LEAGUE.find(({ key }) => key === story.after).name}，故事才會繼續。`}`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal().id("hm-mon-story"))
+        .children(spot ? [this.goTo("hm-mon-story-go", spot.key)] : [])))
       .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {
         const i = LEAGUE.indexOf(leader), block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,

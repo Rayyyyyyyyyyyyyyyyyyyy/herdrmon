@@ -35,7 +35,7 @@ import { extractLastAgentMessage, extractShellCommandResult, formatSpeechSnippet
 import * as Dialogue from "../mods/herdrmon/dialogue.js";
 import * as Evo from "../mods/herdrmon/evolution.js";
 import { rivalOn } from "../mods/herdrmon/league.js";
-import { storyOn } from "../mods/herdrmon/story.js";
+import { STORY, storyOn } from "../mods/herdrmon/story.js";
 import { LEADERS } from "../mods/herdrmon/editions/battle-data.js";
 import * as Roster from "../mods/herdrmon/roster.js";
 import { isWaterMon, monLabel, TYPES } from "../mods/herdrmon/editions/pokedex.js";
@@ -3837,6 +3837,7 @@ test("the maps are joined as in the game: every one can be reached, and each way
   const reached = new Set(["littleroot"]);
   for (const key of reached) for (const { to } of next[key]) reached.add(to[0]);
   assert.deepEqual([...reached].sort(), [...towns, ...roads].sort());
+  assert.deepEqual(STORY.map(({ where }) => where).filter((key) => !reached.has(key)), [null, null], "the story too, but for its end on any road");
   for (const [key, exits] of Object.entries(next)) {
     assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${key} leads one way`);
     for (const to of new Set(exits.map((exit) => exit.to))) {

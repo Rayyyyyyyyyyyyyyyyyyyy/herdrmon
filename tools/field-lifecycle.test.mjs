@@ -744,18 +744,22 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
   }
 });
 
-/** A road with room, the player beside agent `a`, and pictures of everyone in the story. */
+/** The map where the story goes on, with room, the player beside agent `a`, and pictures of everyone in the story. */
 const storyRoad = (own, options) => {
-  const f = fieldFixture(options);
-  Object.assign(f.X, { towns: [{ key: "town", route: "route102" }], trainers: ["lass"] });
-  f.X.locations.push({ key: "route102", name: "ROUTE 102" });
-  f.X.art.locations.route102 = map();
+  const f = fieldFixture(options), places = [...new Set(["route102", ...Story.STORY.map(({ where }) => where).filter(Boolean)])];
+  Object.assign(f.X, { towns: [{ key: "town", name: "TOWN" }], trainers: ["lass"] });
+  for (const key of places) {
+    const road = key.startsWith("route");
+    f.X[road ? "locations" : "towns"].push({ key, name: key.toUpperCase() });
+    f.X.art[road ? "locations" : "towns"][key] = map();
+  }
   f.X.art.walkers = Object.fromEntries(Story.STORY.map(({ look }) => [look, {}]));
   f.walk(Field.walkSetOf(map()));
   f.state.roster = own;
   f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle", space: "other" })];
   const open = (at) => {
     const world = f.make("world");
+    f.X.towns[0].route = Story.nextStory(f.state.roster)?.where ?? "route102";
     delete world.syncPlayer;
     delete world.syncDialogue;
     f.render(world, at);
@@ -805,12 +809,13 @@ test("the whole story is read on the road in order, in a narrow and a usual view
     let at = 0;
     for (const { id, name, text } of Story.STORY) {
       at += 20000;
-      let world = f.open(at);
-      while (f.id("hm-rival").props.tooltip === "路上的訓練家 · 點一下對戰") {
+      while (!Story.nextStory(f.state.roster)) {
+        f.open(at);
+        assert.equal(f.id("hm-rival").props.tooltip, "路上的訓練家 · 點一下對戰", "a trainer, until the next Badge");
         const { gym } = f.state.roster, next = League.nextLeader(f.state.roster);
         f.state.roster = { ...f.state.roster, gym: { ...gym, badges: { ...gym.badges, [next.key]: 1 } } };
-        f.render(world, at);
       }
+      const world = f.open(at);
       world.size = size;
       assert.equal(f.id("hm-rival").props.tooltip, `${name} · 點一下說話`);
       assert.ok(!f.has("hm-dialogue"), "nobody speaks first");
@@ -873,6 +878,8 @@ test("a story talk never takes the keyboard, only counts when read to the end, a
   ok.props.on_click(null, f.cx);
   f.render(world, 59900);
   assert.deepEqual([f.state.roster.story, f.state.roster.items.revive], [1, 1], "on top of what was saved meanwhile");
+  assert.equal(f.id("hm-rival").props.tooltip, "路上的訓練家 · 點一下對戰", "the next one waits elsewhere");
+  f.open(70000);
   assert.equal(f.id("hm-rival").props.tooltip, "海洋隊手下 · 點一下說話");
   assert.equal(f.state.keyboard, undefined);
 });
@@ -937,17 +944,34 @@ test("a window that is already open makes room for the battle, and a World that 
   assert.equal(f.tick(WATCH_MS, 9400), 0);
 });
 
-test("nobody from the story stands in a demo, a check, off the roads or before a starter, and missing art leaves the trainers", () => {
+test("nobody from the story stands in a demo, a check or before a starter, and missing art leaves the trainers", () => {
   const seen = (f) => { f.open(0); return f.id("hm-rival")?.props.tooltip; };
   assert.match(seen(storyRoad(newGame())), /小田卷博士/);
   assert.equal(seen(storyRoad(Roster.readRoster(null))), undefined);
   for (const options of [{ demo: true }, { check: true }]) assert.equal(seen(storyRoad(newGame(), options)), undefined);
-  const town = storyRoad(newGame());
-  town.X.towns = [{ key: "town" }];
-  assert.equal(seen(town), undefined);
   const old = storyRoad(newGame());
   delete old.X.art.walkers.prof_birch;
   assert.equal(seen(old), "路上的訓練家 · 點一下對戰");
+});
+
+test("the story's people stand in their one place, a town too, and after a won battle go on once you are back there", () => {
+  const f = atBattle("3-2"), { world } = f, wally = "滿充 · 點一下說話", go = (key, at) => {
+    f.sharedState.set(Scenes.ROADS_KEY, { s: key });
+    f.render(world, at);
+    return f.id("hm-rival")?.props.tooltip;
+  };
+  assert.equal(go("mauville", 9050), wally);
+  f.id("hm-dialogue-choice-battle").props.on_click(null, f.cx);
+  const [{ id }] = f.state.windows, own = f.state.roster;
+  f.state.roster = League.settleChallenge(own, "3-2", { ...League.startChallenge(own, "3-2"), won: true }, { at: 9100, hour: 12, rand16: () => 7 }).roster;
+  assert.equal(go("slateport", 9200), undefined, "in another town nobody");
+  assert.equal(go("route102", 9300), "路上的訓練家 · 點一下對戰", "on a road a trainer, as ever");
+  f.closeOverlay(id);
+  f.tick(WATCH_MS, 9500);
+  f.render(world, 9500);
+  assert.ok(!f.has("hm-dialogue"), "not on another map");
+  assert.equal(go("mauville", 9700), wally);
+  assert.match(textOf(f.id("hm-dialogue-box")), /^滿充：……輸了。/);
 });
 
 /** The road just after event 8-2 was read to its end, at 10000. The film shows picture 0 twice, then 1, 2 and so on. */

@@ -609,6 +609,7 @@ test("the grass and strolls bring the Pokémon of the road you are on", () => {
   field.walk = field.walk.map(([x, y]) => [x, y, 1]);
   f.X.wild = ["mewtwo"];
   f.X.towns = [{ key: "town", route: "route112" }];
+  f.X.links = [[["route112", "up"], ["unbaked", "down"]]];
   f.X.locations.push({ key: "route112", name: "ROUTE 112" });
   f.X.art.locations.route112 = field;
   f.walk(Field.walkSetOf(field));
@@ -839,7 +840,7 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
 /** The map where the story goes on, with room, the player beside agent `a`, and pictures of everyone in the story. */
 const storyRoad = (own, options) => {
   const f = fieldFixture(options), places = [...new Set(["route102", ...Story.STORY.map(({ where }) => where).filter(Boolean)])];
-  Object.assign(f.X, { towns: [{ key: "town", name: "TOWN" }], trainers: ["lass"] });
+  Object.assign(f.X, { towns: [{ key: "town", name: "TOWN" }], trainers: ["lass"], links: places.map((key) => [[key, "up"], ["unbaked", "down"]]) });
   for (const key of places) {
     const road = key.startsWith("route");
     f.X[road ? "locations" : "towns"].push({ key, name: key.toUpperCase() });

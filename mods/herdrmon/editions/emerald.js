@@ -33,7 +33,7 @@ export default {
   ],
 
   // Which maps lead to which, both ways, as in the game: [map, side of it, tile?] at each end. Without a tile it is all the
-  // ground on that side; a tile is counted from the corner of the `crop`, like `scene.anchors`.
+  // land and water on that side; a tile is counted from the corner of the `crop`, like `scene.anchors`.
   links: [
     [["littleroot", "up"], ["route101", "down"]],
     [["route101", "up"], ["oldale", "down"]],
@@ -48,7 +48,9 @@ export default {
     [["route117", "right"], ["mauville", "left"]],
     [["mauville", "down"], ["route110", "up"]],
     [["route110", "down", [9, 41]], ["slateport", "up", [18, 9]]], // the rest of Route 110 is left out
-    [["route104", "left", [17, 13]], ["dewford", "up"]], // by boat
+    [["route104", "down"], ["route105", "up"]],
+    [["route105", "down"], ["route106", "up"]],
+    [["route106", "down"], ["dewford", "up"]],
     [["dewford", "right"], ["slateport", "right", [28, 13]]], // by boat
     [["mauville", "up"], ["route111", "down"]],
     [["route111", "left", [0, 68]], ["route112", "right"]],
@@ -80,6 +82,9 @@ export default {
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [25, 0, 55, 20] },
     { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [0, 38, 40, 30] },
     { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
+    // Water routes: no land Pokémon of their own, so no trainers or swarms either.
+    { key: "route105", name: "105 號水路", layout: "LAYOUT_ROUTE105" },
+    { key: "route106", name: "106 號水路", layout: "LAYOUT_ROUTE106" },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -617,7 +622,7 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route101: 12, route102: 12, route103: 12, route104: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
+      route101: 12, route102: 12, route103: 12, route104: 22, route105: 22, route106: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
       route117: 38, route118: 53, route120: 55, route121: 55 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },

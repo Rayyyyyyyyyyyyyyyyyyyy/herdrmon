@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as G from "../mods/herdrmon/growth.js";
-import { LEAGUE } from "../mods/herdrmon/league.js";
+import { ROAD_WILD } from "../mods/herdrmon/editions/battle-data.js";
+import { LEAGUE, rivalOn } from "../mods/herdrmon/league.js";
 import * as R from "../mods/herdrmon/roster.js";
 import * as Story from "../mods/herdrmon/story.js";
 import { readFileSync } from "node:fs";
@@ -418,8 +419,8 @@ test("a resting Pokémon's battle on a stroll pays once per five minutes, and ne
   assert.ok(R.battleOnStroll({ ...own, duty: {} }, id, pool, env(START)), "one without a session meets them too");
 });
 
-const ROADS = emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route"));
-const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries(ROADS.map((key) => [key, { key }])) } };
+const ROADS = Object.keys(ROAD_WILD), SEAS = ["route105", "route106"];
+const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries([...ROADS, ...SEAS].map((key) => [key, { key }])) } };
 const DAY = S.dayOf(new Date(2026, 11, 24, 15).getTime());
 /** A day without a swarm on `road`. */
 const quietDay = (road) => { let day = DAY; while (S.outbreakOn(HOENN, day).road === road) day++; return day; };
@@ -453,6 +454,15 @@ test("a swarm fills half of one road for a local day, and every species has its 
   assert.equal(new Set(round.map((day) => day.species)).size, emerald.outbreaks.length);
   assert.equal(new Set(round.map((day) => day.road)).size, ROADS.length);
   assert.equal(S.outbreakOn({ ...HOENN, art: { locations: {} } }, DAY), null, "art without roads");
+});
+
+test("a water route can be walked to, but has no trainers and no swarms, and its land has everyone", () => {
+  for (const key of SEAS) {
+    assert.equal(S.mapAt(HOENN, key).map, HOENN.art.locations[key]);
+    assert.equal(S.landPool(HOENN, key, DAY), emerald.wild);
+    assert.equal(rivalOn(HOENN, starter(), { spaceId: "s", road: key, now: START }), null);
+    assert.ok(emerald.outbreaks.every((_, i) => S.outbreakOn(HOENN, DAY + i).road !== key));
+  }
 });
 
 test("the PC sorts and filters, newest first by default, and an egg keeps its secret", () => {

@@ -141,10 +141,10 @@ export function sceneLocationFor(locations, kind, { town = null, seed = "", avai
 export const ROADS_KEY = "herdrmon.roads";
 const roadsOf = (X) => Object.keys(ROAD_WILD).filter((key) => X.art.locations?.[key]);
 
-/** A road or town: { key, name, map }. Null for any other map and before it is baked. */
+/** A map in the edition's `links`: { key, name, map }. Null for any other and before it is baked. */
 export function mapAt(X, key) {
-  const road = Object.hasOwn(ROAD_WILD, key ?? ""), info = (road ? X.locations : X.towns)?.find((place) => place.key === key);
-  const map = info && (road ? X.art.locations : X.art.towns)?.[key];
+  if (!X.links?.some((ends) => ends.some(([name]) => name === key))) return null;
+  const info = [...X.towns, ...X.locations].find((place) => place.key === key), map = X.art.towns?.[key] ?? X.art.locations?.[key];
   return map ? { key, name: info.name, map } : null;
 }
 

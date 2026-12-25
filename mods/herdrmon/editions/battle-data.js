@@ -57,6 +57,8 @@ export const STORY_PARTIES = [
 
 // The land Pokémon of each road, most common first.
 export const ROAD_WILD = {
+  granite_cave: ["makuhita","zubat","abra","geodude"],
+  granite_cave_steven: ["makuhita","zubat","abra","aron"],
   petalburg_woods: ["poochyena","wurmple","shroomish","silcoon","cascoon","taillow","slakoth"],
   route101: ["wurmple","poochyena","zigzagoon"],
   route102: ["poochyena","wurmple","lotad","zigzagoon","ralts","seedot"],

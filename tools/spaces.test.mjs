@@ -2475,12 +2475,12 @@ function barSkyFixture({ demo = false, check = false, capture = false } = {}) {
   const Bar = roleWithStubs("bar", {
     Date: { now: () => state.now },
     checking: () => check, focused: () => ({ space: "s1", terminal: "t1" }), spaces: () => all,
-    cast, weather, resolveWorldView, resolveWorldWeather,
+    cast, weather, resolveWorldView, resolveWorldWeather, fieldMapOf, ROADS_KEY: SceneRoads.ROADS_KEY, towns: () => ({}), panes: () => [],
     blockShown: (id) => state[id], window: () => ({ visible: state.window }),
     shared: (key) => store.get(key),
     setShared: (key, value) => { store.set(key, JSON.parse(JSON.stringify(value))); writes.push(key); },
     readRolls, mergeRolls, ROLLS_KEY, spaceKeyOf,
-    gitStore: { subscribe() {} }, subagentsStore: { subscribe() {}, talk: () => [] }, syncAgentPolicy() {}, emu: { EMU_KEY: "herdrmon.emu" },
+    gitStore: { subscribe() {}, snapshot() {} }, subagentsStore: { subscribe() {}, talk: () => [] }, syncAgentPolicy() {}, emu: { EMU_KEY: "herdrmon.emu" },
     toggleOverlay: (_role, make) => overlays.push(make()),
     createRng: () => ({
       next16: () => { draws.push("gap"); return 0x8000; },
@@ -2491,7 +2491,8 @@ function barSkyFixture({ demo = false, check = false, capture = false } = {}) {
   const cx = { timer: { after: (ms) => timers.push(ms), every: (ms) => timers.push(ms) },
     spawn: (fn) => spawns.push(fn) };
   const bar = new Bar();
-  bar.init({ demo, demoCapture: capture }, { key: "emerald", locations: [{ key: "gym", interior: true }] }, cx);
+  bar.init({ demo, demoCapture: capture }, { key: "emerald", towns: [{ key: "town" }], locations: [{ key: "gym", interior: true }, { key: "cave", interior: true }],
+    links: [[["town", "up"], ["cave", "down"]]], art: { towns: { town: {} }, locations: { cave: {} } } }, cx);
   return { bar, cx, store, state, writes, draws, timers, spawns, overlays,
     tick: (now = state.now) => { state.now = now; bar.skyTick(cast(), now, all); },
     manual: () => bar.command("rayquaza", cx) };
@@ -2503,6 +2504,7 @@ test("Bar gates manual and random flyovers before spending either RNG draw", () 
     ["hidden window", () => { state.window = false; }, () => { state.window = true; }],
     ["Max panes", () => { state.world = false; }, () => { state.world = true; }],
     ["interior", () => { state.scene = "gym"; }, () => { state.scene = "town"; }],
+    ["cave", () => store.set(SceneRoads.ROADS_KEY, { s1: "cave" }), () => store.delete(SceneRoads.ROADS_KEY)],
     ["scene with no ordinary weather", () => { state.scene = "legends"; }, () => { state.scene = "town"; }],
     ["active demo token", () => store.set(SOOTOPOLIS_DEMO_KEY, { action: "play", token: "new" }),
       () => store.set(SOOTOPOLIS_DEMO_KEY, { action: "play", token: "pre-reload" })],
@@ -3834,7 +3836,7 @@ test("canonical and legacy layouts expose the hidden utility stack and matching 
 test("the maps are joined as in the game: every one can be reached, and each way leads back", () => {
   // Every map all ground and as large as the largest, so that each end has its tiles.
   const walk = Array.from({ length: 84 * 140 }, (_, i) => [i % 84 + 2, Math.floor(i / 84) + 3]), map = { town: [2, 3, 84, 140], walk };
-  const roads = emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route") || key === "petalburg_woods"), towns = emerald.towns.map(({ key }) => key);
+  const roads = emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route") || key.startsWith("granite_cave") || key === "petalburg_woods"), towns = emerald.towns.map(({ key }) => key);
   const all = (keys) => Object.fromEntries(keys.map((key) => [key, map]));
   const X = { ...emerald, art: { towns: all(towns), locations: all(roads) } };
   const next = Object.fromEntries([...towns, ...roads].map((key) => [key, SceneRoads.exitsOf(X, key)]));
@@ -3847,6 +3849,8 @@ test("the maps are joined as in the game: every one can be reached, and each way
   assert.ok(!beside("route118").includes("fortree"), "only by Route 119");
   assert.deepEqual([beside("petalburg_woods"), beside("rustboro")], [["route104", "route104_north"], ["route104_north", "route116"]]);
   assert.equal(STORY.find(({ id }) => id === "1").where, "petalburg_woods");
+  assert.deepEqual([beside("granite_cave"), beside("granite_cave_steven")], [["granite_cave_steven", "route106"], ["granite_cave"]]);
+  assert.equal(STORY.find(({ id }) => id === "2").where, "granite_cave_steven", "where Steven looks for stones");
   assert.equal(STORY.find(({ id }) => id === "6").where, "route119", "near the Weather Institute");
   for (const [key, exits] of Object.entries(next)) {
     assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${key} leads one way`);
@@ -3871,7 +3875,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
   const roads = [101, 102, 103, 104, "104_north", 110, 111, 112, 113, 116, 118, 119, 120, 121].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109].map((n) => `route${n}`);
-  const stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
+  const caves = ["granite_cave", "granite_cave_steven"], stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
   // Every town has its own road, and the field shows it once it is baked. Routes 111 and 119 and the north of Route 104 belong to none.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
   assert.deepEqual([...towns.map((town) => town.route), "route111", "route119", "route104_north"].sort(), [...roads, "route117"].sort());
@@ -3894,8 +3898,8 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
     const zones = locations.find((location) => location.key === key).scene.zones;
     assert.deepEqual(Object.keys(zones).sort(), ["focused", "neutral", "opposing", "player"], key);
   }
-  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...seas, "petalburg_woods", ...gyms, "center", "house", "lab", "mart", ...arenas, "legends", ...stages]);
-  assert.deepEqual(locations.filter((location) => location.interior).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas]);
+  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...seas, "petalburg_woods", ...caves, ...gyms, "center", "house", "lab", "mart", ...arenas, "legends", ...stages]);
+  assert.deepEqual(locations.filter((location) => location.interior).map((location) => location.key), [...caves, ...gyms, "center", "house", "lab", "mart", ...arenas]);
   assert.deepEqual(locations.filter((location) => location.compact).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
   // Every town with a leader owns its Gym, and that Gym's leader is the town's.
   for (const town of runtime.default.towns.filter((t) => t.leader)) {

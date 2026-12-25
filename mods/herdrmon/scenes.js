@@ -145,7 +145,7 @@ const roadsOf = (X) => Object.keys(ROAD_WILD).filter((key) => X.art.locations?.[
 export function mapAt(X, key) {
   if (!X.links?.some((ends) => ends.some(([name]) => name === key))) return null;
   const info = [...X.towns, ...X.locations].find((place) => place.key === key), map = X.art.towns?.[key] ?? X.art.locations?.[key];
-  return map ? { key, name: info.name, map } : null;
+  return map ? { key, name: info.name, map, ...(info.interior && { interior: true }) } : null;
 }
 
 /** The map a space's field shows: the road or town it walked to, else the wild road beside its town, or the
@@ -228,11 +228,11 @@ export function resolveWorldView({ regionCast = [], focusedAddress = null, space
   };
 }
 
-export function resolveWorldWeather(baseWeather, { ambientSootopolis = false, frame = null, interior = false, sceneMap = false } = {}) {
+export function resolveWorldWeather(baseWeather, { ambientSootopolis = false, frame = null, interior = false } = {}) {
   if (ambientSootopolis) {
     return { kind: "clear", working: baseWeather?.working ?? 0, blocked: baseWeather?.blocked ?? 0, text: "", allowed: false };
   }
-  const allowed = !frame?.suppressWeather && (!interior || !sceneMap);
+  const allowed = !frame?.suppressWeather && !interior;
   return {
     kind: baseWeather?.kind ?? "clear",
     working: baseWeather?.working ?? 0,

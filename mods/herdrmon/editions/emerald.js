@@ -54,6 +54,8 @@ export default {
     [["route104", "down"], ["route105", "up"]],
     [["route105", "down"], ["route106", "up"]],
     [["route106", "down"], ["dewford", "up"]],
+    [["route106", "up", [48, 17]], ["granite_cave", "down", [37, 11]]],
+    [["granite_cave", "down", [17, 12]], ["granite_cave_steven", "up", [7, 4]]], // the floors below are left out
     [["dewford", "right"], ["route107", "left"]],
     [["route107", "right"], ["route108", "left"]],
     [["route108", "right"], ["route109", "left"]],
@@ -102,6 +104,9 @@ export default {
     { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109" },
     // Between the two parts of Route 104.
     { key: "petalburg_woods", name: "橙華森林", layout: "LAYOUT_PETALBURG_WOODS" },
+    // Cave floor (8). The first floor is in two pieces: this is the one behind the way in.
+    { key: "granite_cave", name: "石之洞窟", layout: "LAYOUT_GRANITE_CAVE_1F", interior: true, walkFrom: [37, 11], walkOn: [8] },
+    { key: "granite_cave_steven", name: "石之洞窟 · 深處", layout: "LAYOUT_GRANITE_CAVE_STEVENS_ROOM", interior: true, walkOn: [8] },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -639,7 +644,7 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
+      route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
       route117: 38, route118: 53, route119: 53, route120: 55, route121: 55 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },

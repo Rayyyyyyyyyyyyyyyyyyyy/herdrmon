@@ -189,9 +189,10 @@ export default class Bar {
       const focusedAddress = focused()?.terminal ?? people.find((p) => p.focused && p.space === spaceId)?.address ?? null;
       const view = resolveWorldView({ regionCast: people, focusedAddress, spaceId, flyDestination, talk: subagentsStore.talk(now), now });
       const sceneMap = view.id !== "town";
-      const interior = this.X.locations?.find((location) => location.key === view.locationKey)?.interior;
+      const { X } = this, town = towns(X, all, gitStore.snapshot(), panes())[spaceId] ?? X.towns[0];
+      const { interior } = sceneMap ? X.locations?.find((location) => location.key === view.locationKey) ?? {} : fieldMapOf(X, town, shared(ROADS_KEY)?.[spaceId]);
       const weatherAllowed = resolveWorldWeather(summary ?? weather(people), { ambientSootopolis: view.ambientSootopolis,
-        frame: view, sceneMap, interior }).allowed;
+        frame: view, interior }).allowed;
       worldEligible = !sceneMap && weatherAllowed;
     }
     return worldEligible || blockShown("sanctuary");

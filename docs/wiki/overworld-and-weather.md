@@ -15,10 +15,10 @@ These core rules govern the overworld and are kept consistent across enhancement
 
 - **The field is a wild road, not the town:** each `towns[]` entry names the road beside it (`route`, a key in
   `locations`), and `fieldMapOf()` (`scenes.js`) gives World and Bar's map sign that road until the space walks to another
-  road or into a town, or the town map when the bake has no roads. Routes 111 and 119, the north of Route 104 and Petalburg Woods belong to no town. The space keeps its town for Fly, Gyms and Sanctuary groups. Demo and check runs stay in
+  road or into a town, or the town map when the bake has no roads. Routes 111 and 119, the north of Route 104, Petalburg Woods and Granite Cave belong to no town. The space keeps its town for Fly, Gyms and Sanctuary groups. Demo and check runs stay in
   town.
 - **Each road has its own wild Pokémon:** `landPool()` (`scenes.js`) gives a road's land species from Emerald (`ROAD_WILD`)
-  for every place of `locations` in `links` that has some there, plus the guests in `X.roadGuests`, whom no road has of its own; maps without a list use `X.wild`. Tasks, grass and strolls all draw from it; wet
+  for every place of `locations` in `links` that has some there, plus the guests in `X.roadGuests`, whom few roads have of their own; maps without a list use `X.wild`. Tasks, grass and strolls all draw from it; wet
   encounters follow the road's own `waterWild`. Each day `outbreakOn()` picks one road and one of `X.outbreaks` for a swarm, which
   the 野生 tab and the message on arriving there name.
 - Shared `field.js` `placeCast(list, map, seed, { demo, strict, pinned, water, exits })` hashes addresses into the town band (`seed` uses `spaceId` for linked worktrees). `tryAgentWaterAnchor()` and `tryShellWaterAnchor()` only probe shore tiles when the map has both `surf` and `waterWild`; preference is proportional to available shore, capped at 40% for shells/non-Water agents, and doubled for Water types. Demo can explicitly choose land or water. Whoever is `focused` always gets a tile, shared if need be, so the player has someone to go to; on the islets of Routes 107 and 108 others may be left out (`overflow`). Every candidate is reachable by the deterministic probe; incomplete wet placements leave no reservations and retry before falling back to land.
@@ -43,7 +43,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   a way in both directions: `[map, side, tile?]` at either end, all the tiles of land and water on that side (`roadExits()`, `field.js`) or
   the one tile, counted from the crop's corner. `exitsOf()` (`scenes.js`) gives a map's ways out, marked with arrows; walking onto
   one moves the whole space to the other end (`gatesOf()`), in on water if the player left by water and on land if by land, where that end has both. Edges without a link and links to a map that isn't baked have no arrow
-  and lead nowhere. Nobody shuts one: `placeCast()` gives no one a tile in `exits`, and the party's homes and strolls keep off them. Where maps are missing the way skips them: Rusturf Tunnel and the boat to Pacifidlog Town. Route 119 has only its north, with the Weather Institute across the water; its way down is one tile at the end of that land.
+  and lead nowhere. Nobody shuts one: `placeCast()` gives no one a tile in `exits`, and the party's homes and strolls keep off them. Where maps are missing the way skips them: Rusturf Tunnel, the lower floors of Granite Cave and the boat to Pacifidlog Town. Route 119 has only its north, with the Weather Institute across the water; its way down is one tile at the end of that land.
   `mapAt()` knows only maps in `links`. Routes 105 to 109 are water with a few islands: they are not in `ROAD_WILD`, since
   they have no land Pokémon in the game, so no trainers or swarms come there and their land has `X.wild`.
   In a town there are no trainers or swarms, only the story's people, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
@@ -67,7 +67,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   picture plays. A win pays 1.5× EXP and an item, a loss costs nothing, and either way they leave (`rivals`). If nobody is free they
   only say so. Off in demos, checks and scene maps.
 - **The story on the map (`storyOn()` in `story.js`, `startStory()`):** While the player has a story event to read, its speaker
-  stands on one map, `where`, a road, a town or the woods, as near to the game's own place as the baked maps get; the two events of the end
+  stands on one map, `where`, a road, a town, the woods or the cave, as near to the game's own place as the baked maps get; the two events of the end
   (`null`) are on any wild road. On other roads trainers stand as ever. `rivalAt()`, `visitRival()` and `renderRival()` serve
   both; the player walks right up to a speaker, and on arrival the dialogue box opens. Reading to the last page and pressing 好
   counts; closing it (a press on the ground, another space or map) doesn't, and they stay to tell it again. A speaker without a
@@ -136,6 +136,7 @@ Computed by `weather(list)` across **all** agents in every space:
 
 - **Drought (`working >= 3`):** Amber tint + animated `groudon` in the top-right.
 - **Rain (`blocked >= 2`, takes precedence over drought):** Blue tint + falling rain drops + animated `kyogre` in the bottom-right.
+- **None in a cave:** `mapAt()` passes on a place's `interior`, and `resolveWorldWeather()` allows no weather and no flyover there.
 
 ### Rayquaza flyovers
 
@@ -143,7 +144,7 @@ Computed by `weather(list)` across **all** agents in every space:
   minutes of eligible visible time (mean 40 minutes, about 1–2 flyovers per visible hour).
   `Bar.skyTick()` pauses the countdown when no eligible surface is visible, the window is hidden,
   the emulator is running, or Sootopolis is being visited or demoed. A visible Sanctuary qualifies
-  even in Max panes; World qualifies only in an ordinary outdoor town with weather allowed.
+  even in Max panes; World qualifies only on an ordinary outdoor map with weather allowed.
 - Bar alone handles `herdrmon.rayquaza` and publishes `herdrmon.skyFlight`; manual requests
   without an eligible sky do not queue a flight. **Herdrmon ▾ → TOOLS → Rayquaza after work**
   (default Off) also triggers when the last regional working agent stops and nobody is blocked.

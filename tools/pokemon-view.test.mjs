@@ -788,9 +788,10 @@ test("the 道館 tab says whom to look for and where, and takes the space there,
   assert.equal(line(), "第 2 章：要先打贏 杜娟，故事才會繼續。");
   assert.ok(!f.find("hm-mon-story-go"), "nowhere to go yet");
   f.state.own = { ...f.state.own, gym: { badges: { roxanne: 1 }, rest: false } };
-  assert.equal(line(), "第 2 章：大吾在 武鬥鎮 等你說話。");
+  f.state.own = before("3-1");
+  assert.equal(line(), "第 3 章：水梧桐在 凱那市 等你說話。");
   f.click("hm-mon-story-go");
-  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "dewford" }, "a town too");
+  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "slateport" }, "a town too");
   f.state.own = before("final-1");
   assert.equal(line(), "終章：滿充在路上等你說話。");
   assert.ok(!f.find("hm-mon-story-go"), "on any road");

@@ -96,7 +96,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     machines: () => [{ name: "remote", layout: state.ready ? "ready" : "loading" }], setAgentOrder: noop,
     gitStore: { subscribe: noop, snapshot: noop }, subagentsStore: { subscribe: noop, talk: () => state.edges },
     sanctuaryTabShown: () => true, sanctuarySpace: () => null, syncEvolutionWake: noop,
-    cast: () => state.cast, placeCast: (...args) => (state.placeCast ?? spots)(...args), placePastures: (people) => [spots(people)], weather: () => ({ kind: "clear" }),
+    cast: () => state.cast, placeCast: (...args) => (state.placeCast ?? spots)(...args), placePastures: (people) => [spots(people)], weather: () => ({ kind: state.weather ?? "clear" }),
     demoSpaces: () => ({ all: [] }), towns: () => ({ s: X.towns[0], other: X.towns[0] }), demoTown: () => X.towns[0],
     ROLLS_KEY: "rolls", readRolls: noop, shinyOdds: () => 0, colorway: () => ({ key: "green" }),
     normalizeDemoScene: noop, run: noop, monLabel: (species) => species, foePlate: (label) => div().id("foe-plate").child(label), pickAttack: () => null, turnAt: () => 0, redrawEachTurn: noop, playedBattle, BATTLES_KEY: "herdrmon.battles",
@@ -862,6 +862,22 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
     quiet.render(view, 0);
     assert.ok(!quiet.has("hm-rival"));
   }
+});
+
+test("no weather shows inside a cave", () => {
+  const shown = (key) => {
+    const f = fieldFixture();
+    Object.assign(f.X, { links: [[["route", "up"], ["cave", "down"]]], locations: [{ key: "route", name: "R" }, { key: "cave", name: "C", interior: true }] });
+    f.X.art.locations = { route: map(), cave: map() };
+    f.sharedState.set(Scenes.ROADS_KEY, { s: key });
+    f.state.weather = "rain";
+    f.state.cast = [person("a", { focused: true })];
+    const world = f.make("world");
+    world.rain = () => [f.X.rain = {}];
+    f.render(world, 0);
+    return !!f.X.rain;
+  };
+  assert.deepEqual([shown("route"), shown("cave")], [true, false]);
 });
 
 /** The map where the story goes on, with room, the player beside agent `a`, and pictures of everyone in the story. */

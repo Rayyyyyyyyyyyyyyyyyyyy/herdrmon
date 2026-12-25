@@ -2060,7 +2060,7 @@ export default class World {
       return face && (actor.type !== "walker" || frame.id === "arena")
         ? { ...actor, face, pixelOffsetX: (actor.pixelOffsetX ?? 0) + (stagger.get(actor.person.address) ?? 0) * T } : actor;
     });
-    const worldWeather = resolveWorldWeather(w, { ambientSootopolis, frame, interior, sceneMap: !!sceneMap });
+    const worldWeather = resolveWorldWeather(w, { ambientSootopolis, frame, interior: sceneMap ? interior : field.interior });
     const weatherAllowed = worldWeather.allowed;
     this.observeSky(now, weatherAllowed && !sceneMap && nextResolved.id === "town" && !demoStage, encounters, cx);
     const overworldOnly = !blockShown("middle");

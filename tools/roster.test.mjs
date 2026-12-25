@@ -429,8 +429,8 @@ test("each road has its own Pokémon, and together with swarms, evolution, eggs 
   const homes = Object.fromEntries(ROADS.map((road) => [road, new Set(S.landPool(HOENN, road, quietDay(road)))]));
   const reach = new Set(Object.values(homes).flatMap((pool) => [...pool]));
   assert.deepEqual(emerald.wild.filter((species) => !reach.has(species)), []);
-  const layout = (road) => emerald.locations.find(({ key }) => key === road).layout;
-  assert.ok(ROADS.every((road) => ROADS.every((other) => layout(road) === layout(other) || [...homes[road]].some((species) => !homes[other].has(species)))));
+  assert.deepEqual(ROADS.flatMap((road) => ROADS.filter((other) => road !== other && [...homes[road]].every((species) => homes[other].has(species))).map((other) => `${road} in ${other}`)),
+    ["granite_cave in route116", "granite_cave_steven in route116", "route104_north in route104"], "but for the cave's, who are guests on Route 116, and the two parts of Route 104");
   const grow = (set) => { for (const species of set) {
     for (const [, , to] of GROWTH[species].evo ?? []) set.add(to);
     if (!GROWTH[species].groups.includes("no_eggs_discovered")) set.add(G.babyOf(species));

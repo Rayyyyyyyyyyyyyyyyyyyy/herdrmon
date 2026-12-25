@@ -177,12 +177,14 @@ function bakeMap(entry, layouts, bucket) {
     for (let layer = 0; layer < 2; layer++) for (let k = 0; k < 4; k++)
       drawTile(img, ts, m[layer * 4 + k], pals, tx * 16 + (k & 1) * 8, ty * 16 + (k >> 1) * 8, layer === 0);
     // Walkable ground: exclude normal-layer foreground overhangs (roofs, tree tops, signs) unless bridge (120).
+    // `steps` are tiles to walk on whatever they are, where a map has no way up from its sea.
     const b = set.behaviors[mid], ltype = set.layerTypes[mid];
     const hasL1 = ((m[4] | m[5] | m[6] | m[7]) & 0x3ff) !== 0;
     if (inside && WATER_BEHAVIORS.has(b)) water.push([tx, ty]);
     else if (inside && (collision !== 0 || !(ltype === 0 && hasL1))) ground.push([tx, ty]);
     if (ed.surfVariants && inside && collision === 0 && SURF_BEHAVIORS.has(b)) rawSurf.set(`${tx},${ty}`, [tx, ty]);
-    if (collision === 0 && (WALK_BEHAVIORS.has(b) || entry.walkOn?.includes(b)) && !(ltype === 0 && hasL1 && b !== 120)) {
+    if (entry.steps?.some(([x, y]) => x === mx && y === my)
+      || (collision === 0 && (WALK_BEHAVIORS.has(b) || entry.walkOn?.includes(b)) && !(ltype === 0 && hasL1 && b !== 120))) {
       rawWalk.set(`${tx},${ty}`, [tx, ty, GRASS_BEHAVIORS.has(b) ? 1 : 0]);
     }
   }

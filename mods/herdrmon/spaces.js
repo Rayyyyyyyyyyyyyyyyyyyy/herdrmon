@@ -1,5 +1,6 @@
 // Pure spaces, worktree grouping, git parsing, PR/Gym status and Hoenn town-map helpers.
 // Zero Herdr or GPUI imports so everything runs under `node --test`.
+import emerald from "./editions/emerald.js";
 
 export const HOENN_MAP = Object.freeze({
   cols: 16,
@@ -32,7 +33,7 @@ export const HOENN_MAP = Object.freeze({
     pacifidlog: { x: 11, y: 7 },
   },
   destinations: {
-    sootopolis: { key: "sootopolis", locationKey: "legends", x: 13, y: 5, short: "琉璃", name: "琉璃市" },
+    sootopolis: { key: "sootopolis", locationKey: "legends", x: 13, y: 5, short: "琉璃", name: emerald.locations.find(({ key }) => key === "sootopolis").name },
   },
 });
 

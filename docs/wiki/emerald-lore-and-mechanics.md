@@ -52,7 +52,7 @@ Herdrmon adapts this choreography to the partner's overworld tile: six spiraling
 
 - **Water-only wild encounters (`water_mons`):**
   - The five ordered slots use `60/30/5/4/1`: Petalburg has five Marill entries; Route 117 has four Marill slots and a 1% Goldeen slot.
-  - Dewford, Slateport, and Pacifidlog use Tentacool, Wingull, Wingull, Pelipper, Pelipper. The Sootopolis table is all Magikarp, but its crater has no passable Surf component with a dry approach in the baked field.
+  - Dewford, Slateport, and Pacifidlog use Tentacool, Wingull, Wingull, Pelipper, Pelipper. The Sootopolis table is all Magikarp, but its crater has no passable Surf component with a dry approach in the scene `legends`; the city you walk to (`sootopolis`) has the lake.
 - **Water townsfolk:** `swimmer_m` and `swimmer_f` (`graphics/object_events/pics/people/swimmer_m.png`, `swimmer_f.png`).
 - **Surfing (`surf_blob.png`):** The navy Wailmer blob has three source frames (`96×32`: down, up, left); the baker mirrors left for right without recoloring it. The rider's sit/mount frames come from the separate 6-frame Brendan/May `surfing.png`. Herdrmon gives Water-type partners a ripple without a mount.
 - Herdrmon preserves the exact encounter levels and slot order in `waterWild`, but draws only species and shininess for its cosmetic battles. The scene-native Sootopolis rider uses the scripted `water` mask independent of regular shoreline encounters.

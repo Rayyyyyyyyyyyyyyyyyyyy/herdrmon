@@ -2365,7 +2365,7 @@ export default class World {
       .children(this.renderInteractionCues(ixCues, ixDrawn))
       .when(!!this.selectedSub, (e) => e.children(this.renderSelectedSubBubble(ixDrawn, camX, camY, vw, vh, now)));
 
-    const sceneLabel = ambientSootopolis ? "琉璃市" : locationInfo?.name;
+    const sceneLabel = ambientSootopolis ? X.locations.find(({ key }) => key === "sootopolis")?.name : locationInfo?.name;
     return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .child(anim ? mapEl.transition("left", { duration: 700, easing: "ease-out" }).transition("top", { duration: 700, easing: "ease-out" }) : mapEl)

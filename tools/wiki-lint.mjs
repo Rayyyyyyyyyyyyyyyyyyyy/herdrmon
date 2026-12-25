@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Zero-dependency lint script for the Herdrmon LLM Wiki (docs/wiki/).
 //
-//   node tools/wiki-lint.mjs              check wiki structure, index coverage, and internal links
+//   node tools/wiki-lint.mjs              check wiki structure, index coverage, its table of paths, and internal links
 //   node tools/wiki-lint.mjs --diff       also warn if code changed without updating docs/wiki/
 //   node tools/wiki-lint.mjs --diff --strict   fail if --diff sees code changes without docs/wiki/ updates
 //   node tools/wiki-lint.mjs --base main  compare git diff against <ref> instead of working tree
@@ -32,6 +32,37 @@ function extractLinks(md) {
   return out;
 }
 
+const WHERE = "Where things are";
+
+/** What is wrong with the index's table of paths: `| Looking for | Path | Notes |`. */
+function lintWhere(repoRoot, index) {
+  const section = index.split(/^## /m).find((part) => part.startsWith(`${WHERE}\n`));
+  if (!section) return [`Missing "## ${WHERE}" in docs/wiki/index.md`];
+  const errors = [], listed = new Set(), clone = join(repoRoot, ".cache", "pokeemerald");
+  for (const row of section.split("\n").filter((line) => line.startsWith("|")).slice(2)) {
+    const [, topic, cell = ""] = row.split("|").map((text) => text.trim());
+    const paths = [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    if (!paths.length) errors.push(`No path for "${topic}" in docs/wiki/index.md`);
+    for (const path of paths) {
+      listed.add(path);
+      let found = true;
+      if (path.startsWith(".cache/pokeemerald/")) {
+        // The clone is sparse, so ask its commit. Git ignores it: CI and new worktrees have none.
+        if (existsSync(join(clone, ".git"))) {
+          try {
+            execFileSync("git", ["cat-file", "-e", `HEAD:${path.slice(".cache/pokeemerald/".length).replace(/\/$/, "")}`], { cwd: clone, stdio: "ignore", env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } });
+          } catch { found = false; }
+        }
+      } else if (!/^(~|\.cache|mods\/herdrmon\/(art|music))\//.test(path)) found = existsSync(join(repoRoot, path));
+      if (!found) errors.push(`"${topic}" in docs/wiki/index.md points to ${path}, which doesn't exist; correct the row`);
+    }
+  }
+  for (const file of readdirSync(join(repoRoot, "docs")).filter((name) => name.endsWith(".md"))) {
+    if (!listed.has(`docs/${file}`)) errors.push(`docs/${file} has no row under "${WHERE}" in docs/wiki/index.md; add one`);
+  }
+  return errors;
+}
+
 export function lintWiki(repoRoot = REPO) {
   const wikiDir = join(repoRoot, "docs", "wiki");
   const errors = [];
@@ -44,6 +75,7 @@ export function lintWiki(repoRoot = REPO) {
   const indexPath = join(wikiDir, "index.md");
   const logPath = join(wikiDir, "log.md");
   if (!existsSync(indexPath)) errors.push("Missing docs/wiki/index.md");
+  else errors.push(...lintWhere(repoRoot, readFileSync(indexPath, "utf8")));
   if (!existsSync(logPath)) errors.push("Missing docs/wiki/log.md");
 
   const pages = readdirSync(wikiDir)

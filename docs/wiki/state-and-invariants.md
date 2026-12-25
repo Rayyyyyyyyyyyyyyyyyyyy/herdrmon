@@ -151,7 +151,7 @@
 
 ## Verification & Release Workflow
 
-1. Everything that needs only Node: `node tools/check.mjs` runs the syntax check, all `tools/*.test.mjs`, the gallery audit, the wiki lint with `--diff --strict`, and `repeats()`, which finds mistakes made here before: place names outside the edition, a fake `div()` without `kidsOf()` (`tools/lib/fake-div.mjs`), and more asserts on source text than `SOURCE_ASSERTS`. CI runs the same command with `--base <sha>`.
+1. Everything that needs only Node: `node tools/check.mjs` runs the syntax check, all `tools/*.test.mjs`, the gallery audit, the wiki lint with `--diff --strict` (it also checks the paths under "Where things are" in the index), and `repeats()`, which finds mistakes made here before: place names outside the edition, a fake `div()` without `kidsOf()` (`tools/lib/fake-div.mjs`), and more asserts on source text than `SOURCE_ASSERTS`. CI runs the same command with `--base <sha>`.
 2. The rules and what enforces each are in [AGENTS.md](../../AGENTS.md).
 3. Emulator: format, locked tests at Rust 1.85, strict Clippy, and dependency audit.
 4. Install & runtime check: `sh tools/install.sh && herdr-app check mods/herdrmon` (add `--emulator` to build/install `herdrmon-emu`).

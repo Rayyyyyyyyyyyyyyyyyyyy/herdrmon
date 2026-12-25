@@ -194,7 +194,7 @@ function nearbyFree(set, origin, occupied, local, maxDistance) {
 
 /** Tiles for everyone in `list`; nobody gets one of `exits`, where they would shut the way out. Whoever is `focused` always
  *  gets one, shared if need be: the player goes to them. The rest may be in `overflow`. */
-export function placeCast(list, map, seed = "", { demo = false, strict = false, pinned = new Map(), water = true, exits = [] } = {}) {
+export function placeCast(list, map, seed = "", { demo = false, strict = false, pinned = new Map(), water = true, exits = [], kept = [] } = {}) {
   const [ox, oy, w, h] = map.town;
   const walkSet = walkSetOf(map), surfSet = surfSetOf(map);
   const inBand = demo
@@ -208,12 +208,12 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
   const shoreBand = shores.filter(inBand);
   const waterCands = demo && !shoreBand.length ? shores : shoreBand;
   const waterShare = waterCands.length ? Math.min(40, Math.round(100 * waterCands.length / (waterCands.length + spots.length))) : 0;
-  const occupied = new Set(closed);
+  const held = new Set(kept.map(spotKey)), occupied = new Set([...closed, ...held]);
   const entityTiles = new Set();
   const anchors = [];
   const out = {};
   const overflow = [];
-  const locks = new Map(), lockedTiles = new Set();
+  const locks = new Map(), lockedTiles = new Set(held);
   for (const person of list ?? []) {
     const spot = person.kind === "agent" ? pinned.get(person.address) : null;
     if (!spot) continue;
@@ -413,6 +413,7 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
   for (const person of sorted) {
     const identity = seed ? `${seed}:${person.address}` : person.address;
     const start = spots.length ? hash(identity) % spots.length : 0;
+    const outside = (tiles) => [spots[start], ...spots, ...open].find(([x, y]) => !tiles.has(keyOf(x, y)));
     const preferWater = waterCands.length > 0 && (demo && person.demoTerrain
       ? person.demoTerrain === "water"
       : hash(`${identity}:terrain`) % 100 < waterShare
@@ -462,8 +463,7 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
       }
       const fallback = lock ? (lock.terrain !== "water" ? [lock.x, lock.y, lock.grass ? 1 : 0] : null)
         : !chosen && !strict && (person.focused || (!preferWater && !activeEncounter)) && spots.length
-          ? (lockedTiles.has(keyOf(spots[start][0], spots[start][1]))
-            ? spots.find(([x, y]) => !lockedTiles.has(keyOf(x, y))) : spots[start]) : null;
+          ? outside(lockedTiles) : null;
       if (!chosen && fallback) {
         const spot = fallback;
         chosen = {
@@ -545,8 +545,8 @@ export function placeCast(list, map, seed = "", { demo = false, strict = false, 
         if (chosen) break;
       }
     }
-    if (!chosen && !strict && (person.focused || !preferWater) && spots.length) {
-      const spot = spots[start];
+    const spot = !chosen && !strict && (person.focused || !preferWater) && spots.length ? outside(held) : null;
+    if (spot) {
       chosen = {
         ...fieldSpot(spot[0], spot[1]), grass: spot[2] === 1,
         trainerSpot: fieldSpot(spot[0], spot[1]),
@@ -616,6 +616,16 @@ export function standingTile(map, blocked, roll, exits) {
     if (beside.length > 2 && others.every(([tx, ty]) => bfsPath(walkSet, first[0], first[1], tx, ty, here))) return { x, y };
   }
   return null;
+}
+
+/** The tiles next to someone from which the player talks to them. */
+export const besideTiles = (walkSet, { x, y }, blocked = new Set()) => [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
+  .filter((tile) => walkSet.has(spotKey(tile)) && !blocked.has(spotKey(tile)));
+
+/** `standingTile()`, best with room for a level battle: another roll finds one on nearly every road. */
+export function rivalTile(map, blocked, roll, exits) {
+  const tiles = Array.from({ length: 8 }, (_, i) => standingTile(map, blocked, roll + i * 97, exits)).filter(Boolean);
+  return tiles.find((at) => trainerLines(walkSetOf(map), at, blocked).some(({ level }) => level)) ?? tiles[0] ?? null;
 }
 
 /** Room for a battle beside the player: your Pokémon next to them, the foe one or two tiles beyond it. */

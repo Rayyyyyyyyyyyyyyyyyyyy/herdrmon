@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { playedBattle } from "../mods/herdrmon/battle.js";
 import * as Balls from "../mods/herdrmon/balls.js";
@@ -1210,6 +1210,40 @@ test("there is no cutscene without animations or its pictures, nor after any oth
   f.id("hm-dialogue-choice-ok").props.on_click(null, f.cx);
   f.render(world, 9500);
   assert.ok(!f.has("hm-film") && f.has("hm-map"));
+});
+
+test("whoever goes on with the story is there however crowded the map, on a tile of their own, and can be walked up to", () => {
+  const file = new URL("../mods/herdrmon/art/emerald/manifest.json", import.meta.url), baked = existsSync(file) && JSON.parse(readFileSync(file, "utf8"));
+  const islet = { ...map(), walk: map().walk.filter(([x, y]) => x > 3 && x < 9 && y > 4 && y < 7) };
+  const places = [["route101", 0, islet, [[["route101", "up"], ["unbaked", "down"]]]], ...Story.STORY.flatMap(({ where }, i) => {
+    const field = where && baked && (baked.locations[where] ?? baked.towns[where]);
+    return field ? [[where, i, field, emerald.links]] : [];
+  })];
+  const own = newGame(), [first] = own.team, badges = Object.fromEntries(League.LEAGUE.map(({ key }) => [key, 1]));
+  for (const [key, story, field, links] of places) for (let i = 0; i < 100; i++) {
+    const f = fieldFixture(), world = f.make("world"), ids = Array.from({ length: 6 }, (_, n) => `${i}-${n}`), town = !!baked.towns?.[key];
+    let placed;
+    f.state.placeCast = (...args) => (placed = Field.placeCast(...args));
+    Object.assign(f.X, { towns: [{ key: "town", name: "TOWN", route: key }, ...emerald.towns], locations: [...f.X.locations, ...emerald.locations], links });
+    Object.assign(f.X.art.locations, baked.locations, town ? {} : { [key]: field });
+    Object.assign(f.X.art.towns, baked.towns);
+    f.X.art.walkers = Object.fromEntries(Story.STORY.map(({ look }) => [look, {}]));
+    f.state.roster = { ...own, story, gym: { ...own.gym, badges }, team: ids, mons: Object.fromEntries(ids.map((id) => [id, { ...own.mons[first], id }])) };
+    f.state.cast = Array.from({ length: 8 }, (_, n) => person(`a${n}`, { address: `${i}:${n}`, status: n % 3 ? "idle" : "working", species: n % 2 ? "marill" : "treecko", focused: n === i % 8 }));
+    f.state.focus = `${i}:${i % 8}`;
+    delete world.syncPlayer;
+    world.person = () => div(); // only where they stand counts
+    f.render(world, 1000);
+    const label = `${key}, ${i}`, at = world.rivalSpot;
+    assert.ok(f.has("hm-rival") && at?.key.startsWith(`story:${Story.STORY[story].id}:`), label);
+    assert.ok(placed.out[f.state.focus], `${label}: the agent you are with`);
+    const others = [...Object.values(placed.out).flatMap((spot) => [spot, spot.trainerSpot, spot.battleTrainerSpot, spot.wildSpot, ...spot.subSpots].filter(Boolean)), ...world.roam.homes.values()];
+    assert.ok(others.every(({ x, y }) => x !== at.x || y !== at.y), `${label}: nobody else on that tile`);
+    const ground = new Set([...Field.walkSetOf(field), ...Field.surfSetOf(field)]), stood = new Set([...placed.entityTiles, ...[...world.roam.homes.values()].map(({ x, y }) => `${x},${y}`)]);
+    const beside = Field.besideTiles(Field.walkSetOf(field), at, stood);
+    assert.ok(beside.length, `${label}: room to talk`);
+    for (const exit of Scenes.exitsOf(f.X, key)) assert.ok(beside.some(({ x, y }) => Field.bfsPath(ground, exit.x, exit.y, x, y)), `${label}: from ${exit.x},${exit.y}`);
+  }
 });
 
 /** A story map as the bake makes it, but with ground everywhere. */

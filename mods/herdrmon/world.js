@@ -38,7 +38,7 @@ import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roamHomes, standingTile, strollAt, strollFoeSpot, surfSetOf, trainerLines, travelSet } from "./field.js";
+import { battleSpots, besideTiles, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, rivalTile, roamHomes, strollAt, strollFoeSpot, surfSetOf, trainerLines, travelSet, walkSetOf } from "./field.js";
 import { sfx } from "./music.js";
 import { ROADS_KEY, dayOf, exitsOf, fieldMapOf, gatesOf, landPool, mapAt, moveToRoad, outbreakOn, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
@@ -1388,18 +1388,27 @@ export default class World {
     cx?.notify?.();
   }
 
-  /** Who stands on this map, the story's next speaker before any trainer, and the tile they keep; or null. */
+  /** The story's next speaker on this map, who picks a tile before anyone else is placed; or null. */
+  speakerAt(spaceId, mapKey, town, pinned, exits, now) {
+    if (this.walkTo?.fight?.rival && now < this.walkTo.fight.until) return null;
+    const story = storyOn(this.X, roster(), { spaceId, road: mapKey }), taken = new Set([...pinned.values()].map(({ x, y }) => keyOf(x, y)));
+    return story && this.standAt(story, town, taken, exits);
+  }
+
+  /** The trainer on this map, where the others leave room; or null. */
   rivalAt(spaceId, mapKey, town, { entityTiles, reservedTiles }, exits, now) {
     const fight = this.walkTo?.fight;
     if (fight?.rival && now < fight.until) return fight.rival;
-    const own = roster(), rival = storyOn(this.X, own, { spaceId, road: mapKey }) ?? rivalOn(this.X, own, { spaceId, road: mapKey, now });
-    if (!rival) return null;
-    const taken = new Set([...entityTiles, ...reservedTiles]), kept = this.rivalSpot;
+    const rival = rivalOn(this.X, roster(), { spaceId, road: mapKey, now });
+    return rival && this.standAt(rival, town, new Set([...entityTiles, ...reservedTiles]), exits);
+  }
+
+  /** `rival` on the tile they keep, a new one once it is in `taken`; or null. */
+  standAt(rival, town, taken, exits) {
+    const kept = this.rivalSpot;
     if (kept?.key !== rival.key || taken.has(keyOf(kept.x, kept.y))) {
-      for (const at of [this.player, this.walkTo]) if (at) taken.add(keyOf(Math.round(at.x), Math.round(at.y)));
-      // Best a tile with room for the battle; another roll finds one on nearly every road.
-      const ground = new Set(town.walk.map(([x, y]) => keyOf(x, y))), tiles = Array.from({ length: 8 }, (_, i) => standingTile(town, taken, rival.roll + i * 97, exits)).filter(Boolean);
-      const tile = tiles.find((at) => trainerLines(ground, at, taken).some(({ level }) => level)) ?? tiles[0] ?? null;
+      const near = [this.player, this.walkTo].filter(Boolean).map((at) => keyOf(Math.round(at.x), Math.round(at.y)));
+      const tile = rivalTile(town, new Set([...taken, ...near]), rival.roll, exits) ?? (rival.story ? rivalTile(town, new Set(), rival.roll, exits) : null);
       this.rivalSpot = tile && { key: rival.key, ...tile };
     }
     return this.rivalSpot && { ...rival, x: this.rivalSpot.x, y: this.rivalSpot.y };
@@ -1409,8 +1418,7 @@ export default class World {
   visitRival(rival, { spaceId, mapKey, walkSet, surfSet, entityTiles, target }, cx) {
     if (!this.player || this.player.mode === "fly" || this.walkTo?.fight?.rival) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
-    const lines = trainerLines(walkSet, rival, entityTiles), beside = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
-      .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)));
+    const lines = trainerLines(walkSet, rival, entityTiles), beside = besideTiles(walkSet, rival, entityTiles);
     const [to] = (lines.length && !(rival.story && beside.length) ? lines : beside)
       .map((tile) => ({ tile, steps: (bfsPath(travelSet(walkSet, surfSet, { x, y }, tile), x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
       .sort((a, b) => a.steps - b.steps);
@@ -1996,13 +2004,14 @@ export default class World {
         return [p.address, evolutionAnchor(p, previous, previous)];
       }));
     const open = !scenePlan && !sceneMap && !this.demo && !checking(), exits = open ? exitsOf(X, mapKey) : [];
+    const speaker = open ? this.speakerAt(spaceId, mapKey, town, pinned, exits, now) : null;
     const placed = scenePlan
       ? { out: {}, walkSet: new Set((town.walk ?? []).map(([x, y]) => `${x},${y}`)), entityTiles: new Set(scenePlan.entityTiles) }
       : this.demo
         ? placeCast(requestedList, town, "", { demo: true })
-        : placeCast(requestedList, town, townInfo.linked ? spaceId : "", { pinned, exits });
+        : placeCast(requestedList, town, townInfo.linked ? spaceId : "", { pinned, exits, kept: speaker ? [speaker, ...besideTiles(walkSetOf(town), speaker).slice(0, 1)] : [] });
     const { out: spots, walkSet, surfSet = new Set(), entityTiles } = placed; // a scripted scene moves nobody over water
-    const rival = open ? this.rivalAt(spaceId, mapKey, town, placed, exits, now) : null;
+    const rival = speaker ?? (open ? this.rivalAt(spaceId, mapKey, town, placed, exits, now) : null);
     if (rival) entityTiles.add(keyOf(rival.x, rival.y));
     const list = requestedList.filter((person) => spots[person.address]);
     const z = Number(settings().zoom ?? 1) || 1;

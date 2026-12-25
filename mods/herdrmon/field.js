@@ -629,12 +629,12 @@ export function rivalTile(map, blocked, roll, exits) {
 }
 
 /** Room for a battle beside the player: your Pokémon next to them, the foe one or two tiles beyond it. */
-export function battleSpots(walkSet, { x, y }, blocked = new Set()) {
-  const free = (tx, ty) => walkSet.has(keyOf(tx, ty)) && !blocked.has(keyOf(tx, ty));
+export function battleSpots(tiles, { x, y }, blocked = new Set(), terrain) {
+  const free = (tx, ty) => tiles.has(keyOf(tx, ty)) && !blocked.has(keyOf(tx, ty));
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!free(x + dx, y + dy) || !free(x + 2 * dx, y + 2 * dy)) continue;
     const n = free(x + 3 * dx, y + 3 * dy) ? 3 : 2;
-    return { mon: fieldSpot(x + dx, y + dy), foe: fieldSpot(x + n * dx, y + n * dy) };
+    return { mon: fieldSpot(x + dx, y + dy, terrain), foe: fieldSpot(x + n * dx, y + n * dy, terrain) };
   }
   return null;
 }

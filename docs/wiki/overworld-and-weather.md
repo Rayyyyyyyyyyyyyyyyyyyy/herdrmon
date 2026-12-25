@@ -48,8 +48,10 @@ These core rules govern the overworld and are kept consistent across enhancement
   they have no land Pokémon in the game, so no trainers or swarms come there and their land has `X.wild`. The game has some for Route 130, but only on Mirage Island, which its everyday layout leaves out.
   In a town there are no trainers or swarms, only the story's people, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
   and Fly entry stay the same.
-- **Wild Pokémon in the grass (`meetOnPath()`, `startGrassBattle()`):** Each grass step of such a walk has Emerald's 1 in 9
-  chance of an encounter, which ends the walk there. The first party member not in the middle of a task fights
+- **Wild Pokémon in the grass and on the water (`meetOnPath()`, `startGrassBattle()`):** Each grass step of such a walk has Emerald's 1 in 9
+  chance of an encounter, which ends the walk there. A step on the water has 1 in 45 (`WATER_ODDS`): the game's usual rates are 20 and 4. Petalburg
+  and Sootopolis have 1 there, which isn't baked, so they get the same 1 in 45. Water draws from the map's `waterWild` by `rate` and never from
+  `landPool()`, so neither swarms nor guests show up there. `battleSpots()` keeps both Pokémon on the terrain of the step, or nobody comes out. The first party member not in the middle of a task fights
   (`wildInGrass()` in `roster.js`), even if it rests with a session. `battleInGrass()` saves the usual EXP and items on
   arrival, the foe always joins `wild`, and the 3.6 s battle only shows it. Eggs and Day Care don't advance.
 - **Party members without a session (`roamers()`):** `restingTeam()` (`roster.js`) gives everyone in the party but eggs and

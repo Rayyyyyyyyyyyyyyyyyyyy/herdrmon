@@ -85,7 +85,7 @@ function fieldFixture({ demo = false, check = false } = {}) {
     partnerIcon: (_x, p, _hop, id, _scale, face) => div().id(id).child(`${p.species}:${face}`),
     fieldPartner: (_x, p, _spot, face, { id }) => div().id(id).child(`${p.species}:${face}`),
     walker: (_x, sprite, face, _anim, id) => div().id(id).child(`${sprite}:${face}`), walkerSize: () => ({ w: 32, h: 48 }),
-    koStars: () => [], shouldHop: () => false, shinySparkle: () => null, swimmerKey: () => null,
+    koStars: () => [], shouldHop: () => false, pick: (list) => list[0], shinySparkle: () => null, swimmerKey: () => null,
     shortSubId: (s) => s.address, isHookSubagent: (s) => s.kind === "hook", subagentSourceLabel: () => "Hook",
     upper: (v) => String(v ?? "").toUpperCase(), clip: (s) => s, uiFont: () => "", uiSz: (n) => n, pxSz: (n) => n,
     frameT: () => 16, textWindow: (_x, _n, content) => div().child(content),
@@ -545,6 +545,61 @@ test("walking through grass meets a wild Pokémon: the player stops, a free Pok�
   assert.ok(!f.has("hm-grass-mon") && f.has("hm-a-p"));
   assert.equal(f.sharedState.get("herdrmon.battles").length, 0, "and its end");
   assert.match(world.messageAt(15600).text, /要不要抓/);
+});
+
+test("surfing meets the Pokémon of that water, less often than grass meets its own, and both fight on the water", () => {
+  const shore = (surf, waterWild) => {
+    const f = fieldFixture(), world = f.make("world"), field = map(), own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), [lead] = own.team;
+    delete world.syncPlayer;
+    const wet = ([x, y]) => surf.some(([sx, sy]) => sx === x && sy === y);
+    Object.assign(field, { surf, waterWild, walk: field.walk.filter((tile) => !wet(tile)).map(([x, y]) => [x, y, x === 4 ? 1 : 0]) });
+    f.X.art.towns.town = field;
+    f.X.wild = ["zigzagoon"];
+    f.state.placeCast = Field.placeCast;
+    f.state.roster = { ...own, mons: { [lead]: { ...own.mons[lead], foughtAt: 1e6 } }, duty: { "a:a": { mon: lead, working: false } } }; // no battle on a stroll
+    f.state.cast = [person("a", { status: "idle", focused: true, monId: lead })];
+    let now = 0;
+    f.render(world, now);
+    // The draw the walk gets each time it asks for one; 8 brings nobody out.
+    const press = (x, y, draw = 8) => {
+      f.state.random = draw / 65536;
+      f.id("hm-map").props.on_mouse_down({ local_position: { x: (x + 0.5) * 10, y: (y + 0.5) * 10 }, bounds: { width: 120, height: 120 } }, f.cx);
+      return world.walkTo.met?.foe.species;
+    };
+    return { f, world, wet, press, arrive: () => { f.render(world, now += 1); f.render(world, now += 4000); return now; } };
+  };
+  const slots = [["tentacool", 60], ["wingull", 30], ["wingull", 5], ["luvdisc", 4], ["luvdisc", 1]].map(([species, rate]) => ({ species, min: 5, max: 35, rate }));
+  const sea = map().walk.filter(([x]) => x > 4), { f, world, wet, press, arrive } = shore(sea, { slots });
+  press(1, 6);
+  arrive();
+  assert.equal(press(9, 6, 0), "zigzagoon", "the grass comes first on the way out");
+  press(9, 6);
+  arrive();
+  assert.ok(f.has("hm-player-surf-rider"));
+  assert.equal(press(1, 6, 9), "zigzagoon", "a draw that is enough in the grass is not on the water");
+  const count = {};
+  for (let i = 0; i < 100; i++) {
+    let n = 0;
+    Object.defineProperty(f.state, "random", { configurable: true, get: () => [0, i][n++] / 65536 || 0, set() {} });
+    const species = press(1, 6);
+    count[species] = (count[species] ?? 0) + 1;
+  }
+  assert.deepEqual(count, { tentacool: 60, wingull: 35, luvdisc: 5 });
+  delete f.state.random;
+  assert.equal(press(1, 6, 0), "tentacool");
+  const now = arrive(), { fight } = world.walkTo;
+  for (const at of [world.walkTo, fight.spots.mon, fight.spots.foe]) assert.ok(wet([at.x, at.y]));
+  assert.ok(now < fight.until && f.has("hm-player-surf-rider") && f.has("hm-grass-wild"));
+  const { left, top } = Ix.fieldSpriteBox(fight.spots.mon, { tile: 32, scale: 2, presentation: "surf" });
+  assert.deepEqual([f.id("hm-grass-mon").props.left, f.id("hm-grass-mon").props.top], [left, top], "yours rides like any other on the water");
+  assert.equal(f.state.roster.wild[0].species, "tentacool", "and the foe waits to be caught");
+
+  for (const [why, still] of [["no Pokémon live there", shore(sea)], ["no room for both on the water", shore([[6, 6], [7, 6]], { slots })]]) {
+    still.press(9, 6);
+    still.arrive();
+    assert.equal(still.press(6, 6, 0), undefined, why);
+    assert.ok(still.wet([still.world.walkTo.x, still.world.walkTo.y]));
+  }
 });
 
 test("party members without a session roam the map; opening one calls its Pokémon away and the others stay put", () => {

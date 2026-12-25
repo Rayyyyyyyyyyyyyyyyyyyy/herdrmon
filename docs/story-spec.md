@@ -136,7 +136,7 @@
      | `verdanturf` right | `route117` left | 相鄰 |
      | `route117` right | `mauville` left | 相鄰 |
      | `mauville` down | `route110` up | 相鄰 |
-     | `route110` down `[9, 41]` | `slateport` up `[18, 9]` | 相鄰，中間一段略過 |
+     | `route110` down `[9, 41]` | `slateport` up | 相鄰，中間一段略過 |
      | `route104` left `[17, 13]` | `dewford` up | 船 |
      | `dewford` right | `slateport` right `[28, 13]` | 船 |
      | `mauville` up | `route111` down | 相鄰 |

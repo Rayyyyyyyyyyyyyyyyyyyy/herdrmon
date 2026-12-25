@@ -413,12 +413,22 @@ test("a baked map is one piece of land, or with `shores` all the land its water 
   }
 });
 
-test("the woods in the north of Route 115 are one piece", () => {
+test("deep sand and land behind treetops and roofs are joined to the rest of their map", () => {
   const X = bakedEdition();
   if (!X) return;
-  const { walk, town: [ox, oy] } = X.art.locations.route115, land = new Set(walk.map(([x, y]) => `${x},${y}`));
-  // From the end of the path between the trees to the tall grass, the Berry patch and the stairs up the mountain.
-  for (const [x, y] of [[8, 6], [13, 6], [18, 14]]) assert.ok(bfsPath(land, ox + 11, oy + 18, ox + x, oy + y), `${x},${y}`);
+  const WAYS = { // from a tile of the main land to each piece, counted from the corner of the place
+    route103: [[60, 12], [58, 6], [67, 7]],
+    route111: [[9, 36], [23, 37]],
+    route114: [[8, 64], [16, 11], [31, 46]],
+    route115: [[11, 18], [8, 6], [13, 6], [18, 14]],
+    route116: [[2, 9], [17, 2], [33, 11]],
+    mossdeep: [[33, 20], [43, 31], [58, 14], [74, 21]],
+    slateport: [[18, 9], [18, 0]],
+  };
+  for (const [key, [[sx, sy], ...ends]] of Object.entries(WAYS)) {
+    const { walk, town: [ox, oy] } = X.art.towns[key] ?? X.art.locations[key], land = new Set(walk.map(([x, y]) => `${x},${y}`));
+    for (const [x, y] of ends) assert.ok(bfsPath(land, ox + sx, oy + sy, ox + x, oy + y), `${key}: ${x},${y}`);
+  }
 });
 
 test("no agent and no Pokémon of the party is put on a way out of a baked map", () => {

@@ -23,7 +23,7 @@ export default {
     { key: "petalburg", name: "橙華市", layout: "LAYOUT_PETALBURG_CITY", route: "route102", leader: "norman" },
     { key: "rustboro", name: "卡那茲市", layout: "LAYOUT_RUSTBORO_CITY", route: "route116", leader: "roxanne" },
     { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route104", leader: "brawly" },
-    { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route110" },
+    { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route110", steps: [[18, 7], [18, 8]] }, // under the arch
     { key: "mauville", name: "紫堇市", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
     { key: "verdanturf", name: "綠茵鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
     { key: "fallarbor", name: "秋葉鎮", layout: "LAYOUT_FALLARBOR_TOWN", route: "route113" },
@@ -53,7 +53,7 @@ export default {
     [["verdanturf", "right"], ["route117", "left"]],
     [["route117", "right"], ["mauville", "left"]],
     [["mauville", "down"], ["route110", "up"]],
-    [["route110", "down", [9, 41]], ["slateport", "up", [18, 9]]], // the rest of Route 110 is left out
+    [["route110", "down", [9, 41]], ["slateport", "up"]], // the rest of Route 110 is left out
     [["route104", "down"], ["route105", "up"]],
     [["route105", "down"], ["route106", "up"]],
     [["route106", "down"], ["dewford", "up"]],
@@ -100,24 +100,24 @@ export default {
   locations: [
     { key: "route117", name: "117 號道路 · 培育屋", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
     // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones, at least 40 tiles wide: the World shows about 37.
+    // `steps` pass behind treetops and roofs, which are no ground elsewhere, to land that nothing else leads to.
     // `shores` keeps the land on both sides of a road's water, where only the largest piece would stay.
     // Route 101 is only 20 wide, so it is drawn again on both sides (`repeat`); nobody walks there.
     { key: "route101", name: "101 號道路", layout: "LAYOUT_ROUTE101", repeat: true },
     { key: "route102", name: "102 號道路", layout: "LAYOUT_ROUTE102" },
-    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", shores: true },
+    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", shores: true, steps: [[62, 9], [63, 10], [64, 10], [65, 10], [66, 10], [67, 10], [68, 5]] },
     { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
     // The far side of Petalburg Woods; the bridge over the pond (43) joins its two banks.
     { key: "route104_north", name: "104 號道路 · 北側", layout: "LAYOUT_ROUTE104", crop: [0, 0, 40, 30], walkOn: [43] },
     { key: "route110", name: "110 號道路", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
     // Between Mauville City and Routes 112 and 113: no town's own road.
-    { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111" },
+    { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111", walkOn: [6] }, // deep sand (6)
     { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [0, 38, 40, 22] },
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
-    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", walkOn: [12] }, // hilltops (12)
+    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", walkOn: [12], steps: [[17, 11], [18, 11], [25, 33], [26, 33], [27, 33], [28, 33], [29, 33]] }, // hilltops (12)
     // The way up from Rustboro City and, across the water, the mouth of Meteor Falls.
-    // `steps` pass behind treetops, which are no ground elsewhere: they join the woods in the north.
     { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", shores: true, walkOn: [12], steps: [[10, 18], [13, 18], [8, 23], [9, 26], [15, 24], [9, 6], [7, 12]] },
-    { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
+    { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20], steps: [[25, 6], [25, 9], [31, 10], [34, 10]] },
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", shores: true },
     { key: "route119", name: "119 號道路", layout: "LAYOUT_ROUTE119", crop: [0, 0, 40, 80] },
     { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [0, 38, 40, 30] },
@@ -153,7 +153,7 @@ export default {
     { key: "granite_cave_steven", name: "石之洞窟 · 深處", layout: "LAYOUT_GRANITE_CAVE_STEVENS_ROOM", interior: true, walkOn: [8] },
     // Cities to walk into, but no space's own: those are in `towns`.
     { key: "lilycove", name: "水靜市", layout: "LAYOUT_LILYCOVE_CITY", walkOn: [23] },
-    { key: "mossdeep", name: "綠嶺市", layout: "LAYOUT_MOSSDEEP_CITY", walkOn: [23] },
+    { key: "mossdeep", name: "綠嶺市", layout: "LAYOUT_MOSSDEEP_CITY", walkOn: [23], steps: [[44, 32], [45, 32], [61, 7], [62, 7], [63, 7], [64, 7], [66, 7], [68, 26], [69, 26], [70, 26]] },
     { key: "sootopolis", name: "琉璃市", layout: "LAYOUT_SOOTOPOLIS_CITY", shores: true, walkOn: [12] },
     { key: "ever_grande", name: "彩悠市", layout: "LAYOUT_EVER_GRANDE_CITY" },
     {

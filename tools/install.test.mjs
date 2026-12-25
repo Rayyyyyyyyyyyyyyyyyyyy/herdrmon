@@ -11,7 +11,7 @@ import { VIEW, drawScene, rgbOf } from "./lib/ray-scene.mjs";
 import { isWaterMon } from "../mods/herdrmon/editions/pokedex.js";
 import { ITEMS } from "../mods/herdrmon/roster.js";
 import { walkerCols, walkerFrames } from "../mods/herdrmon/walker-frames.js";
-import { STORY } from "../mods/herdrmon/story.js";
+import { GUIDE } from "../mods/herdrmon/story.js";
 import {
   agentHooksInstalled,
   artBuildArgs,
@@ -115,19 +115,6 @@ test("art schema validation requires every declared scene map and the managed re
   assert.equal(artManifestCurrent(schema, edition, { hasAsset: (file) => file !== "locations/house.png" }), false, "a map's picture is gone");
 });
 
-test("each map of the story is baked, and its two people stand face to face where the game has the speaker", () => {
-  const stages = STORY.filter(({ place }) => place).map(({ id, look, place }) => [id, look, emerald.locations.find(({ key }) => key === place)]);
-  // The speaker's own place in the game's map.json, in tiles of the whole layout.
-  assert.deepEqual(stages.map(([id, look, { layout, crop: [x, y], scene: { anchors: { speaker } } }]) => [id, look, layout, speaker[0] + x, speaker[1] + y]), [
-    ["4", "maxie", "LAYOUT_MT_CHIMNEY", 13, 6],
-    ["7-1", "archie", "LAYOUT_MT_PYRE_SUMMIT", 23, 6],
-    ["8-1", "archie", "LAYOUT_SEAFLOOR_CAVERN_ROOM9", 9, 42],
-  ]);
-  for (const [id, , { scene: { anchors: { speaker, player } } }] of stages) {
-    assert.equal(Math.abs(speaker[0] - player[0]) + Math.abs(speaker[1] - player[1]), 1, id);
-  }
-});
-
 test("every item you can own has a picture", () => {
   const drawn = new Set([...Object.keys(emerald.items), ...Object.keys(emerald.sprites.items)]);
   assert.deepEqual(Object.keys(ITEMS).filter((key) => !drawn.has(key)), []);
@@ -145,7 +132,7 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   const walkers = Object.fromEntries(["groudon", "kyogre"].map((key) => [key, {
     file: `walkers/${key}.png`, frames: 4, cols: 6, faces: { down: [0, 1], up: [0, 1], left: [2, 3], right: [4, 5] },
   }]));
-  const speakers = [...new Set(STORY.map(({ look }) => look))], cast = Object.fromEntries(speakers.map((key) => [key, { file: `walkers/${key}.png`, frames: 9 }]));
+  const speakers = [GUIDE.look], cast = Object.fromEntries(speakers.map((key) => [key, { file: `walkers/${key}.png`, frames: 9 }]));
   const items = Object.fromEntries(Object.keys(emerald.items).map((key) => [key, `items/${key}.png`]));
   const wallpapers = Object.fromEntries(Object.keys(emerald.pc.wallpapers).map((key) => [key, { file: `pc/${key}.png` }]));
   const battle = Object.fromEntries(Object.keys(emerald.battle.scenes).map((key) => [key, { file: `battle/${key}.png` }]));
@@ -183,13 +170,6 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   }
   for (const { file } of Object.values(walkers)) {
     assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== file }), false, file);
-  }
-  assert.ok(["wally", "wallace", "aqua_member_m", "aqua_member_f"].every((key) => speakers.includes(key)));
-  for (const [key, file] of [["wally", "wally"], ["maxie", "magma_leader_maxie"], ["archie", "aqua_leader_archie"]]) {
-    assert.ok(emerald.decomp.paths.includes(`/graphics/trainers/front_pics/${file}.png`), key);
-    const portrait = `battle/trainers/${key}.png`;
-    assert.equal(artManifestCurrent(schema.replace(`"${portrait}"`, ""), edition), false, `art from before ${portrait}`);
-    assert.equal(artManifestCurrent(schema, edition, { hasAsset: (name) => name !== portrait }), false, portrait);
   }
   for (const { file } of Object.values(cast)) {
     assert.equal(artManifestCurrent(schema.replace(`"${file}"`, ""), edition), false, `art from before ${file}`);
@@ -460,6 +440,12 @@ test("no agent and no Pokémon of the party is put on a way out of a baked map",
       for (const { x, y } of stood) assert.ok(!closed.has(`${x},${y}`), `${key}: ${x},${y}`);
     }
   }
+});
+
+test("the cutscene's second song starts with the scene in which Rayquaza takes flight", () => {
+  const { scenes } = emerald.rayScene(), [[first, flood], [flight, rayquaza]] = emerald.soundtrack.film; // the first scene isn't shown
+  assert.deepEqual([first, flight], [0, scenes[1].length]);
+  assert.deepEqual([flood, rayquaza].map((n) => emerald.songs[n - 1]), ["mus_abnormal_weather", "mus_rayquaza_appears"]);
 });
 
 test("the Rayquaza cutscene's recording names pictures and holds none of them", () => {

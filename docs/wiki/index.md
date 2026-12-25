@@ -10,7 +10,8 @@ Look here before you search. `node tools/wiki-lint.mjs` fails when a path in the
 | --- | --- | --- |
 | Specs: Gym battles, status moves, PP, items | `docs/pokemon-master.md` `docs/battle-status-spec.md` | In Chinese, like the next two rows |
 | Specs: party, PC, Day Care and summary screens | `docs/pokemon-screens-spec.md` `docs/pokemon-summary-spec.md` | |
-| Spec and lines of the story | `docs/story-spec.md` `docs/story-lines.md` | |
+| Spec of the wild maps and the cutscene | `docs/wild-maps-spec.md` | |
+| The story that was removed | `docs/story-spec.md` `docs/story-lines.md` | Its units 6 and 7 tell how each map was cut and joined |
 | Agent hooks and subagents | `docs/agent-hooks.md` `docs/cursor-subagents-onboarding.md` | |
 | Terminal input patch for Herdr | `docs/compat/` | |
 | Look and feel, gallery recipe | `DESIGN.md` `RECIPE.md` | |

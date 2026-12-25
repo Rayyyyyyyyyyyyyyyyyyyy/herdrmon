@@ -47,14 +47,6 @@ export const LEADERS = [
   {"key":"wallace","party":[{"species":"wailord","level":57,"iv":31,"moves":[28,314,107,247]},{"species":"tentacruel","level":55,"iv":31,"moves":[298,30,187,182]},{"species":"ludicolo","level":56,"iv":31,"moves":[118,337,2,69]},{"species":"whiscash","level":56,"iv":31,"moves":[124,337,169,250]},{"species":"gyarados","level":56,"iv":31,"moves":[236,124,250,337]},{"species":"milotic","level":58,"iv":31,"moves":[147,337,182,298]}]},
 ];
 
-// Whom you battle in the story, by the event's id.
-export const STORY_PARTIES = [
-  {"key":"3-2","party":[{"species":"ralts","level":16,"iv":3,"moves":[1,33,69,144]}]},
-  {"key":"4","party":[{"species":"mightyena","level":24,"iv":18,"moves":[49,25,136,97]},{"species":"zubat","level":24,"iv":18,"moves":[35,109,25,20]},{"species":"camerupt","level":25,"iv":18,"moves":[0,12,121,43]}]},
-  {"key":"8-1","party":[{"species":"mightyena","level":41,"iv":18,"moves":[97,270,15,137]},{"species":"crobat","level":41,"iv":18,"moves":[25,20,99,110]},{"species":"sharpedo","level":43,"iv":18,"moves":[61,17,273,270]}]},
-  {"key":"final-1","party":[{"species":"altaria","level":44,"iv":18,"moves":[57,39,318,236]},{"species":"delcatty","level":43,"iv":18,"moves":[89,309,264,128]},{"species":"roselia","level":44,"iv":18,"moves":[268,2,118,298]},{"species":"magneton","level":41,"iv":18,"moves":[35,71,126,61]},{"species":"gardevoir","level":45,"iv":30,"moves":[69,151,120,148]}]},
-];
-
 // The land Pokémon of each road, most common first.
 export const ROAD_WILD = {
   granite_cave: ["makuhita","zubat","abra","geodude"],

@@ -10,7 +10,6 @@ import * as League from "../mods/herdrmon/league.js";
 import * as Balls from "../mods/herdrmon/balls.js";
 import * as Growth from "../mods/herdrmon/growth.js";
 import * as Roster from "../mods/herdrmon/roster.js";
-import * as Story from "../mods/herdrmon/story.js";
 import * as PcModel from "../mods/herdrmon/pc-model.js";
 import * as Scenes from "../mods/herdrmon/scenes.js";
 import * as Dex from "../mods/herdrmon/editions/pokedex.js";
@@ -49,12 +48,12 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
   const spaces = [{ id: "s", active: true }];
   const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: Object.fromEntries(emerald.towns.map(({ key }) => [key, {}])), locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
   const globals = {
-    ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Story, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, ABILITY_TEXT, PathBuilder, window: { paint_path: ({ points }) => div().points(points) }, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
+    ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, ABILITY_TEXT, PathBuilder, window: { paint_path: ({ points }) => div().points(points) }, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
     towns: () => ({ s: state.town }), animPref: () => state.animate, icon: (_X, species, hop, id) => div().id(id).hop(hop).child(species), partnerIcon: (_X, mon, _hop, id) => div().id(id).child(mon.species ?? mon), clip: (v) => v, front: (_X, species) => div().child(species),
     effect: (_X, key, id) => div().id(id).child(key), renderBallFx: () => div(), txt: (value) => div().child(value), uiFont: () => "", uiSz: (n) => n, upper: (v) => v.toUpperCase(),
     roster: () => state.own, saveRoster: (next) => { state.own = next; }, shinyOdds: () => 0,
-    music: { loadIndex: async () => null, sfx: (name) => state.sounds.push(name) },
+    music: { loadIndex: async () => null, sfx: (name) => state.sounds.push(name), tune: () => {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [state.now])); } static now() { return state.now; } },
     Math: Object.assign(Object.create(Math), { random: () => state.random ?? 0.5 }),
   };
@@ -513,7 +512,7 @@ const strong = (level) => {
 };
 
 /** Challenge a leader and start once they have spoken. */
-const challenge = (f, key) => { f.click(`hm-mon-challenge-${key}`); f.click("hm-mon-meet-start"); };
+const challenge = (f, key) => { f.click(`hm-mon-challenge-${key}`); };
 
 /** Take turns with the first thing that can be done until the battle is over. */
 const battleOn = (f, seen, ms = 100) => {
@@ -592,7 +591,6 @@ test("without animations a battle tells each turn, and a loss says when to come 
   demo.click("hm-mon-tab-gym");
   demo.click("hm-mon-challenge-roxanne");
   assert.deepEqual(demo.state.own.gym.badges, {});
-  assert.ok(!demo.find("hm-mon-meet"));
 });
 
 test("you can switch Pokémon; leaving keeps the battle, and giving up is a loss", () => {
@@ -776,35 +774,6 @@ test("throwing at everyone leaves a legendary alone; it can be tried again until
   assert.equal(f.state.own.wild.length, 0);
 });
 
-test("the 道館 tab says whom to look for and where, and takes the space there, or whom to beat first, until the story is over", () => {
-  const f = fixture(), line = () => { const node = f.find("hm-mon-story"); return node ? textOf(node) : null; };
-  f.click("hm-mon-tab-gym");
-  assert.equal(line(), "序章：小田卷博士在 101 號道路 等你說話。");
-  f.state.town = f.X.towns.find(({ key }) => key === "fortree");
-  f.click("hm-mon-story-go");
-  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "route101" });
-  assert.ok(!f.can("hm-mon-story-go") && textOf(f.find("hm-mon-story-go")) === "已經在那裡");
-  f.state.own = { ...f.state.own, story: 2 };
-  assert.equal(line(), "第 2 章：要先打贏 杜娟，故事才會繼續。");
-  assert.ok(!f.find("hm-mon-story-go"), "nowhere to go yet");
-  f.state.own = { ...f.state.own, gym: { badges: { roxanne: 1 }, rest: false } };
-  f.state.own = before("3-1");
-  assert.equal(line(), "第 3 章：水梧桐在 凱那市 等你說話。");
-  f.click("hm-mon-story-go");
-  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "slateport" }, "a town too");
-  f.state.own = before("final-1");
-  assert.equal(line(), "終章：滿充在 彩悠市 等你說話。");
-  assert.ok(!f.find("hm-mon-story-go"), "not before the map is baked");
-  f.X.art.locations.ever_grande = {};
-  f.click("hm-mon-story-go");
-  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "ever_grande" });
-  f.state.own = { ...f.state.own, story: Story.STORY.length };
-  assert.equal(line(), null);
-  const demo = fixture({ demo: true });
-  demo.click("hm-mon-tab-gym");
-  assert.ok(!demo.find("hm-mon-story"));
-});
-
 /** The League up to `key` beaten, with a party that wins; a turn at a time, without animations. */
 const upTo = (key, more = {}) => {
   const own = strong(100), before = League.LEAGUE.slice(0, League.LEAGUE.findIndex((leader) => leader.key === key));
@@ -813,138 +782,22 @@ const upTo = (key, more = {}) => {
   return f;
 };
 const win = (f) => { for (const foe of f.view.fight.battle.foe.team) foe.hp = 1; battleOn(f); };
-const says = (f, lines) => lines.split("\n").every((line) => f.text().includes(line));
 
-test("each of the 13 speaks before the battle, and once you have won, above the prize", () => {
+test("each of the 13 battles at once and hands over the prize, and nobody makes a speech", () => {
   for (const { key, name } of League.LEAGUE) {
-    const f = upTo(key), { before, after } = Story.LEAGUE_LINES[key], { own } = f.state;
-    Object.assign(f.X, { dir: "emerald" }).art.trainers = { [key]: `trainers/${key}.png` };
+    const f = upTo(key);
     f.click(`hm-mon-challenge-${key}`);
-    assert.ok(says(f, before) && textOf(f.find("hm-mon-meet")).includes(name), key);
-    assert.ok(f.find(`emerald/trainers/${key}.png`), `${key}'s portrait`);
-    assert.ok(!f.find("hm-mon-fight") && !f.find(`hm-mon-gym-${key}`), "no battle and no list yet");
-    assert.equal(f.state.own, own);
-    f.click("hm-mon-meet-start");
-    assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-meet"));
+    assert.ok(f.find("hm-mon-fight"), key);
     win(f);
-    const over = textOf(f.find("hm-mon-fight-over")), at = [name, ...after.split("\n"), `打贏了 ${name}！得到`].map((line) => over.indexOf(line));
-    assert.ok(at.every((n, i) => n >= 0 && (!i || n > at[i - 1])), `${key}: ${over}`);
+    assert.match(textOf(f.find("hm-mon-fight-over")), new RegExp(`^打贏了 ${name}！得到`));
     assert.ok(f.state.own.gym.badges[key]);
   }
 });
 
-test("going back from a leader is no challenge, by mouse, by keys or by another tab", () => {
-  let closed = 0;
-  const f = upTo("roxanne"), { own } = f.state, meet = () => f.click("hm-mon-challenge-roxanne");
-  f.globals.closeOverlay = () => closed++;
-  const listed = (how) => { assert.ok(!f.find("hm-mon-meet") && f.can("hm-mon-challenge-roxanne"), how); assert.equal(f.state.own, own, how); };
-  meet();
-  f.click("hm-mon-meet-back");
-  listed("the button");
-  for (const keys of [["escape"], ["x"], ["backspace"], ["right", "enter"], ["down", "space"]]) {
-    meet();
-    keys.forEach((key) => f.key(key));
-    listed(keys.join());
-  }
-  meet();
-  f.click("hm-mon-tab-team");
-  f.click("hm-mon-tab-gym");
-  listed("another tab");
-  assert.equal(closed, 0);
-  f.key("escape");
-  assert.equal(closed, 1, "on the list Esc closes the window, as before");
-  meet();
-  for (const key of ["right", "left", "enter"]) f.key(key);
-  assert.ok(f.find("hm-mon-fight"), "Enter starts");
-});
-
-test("a loss says nothing more, and the leader speaks again next time", () => {
-  const f = upTo("roxanne"), { before, after } = Story.LEAGUE_LINES.roxanne;
-  challenge(f, "roxanne");
-  f.click("hm-mon-fight-quit");
-  f.click("hm-mon-fight-yes");
-  assert.match(f.text(), /挑戰 杜娟 輸了/);
-  assert.ok(!after.split("\n").some((line) => f.text().includes(line)));
-  f.state.own = { ...f.state.own, gym: { ...f.state.own.gym, rest: false } };
-  f.click("hm-mon-challenge-roxanne");
-  assert.ok(says(f, before));
-});
-
-test("a rematch starts at once and ends without words", () => {
-  const f = upTo("wallace"), { own } = f.state, { after } = Story.LEAGUE_LINES.sidney;
+test("a rematch with one of the League gives no second Badge", () => {
+  const f = upTo("wallace"), { own } = f.state;
   f.click("hm-mon-challenge-sidney");
-  assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-meet"));
   win(f);
   assert.match(textOf(f.find("hm-mon-fight-over")), /^再次打贏了 花月！/);
-  assert.ok(!after.split("\n").some((line) => f.text().includes(line)));
   assert.deepEqual(f.state.own.gym, own.gym);
-});
-
-/** Just before the story event `id`, with a party that wins. */
-const before = (id) => {
-  const at = Story.STORY.findIndex((event) => event.id === id), won = League.LEAGUE.findIndex(({ key }) => key === Story.STORY[at].after) + 1;
-  return { ...strong(100), story: at, gym: { badges: Object.fromEntries(League.LEAGUE.slice(0, won).map(({ key }) => [key, 1])), rest: false } };
-};
-const TITLES = { "3-2": "滿充", 4: "熔岩隊老大 赤焰松", "8-1": "海洋隊老大 水梧桐", "final-1": "滿充" };
-
-test("the window opened for a story battle starts it at once, and winning it is saved without a Badge or a prize", () => {
-  for (const [id, title] of Object.entries(TITLES)) for (const drawn of [true, false]) {
-    const { look, name } = Story.STORY.find((event) => event.id === id), own = before(id), f = fixture({ own, story: id, tab: "gym", animate: true });
-    if (drawn) Object.assign(f.X, { dir: "emerald" }).art.trainers = { [look]: `trainers/${look}.png` };
-    assert.ok(f.find("hm-mon-fight") && !f.find("hm-mon-meet"), "they have spoken already");
-    assert.ok(f.text().includes(`${title} 要求對戰！`));
-    assert.equal(!!f.find(`emerald/trainers/${look}.png`), drawn);
-    play(f, 100);
-    f.state.animate = false;
-    win(f);
-    assert.equal(f.state.own.storyWon, id);
-    assert.deepEqual([f.state.own.story, f.state.own.gym, f.state.own.items], [own.story, own.gym, own.items]);
-    assert.match(textOf(f.find("hm-mon-fight-over")), new RegExp(`^打贏了 ${name}！隊伍得到了經驗值。.*關掉視窗`));
-    assert.equal(f.ids("hm-mon-gym-").filter((key) => !/-\d$/.test(key)).length, 13, "the list is the League's alone");
-  }
-});
-
-test("giving up a story battle costs nothing and it can be tried again; closing the window is no way out", () => {
-  const own = { ...before("4"), gym: { ...before("4").gym, rest: true } }, f = fixture({ own, story: "4", tab: "gym" });
-  f.click("hm-mon-fight-fight");
-  const { battle } = f.view.fight;
-  battle.foe.team[0].hp = 1;
-  for (const props of [{ story: "4", tab: "gym" }, {}]) { // from the story again, and from anywhere else
-    f.view.close();
-    f.open(props);
-    assert.ok(f.find("hm-mon-fight"), "still on");
-    assert.equal(f.view.fight.battle.foe.team[0].hp, 1);
-  }
-  if (f.can("hm-mon-fight-return")) f.click("hm-mon-fight-return");
-  f.click("hm-mon-fight-quit");
-  f.click("hm-mon-fight-yes");
-  assert.match(textOf(f.find("hm-mon-fight-over")), /輸給了 赤焰松。.*馬上/);
-  assert.deepEqual([f.state.own.gym, f.state.own.storyWon, f.state.own.items, f.state.own.mons], [own.gym, own.storyWon, own.items, own.mons]);
-  f.view.close();
-  f.open({ story: "4", tab: "gym" });
-  assert.ok(f.find("hm-mon-fight"), "at once");
-  assert.ok(f.view.fight.battle.foe.team[0].hp > 1, "a new battle");
-});
-
-test("a Gym battle still going on comes before one of the story, and the window says so", () => {
-  const f = fixture({ own: { ...before("4"), team: ["1"] } });
-  f.click("hm-mon-tab-gym");
-  challenge(f, "flannery");
-  f.view.close();
-  f.open({ story: "4", tab: "gym" });
-  assert.match(f.text(), /先打完和館主 亞莎的對戰，才能和熔岩隊老大 赤焰松對戰/);
-  f.click("hm-mon-fight-quit");
-  f.click("hm-mon-fight-yes");
-  assert.match(f.text(), /挑戰 亞莎 輸了/);
-  f.view.close();
-  f.open({ story: "4", tab: "gym" });
-  assert.ok(f.find("hm-mon-fight") && !f.text().includes("先打完"));
-  assert.match(f.text(), /大狼犬/, "Maxie's first");
-});
-
-test("a story battle that is won, not reached yet or shown in a demo doesn't start", () => {
-  for (const props of [{ own: { ...before("4"), storyWon: "4" } }, { own: { ...before("4"), story: 0 } }, { own: before("4"), demo: true }]) {
-    const f = fixture({ ...props, story: "4", tab: "gym" });
-    assert.ok(!f.find("hm-mon-fight") && f.find("hm-mon-gym-roxanne"));
-  }
 });

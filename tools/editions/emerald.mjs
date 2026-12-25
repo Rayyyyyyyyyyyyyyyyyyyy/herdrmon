@@ -6,10 +6,10 @@ import ed, { speciesOf } from "../../mods/herdrmon/editions/emerald.js";
 import { isWaterMon } from "../../mods/herdrmon/editions/pokedex.js";
 import { isTerrainTile } from "../../mods/herdrmon/scene-choreography.js";
 import { BALL_WEIGHTS } from "../../mods/herdrmon/balls.js";
-import { STORY } from "../../mods/herdrmon/story.js";
+import { GUIDE } from "../../mods/herdrmon/story.js";
 
 const P = "graphics/object_events/pics";
-const story = [...new Set(STORY.map(({ look }) => look))];
+const story = [GUIDE.look];
 const people = [...new Set([...ed.trainers, ...ed.townsfolk, ...story, "hiker", "scientist_1", "artist", "fisherman", "sailor", "cameraman", "nurse", "steven", "prof_birch", "archie", "maxie", "swimmer_m", "swimmer_f"])];
 const where = { brendan: `${P}/people/brendan/walking.png`, may: `${P}/people/may/walking.png`, archie: `${P}/people/team_aqua/archie.png`, maxie: `${P}/people/team_magma/maxie.png`,
   aqua_member_m: `${P}/people/team_aqua/aqua_member_m.png`, aqua_member_f: `${P}/people/team_aqua/aqua_member_f.png` };
@@ -124,10 +124,9 @@ export const readFilms = () => JSON.parse(gunzipSync(readFileSync(new URL("./eme
 // Rayquaza's cutscene as tools/ray-scene recorded it (see lib/ray-scene.mjs).
 export const readRayScene = () => JSON.parse(gunzipSync(readFileSync(new URL("./emerald-ray-scene.json.gz", import.meta.url))));
 const films = readFilms(), ANIMS = "graphics/battle_anims";
-// Who waits in the League, in its order, then whom you battle in the story (`look`).
+// Who waits in the League, in its order.
 const TRAINER_ART = { ...Object.fromEntries(["roxanne", "brawly", "wattson", "flannery", "norman", "winona", "tate_and_liza", "juan"].map((key) => [key, `leader_${key}`])),
-  ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake"].map((key) => [key, `elite_four_${key}`])), wallace: "champion_wallace",
-  wally: "wally", maxie: "magma_leader_maxie", archie: "aqua_leader_archie" };
+  ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake"].map((key) => [key, `elite_four_${key}`])), wallace: "champion_wallace" };
 // Battle backgrounds: the folder and, where it isn't the folder's own, the palette. Gym leaders share one hall.
 const SCENES = { tall_grass: ["tall_grass"], water: ["water"], leader: ["building", "leader"],
   ...Object.fromEntries(["sidney", "phoebe", "glacia", "drake", "wallace"].map((key) => [key, ["stadium", key]])) };

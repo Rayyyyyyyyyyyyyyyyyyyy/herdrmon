@@ -47,7 +47,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   `mapAt()` knows only maps in `links`. Routes 105 to 109, 122 and 124 to 134 are water with a few islands: they are not in `ROAD_WILD`, since
   they have no land Pokémon in the game, so no trainers or swarms come there and their land has `X.wild`. The game has some for Route 130, but only on Mirage Island, which its everyday layout leaves out.
   The six areas of the Safari Zone (`safari_*`, entered from Route 121) are in `ROAD_WILD`, but no trainers or swarms come there (`inSafari()`). Its rails and slopes, for bikes in the game, are walked over.
-  In a town there are no trainers or swarms, only the story's people, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
+  In a town there are no trainers or swarms, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
   and Fly entry stay the same.
 - **Wild Pokémon in the grass and on the water (`meetOnPath()`, `startGrassBattle()`):** Each step of such a walk in grass, on deep sand (the desert of Route 111) or on cave floor can bring an encounter, which ends the walk there:
   1 in 9 at Emerald's usual rate of 20, 1 in 18 in the desert and Granite Cave, 1 in 7 in the Safari Zone (`ROAD_RATE`). A step on the water has 1 in 45 (`WATER_ODDS`): the game's usual rates are 20 and 4. Petalburg
@@ -69,33 +69,14 @@ These core rules govern the overworld and are kept consistent across enhancement
   no Pokémon are drawn; on arrival `battleRival()` sends the party members not in the middle of a task and saves the result, and the grass battle's
   picture plays. A win pays 1.5× EXP and an item, a loss costs nothing, and either way they leave (`rivals`). If nobody is free they
   only say so. Off in demos, checks and scene maps.
-- **The story on the map (`storyOn()` in `story.js`, `startStory()`):** While the player has a story event to read, its speaker
-  stands on one map, `where`, a road, a town, the woods or the cave, as near to the game's own place as the baked maps get; the two events of the end
-  (`null`) are on any wild road. On other roads trainers stand as ever. `rivalAt()`, `visitRival()` and `renderRival()` serve
-  both; the player walks right up to a speaker, and on arrival the dialogue box opens. Reading to the last page and pressing 好
-  counts; closing it (a press on the ground, another space or map) doesn't, and they stay to tell it again. A speaker without a
-  baked walker doesn't appear, and trainers stand there as before. A speaker comes before everyone else: `speakerAt()` picks their tile, and `placeCast()` keeps it and one beside it (`kept`) free of agents and the party, so they are there and can be walked up to even at the foot of Mt. Pyre (Route 122), ten tiles for eight agents. A trainer still takes what the others leave, or doesn't come. See [Model & Cast](model-and-cast.md) for the events.
-- **Battles in the story (`startDuel()`):** Four events (`battle` in `STORY`) stop before their last words, and their last page has 對戰
-  in place of 好. It leads back to the road and opens 我的寶可夢 with the [battle](model-and-cast.md), closing one that is open. World then
-  looks every `DUEL_WATCH_MS` until the battle is won and no such window is open, also when it was finished in a later window, and has
-  the speaker go on by itself, on the event's map again where it has one. That happens once: closed halfway or after a reload, a press on
-  the speaker tells the rest, without another battle. After a loss they stay and start from the beginning.
-- **Story maps and the cutscene (`startShow()`, `renderShow()`, `endShow()`):** Both take the whole World from the road for a while
-  (`this.show`) and by the same rules end at once, back on the road as it was left: in another space, with the World hidden, and when
-  any agent in any space begins to wait for you (one that waited all along doesn't count). World draws nothing else meanwhile, and
-  neither takes the keyboard or is saved, so a reload is on the road too.
-- **Kyogre in Seafloor Cavern:** 8-1 names a `mon` that is on its map (`terrainAnchors.mon`) until `MON_STAYS_MS` after the page with the words `gone` comes up. In a World too narrow for both, it is out of view.
-- **Story maps (`renderStage()`):** Events 4, 7-1 and 8-1 (`place` in `STORY`) are told where they happen: Mt. Chimney, Mt. Pyre and
-  Seafloor Cavern. On arrival beside the speaker the road darkens for `DOOR_FADE_MS`, then only the map, the speaker and the player are
-  there, face to face on the map's `scene.anchors`, with the box open. The camera keeps them in the part of the World the box leaves
-  free, and left of its choices. Presses on the ground do nothing. 好 on the last page counts as ever, 離開 on the pages before it
-  (and with 對戰 where there is room) leaves without counting, and both darken the map and bring the road back. If the road is still darkening, a press on its ground calls it off. Without
-  animations there is no fade; before the map is baked the event is told on the road. `herdrmon.roads` never changes.
-- **Rayquaza's cutscene (`startFilm()`, `renderFilm()`):** Pressing 好 on event 8-2 (`film` in `STORY`) saves it, then plays the
-  game's own cutscene over the whole World, 43.5 s, as large as fits on black. A click anywhere or on 略過 ends it, but not in its
-  first half second (`FILM_HELD_MS`), which is often the second press of a double-click on 好. Turning animations off ends it too.
-  It is never shown again, since the save has moved on. It doesn't play without animations or before the art has it (`rayScene`).
-  It changes every `FILM_MS`, and one second of [pictures](art-and-music-pipeline.md) is read ahead. It has no sound.
+- **Wallace (`GUIDE`, `storyOn()` in `story.js`, `tellStory()`):** The only person with something to tell. He stands on the map `GUIDE.where` whatever you have won, and says his two lines each time
+  you walk up to him; 好 on the last page starts the cutscene. Nothing is saved. `rivalAt()`, `visitRival()` and `renderRival()` serve him and the trainers of other roads. `speakerAt()` picks his tile before
+  anyone else is placed, and `placeCast()` keeps it and one beside it (`kept`) free of agents and the party, so he can always be walked up to. Without a baked walker he doesn't appear.
+- **Rayquaza's cutscene (`startFilm()`, `renderShow()`, `renderFilm()`, `endShow()`):** The game's own cutscene over the whole World (`this.show`), 43.5 s, as large as fits on black, as often as you ask. A click anywhere or on
+  略過 ends it, but not in its first half second (`FILM_HELD_MS`), which is often the second press of a double-click on 好. It also ends at once, back on the road as it was left, in another space, with the World
+  hidden, when animations are turned off, and when any agent in any space begins to wait for you (one that waited all along doesn't count). It never takes the keyboard. It doesn't play without animations or before the art has it (`rayScene`).
+  It changes every `FILM_MS`, and one second of [pictures](art-and-music-pipeline.md) is read ahead. While music plays it has its own (`soundtrack.film`: the flood, then Rayquaza's theme from the picture where it takes flight),
+  and `endShow()` gives back what played before (`tune()` in `music.js`, which battles use too). It has no sound effects.
 - **Townsfolk arrivals (`syncTownsfolkFlies()`, `renderTownspersonFly()`):** Dry shells still use the `1650 ms` Gen 3 Fly sequence; wet shells fade with `water_surfacing` for `480 ms`. Both gate greetings until arrival, or complete immediately with reduced motion. Space switches baseline pre-existing residents.
 
 ## Pokémon, Wild, Crashed KO & Sub-agent Rendering

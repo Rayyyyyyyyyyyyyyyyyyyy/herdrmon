@@ -120,6 +120,13 @@ export async function resume(index) {
   else put({ ...state(), ...back, since: 0, back: null });
 }
 
+let tuning = Promise.resolve();
+/** Track `num` over the music that plays, or without it that music again. One at a time, in order. */
+export const tune = (edition, num) => (tuning = tuning.then(async () => {
+  const index = await loadIndex(edition);
+  if (index) await (num ? interlude(index, num) : resume(index));
+}).catch(() => {}));
+
 /** A sound effect that tools/build-music.mjs made; nothing when there is none, or with effects off. */
 export function sfx(name) {
   const g = gain(volumeOf(), isMuted());

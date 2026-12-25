@@ -468,16 +468,6 @@ export default {
         visualOffsets: { kyogre: [0, 64] },
       },
     },
-    // Where story events happen (`place` in story.js). The speaker keeps their place from the game's map.json.
-    // `walkOn` is ground that counts as walkable on this map only: mountain tops (12) and cave floors (8).
-    { key: "mt_chimney", name: "煙囪山", layout: "LAYOUT_MT_CHIMNEY", crop: [0, 0, 40, 20], walkOn: [12],
-      scene: { kind: "story", anchors: { speaker: [13, 6], player: [12, 6] } } },
-    { key: "mt_pyre", name: "送神山", layout: "LAYOUT_MT_PYRE_SUMMIT", crop: [3, 0, 40, 20],
-      scene: { kind: "story", anchors: { speaker: [20, 6], player: [19, 6] } } },
-    { key: "seafloor_cavern", name: "海底洞窟", layout: "LAYOUT_SEAFLOOR_CAVERN_ROOM9", crop: [0, 26, 27, 20], walkOn: [8],
-      scene: { kind: "story", anchors: { speaker: [9, 16], player: [10, 16] },
-        // Two tiles nearer than in the game, or a World of the usual height would cut it off.
-        terrainAnchors: { mon: { terrain: "water", at: [17, 14] } } } },
   ],
   sanctuaryLocation: "route117",
 
@@ -709,6 +699,8 @@ export default {
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
       route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route114: 38, route115: 22, route116: 22,
       route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, safari_south: 56, safari_southwest: 56, safari_southeast: 56, safari_north: 56, safari_northwest: 56, safari_northeast: 56, route122: 4, route123: 4, route124: 55, route125: 55, lilycove: 58, mossdeep: 27, route126: 55, route127: 55, route128: 55, route129: 53, route130: 53, route131: 53, route132: 53, route133: 53, route134: 53, sootopolis: 79, ever_grande: 83 },
+    // Under Rayquaza's cutscene, by the picture it starts at: the flood, and Rayquaza as it takes flight.
+    film: [[0, 77], [159, 80]],
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },
   },

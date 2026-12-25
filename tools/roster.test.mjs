@@ -4,7 +4,6 @@ import * as G from "../mods/herdrmon/growth.js";
 import { ROAD_WILD } from "../mods/herdrmon/editions/battle-data.js";
 import { LEAGUE, rivalOn } from "../mods/herdrmon/league.js";
 import * as R from "../mods/herdrmon/roster.js";
-import * as Story from "../mods/herdrmon/story.js";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { MOVES_BY_TYPE, pickAttack } from "../mods/herdrmon/attacks.js";
@@ -615,51 +614,7 @@ test("the sprite picker finds a Pokémon by its Chinese name, English name or nu
   assert.equal(search("").length, POKEDEX.length);
 });
 
-test("the story says the lines of docs/story-lines.md, word for word and in order", () => {
-  const table = readFileSync(new URL("../docs/story-lines.md", import.meta.url), "utf8").split("## 事件")[1].split("\n## ")[0];
-  const rows = [...table.matchAll(/^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)].slice(1).map(([, id, name, lines]) => ({ id, name, text: lines.replaceAll("／", "\n") }));
-  // 8-3 has no speaker of its own: 米可利 goes on. 8-4 names its two speakers line by line.
-  const at = rows.findIndex(({ id }) => id === "8-3"), [scene] = rows.splice(at, 1);
-  rows[at - 1].text += `\n${scene.text}`;
-  const expected = rows.map(({ id, name, text }) => [name, id === "8-4" ? text : `${name}：${text}`]);
-  assert.equal(expected.length, 15);
-  assert.deepEqual(Story.STORY.map(({ name, text }) => [name, text]), expected);
-  assert.equal(new Set(Story.STORY.map(({ id }) => id)).size, 15);
-});
-
-test("four events break off for a battle and go on once it is won, without losing a word", () => {
-  const parts = Story.STORY.flatMap((event) => {
-    const before = Story.tellOf(starter(), event), after = Story.tellOf({ ...starter(), storyWon: event.id }, event);
-    assert.equal(after.battle, false);
-    if (!before.battle) { assert.deepEqual([before.text, after.text], [event.text, event.text]); return []; }
-    assert.ok([before, after].every(({ text }) => text.startsWith(`${event.name}：`)), "both say who speaks");
-    assert.equal(`${before.text}\n${after.text.slice(event.name.length + 1)}`, event.text);
-    return [[event.id, after.text.split(/[：。！，]/)[1]]];
-  });
-  assert.deepEqual(parts, [["3-2", "……輸了"], ["4", "呼呼呼……這次算我讓你"], ["8-1", "有了朱紅色寶珠"], ["final-1", "……還是你厲害"]]);
-});
-
-test("each of the 13 in the League has the lines of docs/story-lines.md, word for word", () => {
-  const table = readFileSync(new URL("../docs/story-lines.md", import.meta.url), "utf8").split("## 道館、四天王與冠軍")[1];
-  const rows = [...table.matchAll(/^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)].slice(1).map(([, name, ...lines]) => [name, ...lines.map((text) => text.replaceAll("／", "\n"))]);
-  assert.equal(rows.length, 13);
-  assert.deepEqual(LEAGUE.map(({ key, name }) => [name, Story.LEAGUE_LINES[key]?.before, Story.LEAGUE_LINES[key]?.after]), rows);
-});
-
-test("the story waits for a starter and for Badges, survives a save, and only the next event can be finished", () => {
-  const reload = (own) => R.readRoster(JSON.parse(JSON.stringify(own)));
-  assert.equal(Story.nextStory(R.readRoster(null)), null, "nobody before a starter");
-  const { story, ...old } = starter(), badges = { roxanne: 1, brawly: 1, wattson: 1 };
-  let own = R.readRoster({ ...old, gym: { badges, rest: false } });
-  assert.equal(own.storyWon, null);
-  const [first, second, third] = Story.STORY;
-  assert.equal(Story.nextStory(own), first, "a save from before the story starts at the beginning, whatever its Badges");
-  for (const { id } of [second, Story.STORY.at(-1)]) assert.equal(Story.finishStory(own, id), own, "nothing is skipped");
-  own = Story.finishStory(own, first.id);
-  assert.equal(Story.finishStory(own, first.id), own, "a second press changes nothing");
-  assert.equal(Story.nextStory(reload(own)), second);
-  own = { ...Story.finishStory(own, second.id), gym: { badges: {}, rest: false } };
-  assert.equal(Story.nextStory(own), null);
-  assert.equal(Story.finishStory(own, third.id), own);
-  assert.equal(Story.nextStory({ ...own, gym: { badges: { roxanne: 1 }, rest: false } }), third);
+test("a save from the time of the story loads without it, and with everything else", () => {
+  const own = starter(), old = JSON.parse(JSON.stringify({ ...own, story: 9, storyWon: "8-1", gym: { badges: { roxanne: 1 }, rest: false } }));
+  assert.deepEqual(R.readRoster(old), { ...own, gym: { badges: { roxanne: 1 }, rest: false } });
 });

@@ -1,7 +1,7 @@
 // Extracts Emerald's growth data (base stats, EXP curves, yields, abilities, breeding, level-up
 // and machine moves and evolutions) for all 386 Pokémon from pret/pokeemerald, at the revision the art uses,
 // into mods/herdrmon/editions/growth-data.js, and its battle data (moves, type chart, Gym, League and
-// story parties, land Pokémon of each road) into battle-data.js. Both are committed; rerun only to regenerate:
+// land Pokémon of each road) into battle-data.js. Both are committed; rerun only to regenerate:
 //   node tools/build-growth.mjs
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -113,9 +113,6 @@ for (const species of POKEDEX) {
   growth[species].tm = machines.get(species).map(moveId);
 }
 
-// Whom you battle in the story: [event, party]. Last again, for new moves.
-const storyParties = [["3-2", "WallyMauville"], ["4", "MaxieMtChimney"], ["8-1", "Archie"], ["final-1", "WallyVR1"]].map(([key, name]) => ({ key, party: partyOf(name) }));
-
 // Two turns for one hit, a useless turn after it, or the user faints: worth half in a one-hit-a-turn battle.
 const HALF = new Set(["RAZOR_WIND", "SKULL_BASH", "SKY_ATTACK", "SOLAR_BEAM", "SEMI_INVULNERABLE", "FOCUS_PUNCH", "SPIT_UP", "RECHARGE", "EXPLOSION"]);
 // It touches, Protect stops it, Magic Coat sends it back, Snatch steals it, Mirror Move copies it, King's Rock works with it.
@@ -188,11 +185,6 @@ ${entries(typeChart)}
 // The eight Gym Leaders, the Elite Four and the Champion, in the order they are challenged.
 export const LEADERS = [
 ${lines(leaders)}
-];
-
-// Whom you battle in the story, by the event's id.
-export const STORY_PARTIES = [
-${lines(storyParties)}
 ];
 
 // The land Pokémon of each road, most common first.

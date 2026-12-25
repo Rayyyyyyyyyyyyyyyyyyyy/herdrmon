@@ -1,6 +1,5 @@
 // "My Pokémon": the starter choice, then your party, bag, waiting wild Pokémon, Gyms, Pokédex, items and Day Care with one
 // Pokémon's full summary beside them. Opened from the party strip, Options, herdrmon.pokemon,
-// or the World for a battle of the story (props.story, the event's id).
 // All rules live in roster.js, league.js and growth.js; this role only draws them and saves the result.
 import { div, image } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
@@ -8,7 +7,7 @@ import { checking, closeOverlay, focused, props, setShared, shared, spaces } fro
 import { P, animPref, effect, front, icon, renderBallFx, txt, uiFont, uiSz } from "./kit.js";
 import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
-import { ROADS_KEY, dayOf, fieldMapOf, homesOf, mapAt, moveToRoad, outbreakOn } from "./scenes.js";
+import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
 import { monLabel } from "./editions/pokedex.js";
 import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
@@ -27,8 +26,7 @@ import { TAB, genderMark, partyMenu } from "./party-menu.js";
 import { drawBox } from "./pc.js";
 import { SHEETS, ivChart, summaryScreen } from "./summary-screen.js";
 import { BOX_SLOTS, DEFAULT_WALLPAPERS, pcMove } from "./pc-model.js";
-import { LEAGUE, STORY_FOES, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
-import { LEAGUE_LINES, STORY, nextStory } from "./story.js";
+import { LEAGUE, isRematch, leaderBlock, nextLeader, settleChallenge, startChallenge } from "./league.js";
 import {
   MAX_LEVEL, TYPE_LABELS, evolutionHints, expAt, expRatio, learnable, moveLabel, pairing,
 } from "./growth.js";
@@ -65,9 +63,8 @@ function moveTip(move, barred) {
 const aboutMon = (own, mon) => mon.egg ? `蛋 · 還要 ${mon.egg} 個任務`
   : `${[`${nameOf(mon)}${mon.shiny ? " ★" : ""}`, genderMark(mon), `Lv ${mon.level}`].filter(Boolean).join(" ")}${onDuty(own, mon.id) ? " · 上場中" : ""}`;
 /** What someone says, a line of the script to a row. */
-const spoken = (text, size) => text.split("\n").map((line) => label(line, { size }).whitespace_normal());
 const toNext = (mon) => mon.level < MAX_LEVEL ? expAt(mon.species, mon.level + 1) - mon.exp : 0;
-const titleOf = ({ key, name, title }) => title != null ? `${title} ${name}`.trim() : `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
+const titleOf = ({ key, name }) => `${LEAGUE.findIndex((other) => other.key === key) < BADGES ? "館主" : key === LEAGUE.at(-1).key ? "冠軍" : "四天王"} ${name}`;
 /** The challenge being played, kept when the window closes so it can't be used to get out of a loss.
  *  shortcut: gone when the app restarts, which costs nothing; save it with the roster if that gets abused. */
 let ongoing = null;
@@ -87,24 +84,13 @@ export default class Pokemon {
     this.focus = cx.focus_handle();
     if (this.live) cx.timer.after(40, () => this.focus.focus());
     if (this.fight) this.score();
-    const foe = this.live && STORY_FOES.find(({ key }) => key === pr.story);
-    if (!foe || ongoing?.leader === foe) return;
-    this.own = roster();
-    if (ongoing) this.note = `先打完和${titleOf(ongoing.leader)}的對戰，才能和${titleOf(foe)}對戰。`;
-    else this.takeOn(foe, cx);
   }
 
   close() { this.closed = true; this.scroll?.release(); if (this.fight) { this.fight.beats = null; if (this.tab === "gym") this.tune(); } }
 
-  /** A battle's track over the music that plays, or without `num` that music again. One at a time, in order. */
-  tune(num) {
-    this.tuning = (this.tuning ?? Promise.resolve()).then(async () => {
-      const index = await music.loadIndex(this.X.key);
-      if (index) await (num ? music.interlude(index, num) : music.resume(index));
-    }).catch(() => {});
-  }
+  tune(num) { music.tune(this.X.key, num); }
 
-  /** The music for what is on show: the battle's while one goes on, a Gym Leader's also in the story. */
+  /** The music for what is on show: the battle's while one goes on. */
   score() {
     const { leader, won } = this.fight ?? {}, { battles } = this.X.soundtrack;
     this.tune(this.tab !== "gym" || !leader || won != null ? undefined
@@ -114,7 +100,7 @@ export default class Pokemon {
   /** Another tab. A battle still going on waits for you in 道館. */
   open(tab, cx) {
     const moved = tab !== this.tab;
-    this.tab = tab; this.page = 0; this.menu = null; this.thrown = null; this.picks = null; this.note = null; this.meets = null;
+    this.tab = tab; this.page = 0; this.menu = null; this.thrown = null; this.picks = null; this.note = null;
     if (this.fight) this.fight.beats = null;
     if (this.fight && (moved || this.fight.won != null)) this.score();
     if (this.fight?.won != null) this.fight = null;
@@ -384,33 +370,8 @@ export default class Pokemon {
       })));
   }
 
-  /** `leader` speaks before the battle; null goes back to the list. */
-  meet(leader, cx) {
-    if (!this.live) return;
-    this.meets = leader && { leader, hand: 0 }; this.note = null;
-    this.focus.focus();
-    cx.notify();
-  }
-
-  /** What can be done while a leader speaks: [id, text, go(cx)]. */
-  replies() {
-    return [["hm-mon-meet-start", "開始對戰", (cx) => this.takeOn(this.meets.leader, cx)], ["hm-mon-meet-back", "返回", (cx) => this.meet(null, cx)]];
-  }
-
-  meeting() {
-    const { leader, hand } = this.meets;
-    return div().id("hm-mon-meet").flex().flex_col().items_center().gap(10)
-      .child(div().w_full().flex().items_center().gap(16).p(12).rounded(5).bg(P.seaLo).border(2).border_color(P.line)
-        .child(picture(this.X, this.X.art.trainers?.[leader.key], 64 * SCENE))
-        .child(div().flex_1().min_w(0).flex().flex_col().gap(8).child(txt(titleOf(leader), { size: 18, color: P.paper, shadow: P.line }))
-          .children(spoken(LEAGUE_LINES[leader.key].before, 15))))
-      .child(div().flex().gap(8).children(this.replies().map(([id, text, go], i) => button(id, text, (_e, cx) => go(cx), { active: i === hand }))))
-      .child(label("方向鍵選擇，Enter 決定，Esc 返回", { size: 11, color: "#d4e8fc" }));
-  }
-
   takeOn(leader, cx) {
     if (!this.live) return;
-    this.meets = null;
     const battle = startChallenge(this.own, leader.key);
     this.note = battle ? null : "現在不能這麼做。";
     if (!battle) return cx.notify();
@@ -442,8 +403,7 @@ export default class Pokemon {
     const { leader, battle } = this.fight, before = this.own = roster();
     const { roster: next, evolved } = settleChallenge(before, leader.key, { ...battle, won }, { at: Date.now(), hour: new Date().getHours(), rand16 });
     this.save(next, cx, { evolved });
-    const first = next.gym.badges[leader.key] && !before.gym.badges[leader.key]; // no words after a rematch
-    Object.assign(this.fight, { won, after: first ? LEAGUE_LINES[leader.key].after : null, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text).concat(won && next.storyWon === leader.key ? "關掉視窗，故事會繼續。" : []) });
+    Object.assign(this.fight, { won, news: next.log.filter(({ n }) => n > before.logged).map(({ text }) => text) });
     ongoing = null;
   }
 
@@ -511,8 +471,8 @@ export default class Pokemon {
     saysBox(X, text, s, (_e, cx) => this.skip(cx)), "點文字框或按 Enter 略過");
   }
 
-  /** Behind a battle: the Elite Four and the Champion have their own, and those of the story are out of doors. */
-  hall({ key, look }) { return look ? "tall_grass" : this.X.art.battle?.[key] ? key : "leader"; }
+  /** Behind a battle: the Elite Four and the Champion have their own. */
+  hall({ key }) { return this.X.art.battle?.[key] ? key : "leader"; }
 
   /** The battle screen over its `box`, and under them a line that isn't the game's. */
   arena(scene, box, note) {
@@ -559,16 +519,9 @@ export default class Pokemon {
     cx.notify();
   }
 
-  /** A key in a battle or while a leader speaks: true when it was for it. */
+  /** A key in a battle: true when it was for it. */
   press(key, cx) {
     const go = ["enter", "space", "z"].includes(key), leave = ["escape", "x", "backspace"].includes(key);
-    if (this.meets) {
-      const hand = { left: 0, up: 0, right: 1, down: 1 }[key];
-      if (go) this.replies()[this.meets.hand][2](cx);
-      else if (leave) this.meet(null, cx);
-      else if (hand != null) { this.meets.hand = hand; cx.notify(); }
-      return go || leave || hand != null;
-    }
     if (this.tab !== "gym" || !this.fight || this.fight.won != null && !this.beat()) return false;
     if (this.beat()) { if (go) this.skip(cx); return go; }
     const { menu, options } = this.orders(), at = this.handAt(menu, options);
@@ -605,19 +558,13 @@ export default class Pokemon {
     const beat = this.fight && this.beat();
     if (beat) return this.replay(beat);
     if (this.fight && this.fight.won == null) return this.command();
-    if (this.meets) return this.meeting();
-    const next = nextLeader(own), story = this.live ? STORY[own.story] : null, told = story && nextStory(own), spot = told && mapAt(this.X, story.where);
+    const next = nextLeader(own);
     // Who you can battle comes first: the next one, then rematches, then the others in the League's order.
     const place = (leader) => leader === next ? 0 : isRematch(own, leader.key) ? 1 : 2;
     return div().flex().flex_col().gap(6)
       .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
-        .children(this.fight.after ? [label(titleOf(this.fight.leader), { size: 14 }), ...spoken(this.fight.after, 13)] : [])
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
-      .when(!!story, (e) => e.child(div().flex().items_center().gap(8)
-        .child(label(`${story.chapter}：${told ? `${story.name}在 ${[...this.X.towns, ...this.X.locations].find(({ key }) => key === story.where).name} 等你說話。`
-          : `要先打贏 ${LEAGUE.find(({ key }) => key === story.after).name}，故事才會繼續。`}`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal().id("hm-mon-story"))
-        .children(spot ? [this.goTo("hm-mon-story-go", spot.key)] : [])))
       .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {
         const i = LEAGUE.indexOf(leader), block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
@@ -629,7 +576,7 @@ export default class Pokemon {
             .child(icon(this.X, mon.species, false, `hm-mon-gym-${leader.key}-${slot}`, 1)).child(label(`Lv ${mon.level}`, { size: 9.5 })))))
           .when(badge, (e) => e.child(picture(this.X, this.X.art.badges?.[leader.key], 30).opacity(won ? 1 : 0.25)))
           .child(div().w(badge ? 152 : 190).flex_none().flex().flex_col().gap(4).child(label(status, { size: 10.5, color: "#d4e8fc" }).whitespace_normal())
-            .when(!block || block === "rest", (e) => e.child(button(`hm-mon-challenge-${leader.key}`, again ? "再戰" : "挑戰", (_e, cx) => again ? this.takeOn(leader, cx) : this.meet(leader, cx), { on: !block, active: !block }))));
+            .when(!block || block === "rest", (e) => e.child(button(`hm-mon-challenge-${leader.key}`, again ? "再戰" : "挑戰", (_e, cx) => this.takeOn(leader, cx), { on: !block, active: !block }))));
       }));
   }
 

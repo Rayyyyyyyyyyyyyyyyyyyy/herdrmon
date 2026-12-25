@@ -1,5 +1,7 @@
 # 劇情：主線刪減版
 
+> 2026-12-26 起劇情已移除，現行規格是 [`wild-maps-spec.md`](wild-maps-spec.md)。以下留作紀錄。
+
 目標：把綠寶石的主線濃縮成 10 章，只留重大事件與必經之地，道館戰是每章的收尾。分支 `ft/story`，只在本機 commit，不 push。
 共通規則沿用 [`pokemon-master.md`](pokemon-master.md) 的「共通規則」。
 

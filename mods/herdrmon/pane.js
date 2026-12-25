@@ -4,7 +4,7 @@
 
 import { div } from "gpui-kit";
 import { panes, props, run, shared, spaces } from "herdr";
-import { P, txt, uiFont, uiSz, upper, clip, partnerIcon, walker, stateWord, animOn, blockShown, clearEvolutionWake, shouldHop, syncEvolutionWake } from "./kit.js";
+import { P, txt, uiFont, uiSz, upper, clip, partnerIcon, pxSz, walker, stateWord, animOn, blockShown, clearEvolutionWake, shouldHop, syncEvolutionWake } from "./kit.js";
 import { cast } from "./model.js";
 import * as emu from "./emu.js";
 import { battleScreenOn } from "./battle-view.js";
@@ -14,6 +14,9 @@ const plate = (el) => div().h(26).flex_none().overflow_hidden().flex().items_cen
 const button = (id, label, cmd, args) => div().id(id).flex_none().px(5).rounded(3).cursor_pointer()
   .hover((s) => s.bg("#3a7880")).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd, args))
   .child(txt(label, { size: 13, color: "#c8dcf0", shadow: null }));
+
+/** Room the four buttons need, at the pixel font's size. */
+const BUTTONS_W = 140;
 
 export default class PaneHead {
   init(pr, X) { this.X = X; this.pane = pr.pane; this.demo = !!pr.demo; }
@@ -62,18 +65,24 @@ export default class PaneHead {
             .child(div().h(22).w(28).overflow_hidden().opacity(0.65).child(div().mt(-4).child(partnerIcon(X, who.ko, false, `hm-pko-${pane}`, 1))))
             .child(div().px(4).py(1).bg(P.blocked).border(1).border_color(P.line).rounded(3).child(txt("KO", { size: 10, color: P.paper, shadow: null })))))
           .child(txt(upper(who.program?.name ?? "SHELL"), { size: 15 }));
+    const buttons = [
+      button(`hm-split-r-${pane}`, "▸", "pane.split", { pane, direction: "right" }),
+      button(`hm-split-d-${pane}`, "▾", "pane.split", { pane, direction: "down" }),
+      button(`hm-zoom-${pane}`, info?.zoomed ? "▫" : "□", "pane.zoom", { pane }),
+      button(`hm-close-${pane}`, "✕", "pane.close", { pane }),
+    ];
+    // too narrow for all four: only the buttons, close first, so what gets cut off is a split
+    const narrow = this.roomW < pxSz(BUTTONS_W);
     return div().id("hm-pane").size_full().flex().items_center().gap(8).px(8)
       .bg(isFocused ? "#1f484e" : "#16363c").border_b(1).border_color("#6aa4a4")
       // Herdr's drag grip covers the middle of the header in a split tab: all of it stays left of that
-      .child(div().flex_1().w(0).min_w(0).flex().items_center().gap(8).overflow_hidden()
+      .child(div().id("hm-pane-room").flex_1().w(0).min_w(0).flex().items_center().gap(narrow ? 2 : 8).overflow_hidden()
+      .on_size_change((size, c) => { if (this.roomW !== size.width) { this.roomW = size.width; c.notify(); } })
       // narrow panes: lead and tab/folder text clip instead of running under or past the buttons
-      .child(div().flex().min_w(0).overflow_hidden().when(!isFocused, (e) => e.opacity(0.7)).child(plate(lead)))
+      .when(!narrow, (e) => e.child(div().flex().min_w(0).overflow_hidden().when(!isFocused, (x) => x.opacity(0.7)).child(plate(lead)))
       // the battle screen floats in the right corner: the buttons stay beside the title, clear of it
-      .child(div().when(!battleScreenOn(), (e) => e.flex_1()).min_w(0).overflow_hidden().child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#c0dcd8", shadow: P.line })))
-      .child(button(`hm-split-r-${pane}`, "▸", "pane.split", { pane, direction: "right" }))
-      .child(button(`hm-split-d-${pane}`, "▾", "pane.split", { pane, direction: "down" }))
-      .child(button(`hm-zoom-${pane}`, info?.zoomed ? "▫" : "□", "pane.zoom", { pane }))
-      .child(button(`hm-close-${pane}`, "✕", "pane.close", { pane })))
+      .child(div().when(!battleScreenOn(), (x) => x.flex_1()).min_w(0).overflow_hidden().child(txt(clip(`${who?.tabName ?? ""}${dir ? ` · ${dir}` : ""}`, 48), { size: 13, color: "#c0dcd8", shadow: P.line }))))
+      .children(narrow ? buttons.reverse() : buttons))
       .when(!!info?.movable, (e) => e.child(div().flex_none().w(40)).child(div().flex_1().w(0)));
   }
 }

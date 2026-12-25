@@ -42,7 +42,9 @@ export default {
     [["oldale", "left"], ["route102", "right"]],
     [["route102", "left"], ["petalburg", "right"]],
     [["petalburg", "left"], ["route104", "right"]],
-    [["route104", "up", [11, 1]], ["rustboro", "down"]], // Petalburg Woods
+    [["route104", "up", [11, 1]], ["petalburg_woods", "down", [16, 37]]],
+    [["petalburg_woods", "up", [14, 6]], ["route104_north", "down", [11, 29]]],
+    [["route104_north", "up"], ["rustboro", "down"]],
     [["rustboro", "right"], ["route116", "left"]],
     [["route116", "up", [47, 9]], ["verdanturf", "up", [8, 2]]], // Rusturf Tunnel
     [["verdanturf", "right"], ["route117", "left"]],
@@ -79,6 +81,8 @@ export default {
     { key: "route102", name: "102 號道路", layout: "LAYOUT_ROUTE102" },
     { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", shores: true },
     { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
+    // The far side of Petalburg Woods; the bridge over the pond (43) joins its two banks.
+    { key: "route104_north", name: "104 號道路 · 北側", layout: "LAYOUT_ROUTE104", crop: [0, 0, 40, 30], walkOn: [43] },
     { key: "route110", name: "110 號道路", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
     // Between Mauville City and Routes 112 and 113: no town's own road.
     { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111" },
@@ -96,6 +100,8 @@ export default {
     // Its only land is the way up to the Abandoned Ship: shallow water (23) and stairs (27).
     { key: "route108", name: "108 號水路", layout: "LAYOUT_ROUTE108", walkFrom: [29, 6], walkOn: [23, 27] },
     { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109" },
+    // Between the two parts of Route 104.
+    { key: "petalburg_woods", name: "橙華森林", layout: "LAYOUT_PETALBURG_WOODS" },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -633,7 +639,7 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route101: 12, route102: 12, route103: 12, route104: 22, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
+      route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
       route117: 38, route118: 53, route119: 53, route120: 55, route121: 55 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },

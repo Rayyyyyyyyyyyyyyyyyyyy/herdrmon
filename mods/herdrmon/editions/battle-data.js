@@ -57,10 +57,12 @@ export const STORY_PARTIES = [
 
 // The land Pokémon of each road, most common first.
 export const ROAD_WILD = {
+  petalburg_woods: ["poochyena","wurmple","shroomish","silcoon","cascoon","taillow","slakoth"],
   route101: ["wurmple","poochyena","zigzagoon"],
   route102: ["poochyena","wurmple","lotad","zigzagoon","ralts","seedot"],
   route103: ["poochyena","wingull","zigzagoon"],
   route104: ["poochyena","wurmple","marill","taillow","wingull"],
+  route104_north: ["poochyena","wurmple","marill","taillow","wingull"],
   route110: ["electrike","poochyena","gulpin","minun","oddish","wingull","plusle"],
   route111: ["sandshrew","trapinch","baltoy","cacnea"],
   route112: ["numel","marill"],

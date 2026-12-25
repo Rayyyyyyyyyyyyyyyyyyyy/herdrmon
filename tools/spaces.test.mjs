@@ -3834,7 +3834,7 @@ test("canonical and legacy layouts expose the hidden utility stack and matching 
 test("the maps are joined as in the game: every one can be reached, and each way leads back", () => {
   // Every map all ground and as large as the largest, so that each end has its tiles.
   const walk = Array.from({ length: 84 * 140 }, (_, i) => [i % 84 + 2, Math.floor(i / 84) + 3]), map = { town: [2, 3, 84, 140], walk };
-  const roads = emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route")), towns = emerald.towns.map(({ key }) => key);
+  const roads = emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route") || key === "petalburg_woods"), towns = emerald.towns.map(({ key }) => key);
   const all = (keys) => Object.fromEntries(keys.map((key) => [key, map]));
   const X = { ...emerald, art: { towns: all(towns), locations: all(roads) } };
   const next = Object.fromEntries([...towns, ...roads].map((key) => [key, SceneRoads.exitsOf(X, key)]));
@@ -3845,6 +3845,8 @@ test("the maps are joined as in the game: every one can be reached, and each way
   const beside = (key) => [...new Set(next[key].map(({ to }) => to[0]))].sort();
   assert.deepEqual(beside("route119"), ["fortree", "route118"]);
   assert.ok(!beside("route118").includes("fortree"), "only by Route 119");
+  assert.deepEqual([beside("petalburg_woods"), beside("rustboro")], [["route104", "route104_north"], ["route104_north", "route116"]]);
+  assert.equal(STORY.find(({ id }) => id === "1").where, "petalburg_woods");
   assert.equal(STORY.find(({ id }) => id === "6").where, "route119", "near the Weather Institute");
   for (const [key, exits] of Object.entries(next)) {
     assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${key} leads one way`);
@@ -3868,11 +3870,11 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = [101, 102, 103, 104, 110, 111, 112, 113, 116, 118, 119, 120, 121].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109].map((n) => `route${n}`);
+  const roads = [101, 102, 103, 104, "104_north", 110, 111, 112, 113, 116, 118, 119, 120, 121].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109].map((n) => `route${n}`);
   const stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
-  // Every town has its own road, and the field shows it once it is baked. Routes 111 and 119 lie between two of them.
+  // Every town has its own road, and the field shows it once it is baked. Routes 111 and 119 and the north of Route 104 belong to none.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
-  assert.deepEqual([...towns.map((town) => town.route), "route111", "route119"].sort(), [...roads, "route117"].sort());
+  assert.deepEqual([...towns.map((town) => town.route), "route111", "route119", "route104_north"].sort(), [...roads, "route117"].sort());
   const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" }, route101: { id: "walked" } } }, oldale = towns.find(({ key }) => key === "oldale");
   assert.deepEqual(fieldMapOf({ towns, locations, links, art }, oldale), { key: "route103", name: "103 號道路", map: art.locations.route103 });
   assert.equal(fieldMapOf({ towns, locations, links, art }, oldale, "route101").map, art.locations.route101);
@@ -3892,7 +3894,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
     const zones = locations.find((location) => location.key === key).scene.zones;
     assert.deepEqual(Object.keys(zones).sort(), ["focused", "neutral", "opposing", "player"], key);
   }
-  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...seas, ...gyms, "center", "house", "lab", "mart", ...arenas, "legends", ...stages]);
+  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...seas, "petalburg_woods", ...gyms, "center", "house", "lab", "mart", ...arenas, "legends", ...stages]);
   assert.deepEqual(locations.filter((location) => location.interior).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas]);
   assert.deepEqual(locations.filter((location) => location.compact).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
   // Every town with a leader owns its Gym, and that Gym's leader is the town's.
@@ -3913,8 +3915,8 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   assert.deepEqual(legendsLocation.scene.terrainAnchors.rayquaza, { terrain: "air", at: [31, 41] });
   assert.deepEqual(legendsLocation.scene.terrainAnchors.kyogre, { terrain: "water", at: [34, 42] });
   assert.deepEqual(legendsLocation.scene.visualOffsets.kyogre, [0, 64]);
-  const layouts = [...runtime.default.towns, ...locations].map((entry, i) => ({
-    id: entry.layout,
+  const layouts = [...new Set([...runtime.default.towns, ...locations].map((entry) => entry.layout))].map((id, i) => ({
+    id,
     blockdata_filepath: `data/layouts/Exact_${i}/map.bin`,
     border_filepath: `data/layouts/Exact_${i}/border.bin`,
   }));

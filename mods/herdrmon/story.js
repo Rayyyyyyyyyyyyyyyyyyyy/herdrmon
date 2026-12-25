@@ -10,7 +10,7 @@ import { hash } from "./shiny.js";
 export const STORY = Object.freeze([
   { id: "prologue", chapter: "序章", after: null, where: "route101", look: "prof_birch", name: "小田卷博士",
     text: "小田卷博士：救、救命啊！有野生寶可夢在追我！\n呼……得救了。我在草叢裡做調查，冷不防就被撲上來了。\n你和夥伴配合得真好！豐緣很大，帶著牠到處走走吧。" },
-  { id: "1", chapter: "第 1 章", after: null, where: "route104", look: "aqua_member_m", name: "海洋隊手下",
+  { id: "1", chapter: "第 1 章", after: null, where: "petalburg_woods", look: "aqua_member_m", name: "海洋隊手下",
     text: "海洋隊手下：我在橙華森林等得腳都麻了！得文公司的文件，交出來！\n什麼，你要護著那個研究員？\n可惡，小鬼還挺行的……海洋隊在卡那茲市還有事要辦，先放過你！" },
   { id: "2", chapter: "第 2 章", after: "roxanne", where: "dewford", look: "steven", name: "大吾",
     text: "大吾：你好，我是大吾。為了找稀有的石頭，我連石之洞窟這種地方都會來。\n你的寶可夢很有精神呢。繼續鍛鍊下去，說不定哪天會成為冠軍喔。\n那麼，我得趕路了。" },

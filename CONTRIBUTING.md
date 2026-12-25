@@ -34,11 +34,7 @@ Never edit the installed copy in `~/.config/herdr-app/` directly.
 Run these before opening a PR:
 
 ```sh
-for f in mods/herdrmon/*.js tools/*.mjs tools/lib/*.mjs tools/editions/*.mjs; do node --check "$f" || exit 1; done
-node tools/gallery-audit.mjs
-node --test tools/*.test.mjs
-node tools/wiki-lint.mjs
-node tools/wiki-lint.mjs --diff --strict
+node tools/check.mjs
 cargo fmt --manifest-path tools/emulator/Cargo.toml -- --check
 cargo +1.85.0 test --locked --manifest-path tools/emulator/Cargo.toml
 cargo +1.85.0 clippy --locked --manifest-path tools/emulator/Cargo.toml --all-targets -- -D warnings
@@ -50,7 +46,7 @@ the exact commands run and record any skipped platform/tool check explicitly.
 
 ### Runtime Invariants to Watch
 
-- **QuickJS step budget (`herdr-app check`):** `checking()` renders all 19 UI role roots synchronously in one pass. Heavy roles use compact check-only fixtures; keep every stable `hm-check-role-*` wrapper and bound new grids without changing normal rendering.
+- **QuickJS step budget (`herdr-app check`):** `checking()` renders every UI role root synchronously in one pass. Heavy roles use compact check-only fixtures; keep every stable `hm-check-role-*` wrapper and bound new grids without changing normal rendering.
 - **`checking()` guards:** Never start background `cx.timer`, `cx.spawn`, `gitStore.subscribe`, `music.loadIndex`, or `nextCommand()` loops when `checking()` is `true`.
 - **`demo: true` parity:** Roles with `demo: true` must never read or leak real spaces, paths, or terminals, and must not mutate `herdrmon.levels` or `herdrmon.recent`.
 - **Stable state & gallery paths:** Keep canonical `layouts/herdrmon.json` / `layouts/herdrmon.svg`, compatibility `layouts/Herdrmon-Emerald.json` / `layouts/Herdrmon-Emerald.svg`, `themes/Herdrmon-Emerald.json`, `mods/herdrmon/`, `RECIPE.md`, `preview.png`, and `shared.json` keys (`herdrmon.*`) backward-compatible.

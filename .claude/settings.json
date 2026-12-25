@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(find / *)",
+      "Bash(find ~ *)",
+      "Bash(find $HOME *)",
+      "Bash(rtk find / *)",
+      "Bash(rtk find ~ *)",
+      "Bash(rtk find $HOME *)"
+    ]
+  }
+}

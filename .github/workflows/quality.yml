@@ -20,23 +20,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - name: Gallery and JSON audit
+      - name: Layout images
         run: |
-          node tools/gallery-audit.mjs
-          node -e 'const fs=require("fs"),cp=require("child_process"); for(const f of cp.execFileSync("git",["ls-files","*.json"],{encoding:"utf8"}).trim().split(/\n/).filter(Boolean)) JSON.parse(fs.readFileSync(f,"utf8"));'
           test -f layouts/herdrmon.svg
           test -f layouts/Herdrmon-Emerald.svg
-      - name: JavaScript syntax and tests
-        run: |
-          for f in mods/herdrmon/*.js tools/*.mjs tools/lib/*.mjs tools/editions/*.mjs; do node --check "$f"; done
-          node --test tools/*.test.mjs
-      - name: Wiki freshness
+      - name: Every Node check (the same command as in AGENTS.md)
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          node tools/wiki-lint.mjs
           if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            node tools/wiki-lint.mjs --diff --strict --base "$BASE_SHA"
+            node tools/check.mjs --base "$BASE_SHA"
+          else
+            node tools/check.mjs
           fi
       - name: Shell scripts
         run: shellcheck -e SC1010 tools/install.sh tools/screenshots.sh mods/herdrmon/play.sh

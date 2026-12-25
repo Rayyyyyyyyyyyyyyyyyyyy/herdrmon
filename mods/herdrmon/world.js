@@ -1309,7 +1309,7 @@ export default class World {
           this.ensureAnimTicker(cx);
         } else {
           this.doorFade = { startedAt: now, until: now + DOOR_FADE_MS };
-          const ex = Number(entrance?.x), ey = Number(entrance?.y), shore = travelSet(walkSet, surfSet, { x: ex, y: ey });
+          const ex = Number(entrance?.x), ey = Number(entrance?.y), shore = travelSet(walkSet, surfSet, { x: ex, y: ey }, { x: tx, y: ty });
           const path = (interior || entered) && Number.isFinite(ex) && Number.isFinite(ey)
             ? (bfsPath(shore, ex, ey, tx, ty, entityTiles) ?? bfsPath(shore, ex, ey, tx, ty))
             : null;
@@ -1412,7 +1412,7 @@ export default class World {
     const lines = trainerLines(walkSet, rival, entityTiles), beside = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
       .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)));
     const [to] = (lines.length && !(rival.story && beside.length) ? lines : beside)
-      .map((tile) => ({ tile, steps: (bfsPath(travelSet(walkSet, surfSet, { x, y }), x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
+      .map((tile) => ({ tile, steps: (bfsPath(travelSet(walkSet, surfSet, { x, y }, tile), x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
       .sort((a, b) => a.steps - b.steps);
     if (to) this.sendPlayer({ spaceId, mapKey, address: target.address, x: to.tile.x, y: to.tile.y, rival: rival.key, face: faceToward(to.tile.x, to.tile.y, rival.x, rival.y) }, cx);
   }

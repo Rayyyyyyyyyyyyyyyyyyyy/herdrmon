@@ -194,6 +194,11 @@ function bakeMap(entry, layouts, bucket) {
     if (from ? comp.includes(from) : comp.length > best.length) best = comp;
   }
   if (from && !best.length) throw new Error(`${entry.layout} walkFrom is not walkable: ${entry.walkFrom}`);
+  // `shores` keeps the land across the water too, wherever `map.surf` below leads to it.
+  if (entry.shores) {
+    const water = [...components(rawSurf)].filter((comp) => comp.length >= SURF_MIN).flat().map((key) => [key, rawSurf.get(key)]);
+    best = [...components(new Map([...rawWalk, ...water]))].find((comp) => comp.includes(best[0])).filter((key) => rawWalk.has(key));
+  }
   const walk = best.map((k) => rawWalk.get(k));
   if (!walk.length) throw new Error(`${entry.layout} produced an empty walk component`);
   const map = { file: save(`${bucket}/${entry.key}.png`, scale(img, K)), w: TW, h: TH, town: [ox, oy, W, H], walk };

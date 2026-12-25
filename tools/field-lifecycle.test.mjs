@@ -739,6 +739,33 @@ test("the water's edge leads out too: off it surfing, in on the water, and on to
   assert.deepEqual(leave(3, 11), { townKey: "town", wet: false, y: 0, surfing: false });
 });
 
+test("the player surfs to an agent or a press on the far bank, and walks wherever there is a way by land", () => {
+  // Water down the middle, all the way or with a crossing in the top row.
+  for (const crossing of [false, true]) {
+    const f = fieldFixture(), world = f.make("world"), field = map(), wet = ([x, y]) => (x === 5 || x === 6) && !(crossing && y === 0);
+    delete world.syncPlayer;
+    field.surf = field.walk.filter(wet).map(([x, y]) => [x, y, 1]);
+    field.walk = field.walk.filter((tile) => !wet(tile));
+    f.X.art.towns.town = field;
+    f.state.placeCast = (list) => ({ out: Object.fromEntries(list.map((p) => [p.address, { x: p.address === "a" ? 1 : 10, y: 8, trainerSpot: { x: p.address === "a" ? 2 : 9, y: 8 } }])),
+      walkSet: Field.walkSetOf(field), surfSet: Field.surfSetOf(field), entityTiles: new Set(["1,8", "10,8"]), reservedTiles: new Set() });
+    const focus = (address) => { f.state.cast = ["a", "b"].map((name) => person(name, { status: "idle", focused: name === address })); f.state.focus = address; };
+    const travels = (now, to) => {
+      f.render(world, now);
+      assert.equal(world.player.mode, "run", "never flies");
+      assert.equal(world.player.path.some(wet), !crossing);
+      f.render(world, now + 9000);
+      assert.deepEqual([world.player.x, world.player.y], to);
+    };
+    focus("a");
+    f.render(world, 0);
+    focus("b");
+    travels(100, [9, 8]);
+    f.id("hm-map").props.on_mouse_down({ local_position: { x: 35, y: 65 }, bounds: { width: 120, height: 120 } }, f.cx);
+    travels(20000, [3, 6]);
+  }
+});
+
 test("no one is put on water that leads out", () => {
   const all = map().walk, edge = ([x]) => x === 11, wet = ([x]) => x > 9;
   const field = { ...map(), walk: all.filter((tile) => !wet(tile)), surf: all.filter(wet).map(([x, y]) => [x, y, x === 10 ? 1 : 0]), waterWild: { slots: [{ species: "marill", min: 5, max: 9, rate: 60 }] } };

@@ -402,6 +402,17 @@ test("every way out of a baked map can be reached on foot and surfing, leads one
   }
 });
 
+test("a baked map is one piece of land, or with `shores` all the land its water leads to", () => {
+  const X = bakedEdition();
+  if (!X) return;
+  for (const { key, shores } of [...emerald.towns, ...emerald.locations]) {
+    const { walk, surf } = X.art.towns[key] ?? X.art.locations[key], land = new Set(walk.map(([x, y]) => `${x},${y}`)), all = new Set([...land, ...surf.map(([x, y]) => `${x},${y}`)]);
+    const [[x, y]] = walk, cut = (ground) => walk.some(([tx, ty]) => !bfsPath(ground, x, y, tx, ty));
+    assert.equal(cut(land), !!shores, key);
+    assert.ok(!cut(all), key);
+  }
+});
+
 test("no agent and no Pokémon of the party is put on a way out of a baked map", () => {
   const X = bakedEdition();
   if (!X) return;

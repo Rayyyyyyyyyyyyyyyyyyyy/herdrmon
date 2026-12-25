@@ -38,6 +38,7 @@ export default {
     [["littleroot", "up"], ["route101", "down"]],
     [["route101", "up"], ["oldale", "down"]],
     [["oldale", "up"], ["route103", "down"]],
+    [["route103", "right"], ["route110", "left", [3, 40]]], // further down in the game, on the part left out
     [["oldale", "left"], ["route102", "right"]],
     [["route102", "left"], ["petalburg", "right"]],
     [["petalburg", "left"], ["route104", "right"]],
@@ -60,7 +61,7 @@ export default {
     [["route111", "left", [0, 9]], ["route113", "right"]],
     [["route112", "left", [18, 8]], ["lavaridge", "right"]],
     [["route113", "left"], ["fallarbor", "right"]],
-    [["mauville", "right"], ["route118", "left", [3, 9]]], // across the water
+    [["mauville", "right"], ["route118", "left"]],
     [["route118", "up"], ["fortree", "left"]], // Route 119 is left out
     [["fortree", "right"], ["route120", "up"]], // the start of Route 120 is left out
     [["route120", "right"], ["route121", "left"]],
@@ -71,10 +72,11 @@ export default {
   locations: [
     { key: "route117", name: "117 號道路 · 培育屋", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
     // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones, at least 40 tiles wide: the World shows about 37.
+    // `shores` keeps the land on both sides of a road's water, where only the largest piece would stay.
     // Route 101 is only 20 wide, so it is drawn again on both sides (`repeat`); nobody walks there.
     { key: "route101", name: "101 號道路", layout: "LAYOUT_ROUTE101", repeat: true },
     { key: "route102", name: "102 號道路", layout: "LAYOUT_ROUTE102" },
-    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 0, 50, 22] },
+    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", shores: true },
     { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
     { key: "route110", name: "110 號道路", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
     // Between Mauville City and Routes 112 and 113: no town's own road.
@@ -82,7 +84,7 @@ export default {
     { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [0, 38, 40, 22] },
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
     { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
-    { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [25, 0, 55, 20] },
+    { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", shores: true },
     { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [0, 38, 40, 30] },
     { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
     // Water routes: no land Pokémon of their own, so no trainers or swarms either.

@@ -3851,7 +3851,7 @@ test("the maps are joined as in the game: every one can be reached, and each way
   }
   const tile = next.route116.filter(({ to }) => to[0] === "verdanturf");
   assert.deepEqual(tile.map(({ x, y, side }) => [x, y, side]), [[49, 12, "up"]], "counted from the crop's corner");
-  assert.deepEqual([...new Set(next.route103.map(({ side }) => side))], ["down"], "no way out where the table has none");
+  assert.deepEqual([...new Set(next.route103.map(({ to, side }) => `${side} ${to[0]}`))].sort(), ["down oldale", "right route110"], "no way out where the table has none");
   const half = { ...X, art: { towns: all(["mauville"]), locations: all(["route110"]) } };
   assert.deepEqual([...new Set(SceneRoads.exitsOf(half, "mauville").map(({ to }) => to[0]))], ["route110"], "nor to a map that isn't baked");
   for (const key of ["gym", "mt_chimney", "legends"]) assert.deepEqual(SceneRoads.exitsOf(X, key), []);

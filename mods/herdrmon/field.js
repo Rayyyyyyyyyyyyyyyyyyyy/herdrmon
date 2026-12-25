@@ -20,9 +20,9 @@ export function cameraOn(focus, view, [start, length], whole) {
   return Math.round(whole <= view ? (whole - view) / 2 : Math.max(0, Math.min(whole - view, at)));
 }
 
-/** What the player crosses between two tiles: the land, and the water too only when one of them is on it. */
-export const travelSet = (walkSet, surfSet, ...ends) =>
-  ends.some(({ x, y }) => surfSet.has(keyOf(x, y))) ? new Set([...walkSet, ...surfSet]) : walkSet;
+/** What the player crosses between two tiles: the land, and the water too only when no way by land joins them. */
+export const travelSet = (walkSet, surfSet, from, to) =>
+  bfsPath(walkSet, from.x, from.y, to.x, to.y) ? walkSet : new Set([...walkSet, ...surfSet]);
 
 export function bfsPath(walkSet, sx, sy, gx, gy, blocked = null) {
   return cardinalPath(walkSet, sx, sy, gx, gy, blocked);

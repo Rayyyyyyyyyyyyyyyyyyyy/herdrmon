@@ -413,6 +413,14 @@ test("a baked map is one piece of land, or with `shores` all the land its water 
   }
 });
 
+test("the woods in the north of Route 115 are one piece", () => {
+  const X = bakedEdition();
+  if (!X) return;
+  const { walk, town: [ox, oy] } = X.art.locations.route115, land = new Set(walk.map(([x, y]) => `${x},${y}`));
+  // From the end of the path between the trees to the tall grass, the Berry patch and the stairs up the mountain.
+  for (const [x, y] of [[8, 6], [13, 6], [18, 14]]) assert.ok(bfsPath(land, ox + 11, oy + 18, ox + x, oy + y), `${x},${y}`);
+});
+
 test("no agent and no Pokémon of the party is put on a way out of a baked map", () => {
   const X = bakedEdition();
   if (!X) return;

@@ -115,7 +115,8 @@ export default {
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
     { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", walkOn: [12] }, // hilltops (12)
     // The way up from Rustboro City and, across the water, the mouth of Meteor Falls.
-    { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", shores: true, walkOn: [12] },
+    // `steps` pass behind treetops, which are no ground elsewhere: they join the woods in the north.
+    { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", shores: true, walkOn: [12], steps: [[10, 18], [13, 18], [8, 23], [9, 26], [15, 24], [9, 6], [7, 12]] },
     { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", shores: true },
     { key: "route119", name: "119 號道路", layout: "LAYOUT_ROUTE119", crop: [0, 0, 40, 80] },

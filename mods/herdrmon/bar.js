@@ -409,7 +409,7 @@ export default class Bar {
     const signTown = worldView?.ambientSootopolis
       ? { name: HOENN_MAP.destinations.sootopolis.name, sub: null }
       : worldView?.id === "legends"
-        ? { name: "琉璃市 · 傳說", sub: null }
+        ? { name: X.locations.find(({ key }) => key === "legends").name, sub: null }
         : worldView?.id === "town" ? { name: fieldMapOf(X, town, shared(ROADS_KEY)?.[shown?.id]).name, sub: null } : town;
     const waiting = list.filter((p) => p.kind === "agent" && p.status === "blocked");
     const d = new Date(), clock = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;

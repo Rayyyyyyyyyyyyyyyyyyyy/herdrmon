@@ -3,24 +3,27 @@
 // Pure edits of the roster, like roster.js; battle.js works out the fight.
 import { fight, openBattle } from "./battle.js";
 import { MAX_LEVEL, battleExp, evolutionOf, makeMon, wildForm } from "./growth.js";
+import emerald from "./editions/emerald.js";
 import { monLabel } from "./editions/pokedex.js";
 import { LEADERS, ROAD_WILD, STORY_PARTIES } from "./editions/battle-data.js";
 import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
 import { dayOf, landPool } from "./scenes.js";
 import { hash, pick } from "./shiny.js";
+import { HOENN_MAP } from "./spaces.js";
 import { STORY, nextStory } from "./story.js";
 
 const place = (name, town, items) => ({ name, town, items });
 const HALL = "彩悠市";
+const townOf = (leader) => emerald.towns.find((town) => town.leader === leader).name;
 const PLACES = {
-  roxanne: place("杜娟", "卡那茲市", { rare_candy: 1, protein: 1 }),
-  brawly: place("藤樹", "武鬥鎮", { rare_candy: 1, macho_brace: 1 }),
-  wattson: place("鐵旋", "紫堇市", { rare_candy: 2, thunder_stone: 1 }),
-  flannery: place("亞莎", "釜炎鎮", { rare_candy: 2, fire_stone: 1 }),
-  norman: place("千里", "橙華市", { rare_candy: 2, exp_share: 1 }),
-  winona: place("娜琪", "茵鬱市", { rare_candy: 3, carbos: 2 }),
+  roxanne: place("杜娟", townOf("roxanne"), { rare_candy: 1, protein: 1 }),
+  brawly: place("藤樹", townOf("brawly"), { rare_candy: 1, macho_brace: 1 }),
+  wattson: place("鐵旋", townOf("wattson"), { rare_candy: 2, thunder_stone: 1 }),
+  flannery: place("亞莎", townOf("flannery"), { rare_candy: 2, fire_stone: 1 }),
+  norman: place("千里", townOf("norman"), { rare_candy: 2, exp_share: 1 }),
+  winona: place("娜琪", townOf("winona"), { rare_candy: 3, carbos: 2 }),
   tate_and_liza: place("小楓與小南", "綠嶺市", { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
-  juan: place("亞當", "琉璃市", { master_ball: 1, water_stone: 1 }),
+  juan: place("亞當", HOENN_MAP.destinations.sootopolis.name, { master_ball: 1, water_stone: 1 }),
   sidney: place("花月", HALL, { rare_candy: 3, link_cable: 1 }),
   phoebe: place("芙蓉", HALL, { rare_candy: 3, link_cable: 1 }),
   glacia: place("波妮", HALL, { rare_candy: 3, link_cable: 1 }),

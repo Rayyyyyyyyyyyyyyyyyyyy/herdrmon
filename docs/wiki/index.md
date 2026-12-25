@@ -2,6 +2,36 @@
 
 A cross-linked knowledge base for `herdrmon` contributors and coding agents. Kept synchronized with `mods/`, `tools/`, `layouts/`, and `KEYS.json`.
 
+## Where things are
+
+Look here before you search. `node tools/wiki-lint.mjs` fails when a path in the second column is gone or a file in `docs/` has no row, so add a row for anything you had to search for.
+
+| Looking for | Path | Notes |
+| --- | --- | --- |
+| Specs: Gym battles, status moves, PP, items | `docs/pokemon-master.md` `docs/battle-status-spec.md` | In Chinese, like the next two rows |
+| Specs: party, PC, Day Care and summary screens | `docs/pokemon-screens-spec.md` `docs/pokemon-summary-spec.md` | |
+| Spec and lines of the story | `docs/story-spec.md` `docs/story-lines.md` | |
+| Agent hooks and subagents | `docs/agent-hooks.md` `docs/cursor-subagents-onboarding.md` | |
+| Terminal input patch for Herdr | `docs/compat/` | |
+| Look and feel, gallery recipe | `DESIGN.md` `RECIPE.md` | |
+| Pictures in the README, demo video | `docs/` `production/demo/` | |
+| The game's source and pictures (pokeemerald) | `.cache/pokeemerald/` | Only part is checked out; see below for the rest |
+| Wild encounters, maps, tilesets | `.cache/pokeemerald/src/data/wild_encounters.json` `.cache/pokeemerald/data/layouts/` `.cache/pokeemerald/data/maps/` `.cache/pokeemerald/data/tilesets/` | |
+| Pokémon, trainer and people pictures | `.cache/pokeemerald/graphics/pokemon/` `.cache/pokeemerald/graphics/trainers/` `.cache/pokeemerald/graphics/object_events/` | |
+| Item icons | `.cache/pokeemerald/graphics/items/icons/` `.cache/pokeemerald/graphics/items/icon_palettes/` | |
+| Pictures of the game's screens: summary, party, PC, battle | `.cache/pokeemerald/graphics/summary_screen/` `.cache/pokeemerald/graphics/party_menu/` `.cache/pokeemerald/graphics/pokemon_storage/` `.cache/pokeemerald/graphics/battle_interface/` `.cache/pokeemerald/graphics/battle_environment/` | |
+| Battle rules, moves, trainers' parties, Day Care | `.cache/pokeemerald/src/battle_util.c` `.cache/pokeemerald/data/battle_scripts_1.s` `.cache/pokeemerald/src/data/battle_moves.h` `.cache/pokeemerald/src/data/trainers.h` `.cache/pokeemerald/src/data/trainer_parties.h` `.cache/pokeemerald/src/daycare.c` | The files `tools/build-growth.mjs` reads are also in `.cache/growth/` |
+| The game's songs and sounds | `.cache/pokeemerald-sound/` | |
+| Baked art | `mods/herdrmon/art/emerald/` | `manifest.json` lists it |
+| What gets baked, and how | `tools/editions/emerald.mjs` `tools/build-art.mjs` | |
+| Generated game data: moves, growth, parties, texts | `mods/herdrmon/editions/` | From `tools/build-growth.mjs` and `tools/build-names.mjs` |
+| Recorded move animations and Rayquaza's cutscene | `tools/move-films/` `tools/ray-scene/` | |
+| The installed copy | `~/.config/herdr-app/mods/herdrmon/` | `sh tools/install.sh` writes it |
+| Herdr's own docs and API types | `~/.config/herdr-app/AGENTS.md` `~/.config/herdr-app/herdr.d.ts` | |
+
+- **Not checked out in `.cache/pokeemerald/`?** Find it with `git -C .cache/pokeemerald ls-tree -r --name-only HEAD | grep <name>` and read it with `git -C .cache/pokeemerald show HEAD:<path>`, which fetches that one file.
+- **No `.cache/` or `mods/herdrmon/art/`?** Git ignores both, so a new worktree has neither: use the main checkout's (first line of `git worktree list`), or bake with `node tools/build-art.mjs`.
+
 ## Pages
 
 - [Architecture & UI Roles](architecture-and-roles.md) — Canonical layout grid and two-panel utility stack, compatibility alias, responsive tabs, grouped settings/keys, mod entrypoint (`main.js`), all 22 UI roles, compact check fixtures, and `kit.js` primitives.

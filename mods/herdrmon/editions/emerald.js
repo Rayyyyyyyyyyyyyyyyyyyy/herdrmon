@@ -32,6 +32,36 @@ export default {
     { key: "pacifidlog", name: "暮水鎮", layout: "LAYOUT_PACIFIDLOG_TOWN", route: "route121" },
   ],
 
+  // Which maps lead to which, both ways, as in the game: [map, side of it, tile?] at each end. Without a tile it is all the
+  // ground on that side; a tile is counted from the corner of the `crop`, like `scene.anchors`.
+  links: [
+    [["littleroot", "up"], ["route101", "down"]],
+    [["route101", "up"], ["oldale", "down"]],
+    [["oldale", "up"], ["route103", "down"]],
+    [["oldale", "left"], ["route102", "right"]],
+    [["route102", "left"], ["petalburg", "right"]],
+    [["petalburg", "left"], ["route104", "right"]],
+    [["route104", "up", [11, 1]], ["rustboro", "down"]], // Petalburg Woods
+    [["rustboro", "right"], ["route116", "left"]],
+    [["route116", "up", [47, 9]], ["verdanturf", "up", [8, 2]]], // Rusturf Tunnel
+    [["verdanturf", "right"], ["route117", "left"]],
+    [["route117", "right"], ["mauville", "left"]],
+    [["mauville", "down"], ["route110", "up"]],
+    [["route110", "down", [9, 41]], ["slateport", "up", [18, 9]]], // the rest of Route 110 is left out
+    [["route104", "left", [17, 13]], ["dewford", "up"]], // by boat
+    [["dewford", "right"], ["slateport", "right", [28, 13]]], // by boat
+    [["mauville", "up"], ["route111", "down"]],
+    [["route111", "left", [0, 68]], ["route112", "right"]],
+    [["route111", "left", [0, 9]], ["route113", "right"]],
+    [["route112", "left", [18, 8]], ["lavaridge", "right"]],
+    [["route113", "left"], ["fallarbor", "right"]],
+    [["mauville", "right"], ["route118", "left", [3, 9]]], // across the water
+    [["route118", "up"], ["fortree", "left"]], // Route 119 is left out
+    [["fortree", "right"], ["route120", "up"]], // the start of Route 120 is left out
+    [["route120", "right"], ["route121", "left"]],
+    [["route121", "right"], ["pacifidlog", "left"]], // by boat
+  ],
+
   // Activity and interaction locations. These are independent of stable space→town assignment.
   locations: [
     { key: "route117", name: "117 號道路 · 培育屋", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },

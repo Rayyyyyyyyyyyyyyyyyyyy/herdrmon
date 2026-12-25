@@ -868,7 +868,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
     roster: () => Roster.readRoster(sharedState.get(Roster.ROSTER_KEY)), cancelMonEvolution: Roster.cancelMonEvolution,
     saveRoster: (next) => sharedState.set(Roster.ROSTER_KEY, next),
     RNG_REPORT_KEY, ROLLS_KEY, weather: () => ({ kind: "clear" }), resolveWorldWeather, colorway: () => ({ key: "green" }),
-    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, randomRoad: SceneRoads.randomRoad, ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, rivalOn, storyOn, roadExits: () => [],
+    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, mapAt: SceneRoads.mapAt, exitsOf: () => [], ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, rivalOn, storyOn,
     nearestWalkable: Field.nearestWalkable, battleSpots: Field.battleSpots, strollAt: Field.strollAt, strollFoeSpot: Field.strollFoeSpot, trainerLines: Field.trainerLines,
     planScene: interactionsLive ? Choreography.planScene : ({ focusedPerson }) => ({ entityTiles: [], motionActive: false, focusedPerson }),
     sceneFrame: interactionsLive ? Choreography.sceneFrame : (plan, tick) => ({ actors: sceneActors?.(plan, tick) ?? [], effects: [] }),
@@ -3827,6 +3827,31 @@ test("canonical and legacy layouts expose the hidden utility stack and matching 
   assert.deepEqual(keys["layout:herdrmon"], keys["layout:Herdrmon-Emerald"]);
 });
 
+test("the maps are joined as in the game: every one can be reached, and each way leads back", () => {
+  // Every map all ground and as large as the largest, so that each end has its tiles.
+  const walk = Array.from({ length: 84 * 140 }, (_, i) => [i % 84 + 2, Math.floor(i / 84) + 3]), map = { town: [2, 3, 84, 140], walk };
+  const roads = emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route")), towns = emerald.towns.map(({ key }) => key);
+  const all = (keys) => Object.fromEntries(keys.map((key) => [key, map]));
+  const X = { ...emerald, art: { towns: all(towns), locations: all(roads) } };
+  const next = Object.fromEntries([...towns, ...roads].map((key) => [key, SceneRoads.exitsOf(X, key)]));
+  const reached = new Set(["littleroot"]);
+  for (const key of reached) for (const { to } of next[key]) reached.add(to[0]);
+  assert.deepEqual([...reached].sort(), [...towns, ...roads].sort());
+  for (const [key, exits] of Object.entries(next)) {
+    assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${key} leads one way`);
+    for (const to of new Set(exits.map((exit) => exit.to))) {
+      const gates = SceneRoads.gatesOf(X, to);
+      assert.ok(gates.length && gates.every(({ x, y }) => next[to[0]].some((exit) => exit.x === x && exit.y === y && exit.to[0] === key)), `${key} and ${to[0]}`);
+    }
+  }
+  const tile = next.route116.filter(({ to }) => to[0] === "verdanturf");
+  assert.deepEqual(tile.map(({ x, y, side }) => [x, y, side]), [[49, 12, "up"]], "counted from the crop's corner");
+  assert.deepEqual([...new Set(next.route103.map(({ side }) => side))], ["down"], "no way out where the table has none");
+  const half = { ...X, art: { towns: all(["mauville"]), locations: all(["route110"]) } };
+  assert.deepEqual([...new Set(SceneRoads.exitsOf(half, "mauville").map(({ to }) => to[0]))], ["route110"], "nor to a map that isn't baked");
+  for (const key of ["gym", "mt_chimney", "legends"]) assert.deepEqual(SceneRoads.exitsOf(X, key), []);
+});
+
 test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact sparse paths from upstream metadata", async () => {
   const root = path.join(import.meta.dirname, "..");
   const runtime = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "editions", "emerald.js")));
@@ -3842,17 +3867,16 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" }, route101: { id: "walked" } } }, oldale = towns.find(({ key }) => key === "oldale");
   assert.deepEqual(fieldMapOf({ towns, locations, art }, oldale), { key: "route103", name: "103 號道路", map: art.locations.route103 });
   assert.equal(fieldMapOf({ towns, locations, art }, oldale, "route101").map, art.locations.route101);
-  assert.equal(fieldMapOf({ towns, locations, art }, oldale, "gym").key, "route103", "only roads can be walked to");
+  assert.equal(fieldMapOf({ towns, locations, art }, oldale, "gym").key, "route103", "only roads and towns can be walked to");
+  assert.deepEqual(fieldMapOf({ towns, locations, art }, towns[0], "oldale"), { key: "oldale", name: "古玫鎮", map: art.towns.oldale });
   // The story's maps are for the story alone: no road, no Gym or Arena, no agent's scene.
   const everywhere = { towns, locations, art: { towns: {}, locations: Object.fromEntries(locations.map(({ key }) => [key, { key }])) } };
   const reached = new Set(["gym", "arena"].flatMap((kind) => Array.from({ length: 99 }, (_, i) => sceneLocationFor(locations, kind, { seed: `agent-${i}` }).key)));
-  for (let roll = 0; roll < 99; roll++) reached.add(SceneRoads.randomRoad(everywhere, "route103", roll));
+  for (const [from, to] of runtime.default.links) for (const [key] of [from, to]) reached.add(key);
   for (const key of stages) {
     assert.ok(!reached.has(key) && !SceneRoads.SCENE_IDS.includes(key), key);
     assert.equal(fieldMapOf(everywhere, oldale, key).key, "route103", key);
   }
-  assert.deepEqual([0, 1, 2].map((roll) => SceneRoads.randomRoad({ towns, art }, "route103", roll)), ["route101", "route101", "route101"]);
-  assert.equal(SceneRoads.randomRoad({ towns, art: { locations: { route103: {} } } }, "route103", 0), null);
   assert.deepEqual(fieldMapOf({ towns, locations, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古玫鎮", map: art.towns.oldale });
   for (const key of arenas) {
     const zones = locations.find((location) => location.key === key).scene.zones;

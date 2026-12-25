@@ -601,30 +601,34 @@ test("a strolling Pokémon meets a wild one, fights where it stands, and walks h
   assert.equal(f.state.roster.mons[id].foughtAt, begun);
 });
 
-test("walking off the edge takes the whole space to another road, in from the other side, and it stays there", () => {
+test("walking off the edge takes the whole space where that way leads, in at its other end, and the same way leads back", () => {
   const f = fieldFixture(), world = f.make("world");
   delete world.syncPlayer;
   f.walk(Field.walkSetOf(map()));
-  f.X.towns = [{ key: "town", route: "route102" }];
+  f.X.towns = [{ key: "town", name: "TOWN", route: "route102" }];
   f.X.locations.push({ key: "route102", name: "ROUTE 102" }, { key: "route111", name: "ROUTE 111" });
   Object.assign(f.X.art.locations, { route102: map(), route111: map() });
+  f.X.links = [[["route102", "right"], ["route111", "left", [3, 5]]], [["route111", "up"], ["town", "down"]], [["route102", "left"], ["route103", "right"]]];
   f.X.outbreaks = ["treecko"];
   // One when they swarm on the other road.
   const day = Array.from({ length: 99 }, (_, i) => new Date(2026, 11, 24 + i, 12).getTime()).find((at) => Scenes.outbreakOn(f.X, Scenes.dayOf(at)).road === "route111");
   f.sharedState.set(Scenes.ROADS_KEY, { closed: "route102" });
   f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle" })];
+  const press = (x, y) => f.id("hm-map").props.on_mouse_down({ local_position: { x, y }, bounds: { width: 120, height: 120 } }, f.cx);
   f.render(world, day + 0);
   assert.equal(world.player.townKey, "route102");
-  assert.ok(f.has("hm-exit-0"));
-  f.id("hm-map").props.on_mouse_down({ local_position: { x: 119, y: 75 }, bounds: { width: 120, height: 120 } }, f.cx);
-  assert.equal(world.walkTo.exit, "right");
+  assert.ok(f.has("hm-exit-0") && !f.has("hm-exit-1"), "no arrow where nothing is, nor to a map without art");
+  press(10, 75);
+  assert.equal(world.walkTo.exit, null, "nor a way out");
+  press(119, 75);
   f.render(world, day + 1);
   assert.equal(f.sharedState.get(Scenes.ROADS_KEY).s, undefined, "not before the player gets there");
   f.render(world, day + 9000);
   assert.deepEqual({ ...f.sharedState.get(Scenes.ROADS_KEY) }, { s: "route111" }, "closed spaces are dropped");
   assert.match(world.messageAt(day + 9000).text, /ROUTE 111 了！今天這裡有大量的 treecko 出沒/);
   f.render(world, day + 9020);
-  assert.deepEqual([world.player.townKey, world.player.mode, world.player.path[0][0]], ["route111", "run", 0], "in from the left");
+  assert.deepEqual([world.player.townKey, world.player.mode, world.player.path[0][0]], ["route111", "run", 3], "in at the one tile it leads to");
+  assert.ok(f.has("hm-exit-0") && f.has("hm-exit-1") && !f.has("hm-exit-2"));
   assert.ok(f.has("hm-a-p") && f.has("hm-b-p"));
   f.render(world, day + 20000);
   assert.deepEqual([world.player.townKey, world.player.x, world.player.y], ["route111", 2, 8]);
@@ -632,6 +636,27 @@ test("walking off the edge takes the whole space to another road, in from the ot
   delete reloaded.syncPlayer;
   f.render(reloaded, day + 20001);
   assert.equal(reloaded.player.townKey, "route111");
+
+  const cross = (x, y, at) => { press(x, y); f.render(reloaded, at); f.render(reloaded, at + 9000); f.render(reloaded, at + 9020); f.render(reloaded, at + 18000); return reloaded.player.townKey; };
+  f.state.roster = newGame();
+  assert.equal(cross(75, 5, day + 30000), "town", "a town can be walked into");
+  assert.match(textOf(f.id("hm-map")), /map\.png/);
+  assert.ok(!f.has("hm-rival"), "no trainers there");
+  assert.equal(cross(75, 119, day + 60000), "route111");
+  assert.equal(cross(35, 55, day + 90000), "route102", "back by the same tile");
+  assert.ok(f.has("hm-rival"), "but one here");
+
+  for (const options of [{ demo: true }, { check: true }]) {
+    const quiet = fieldFixture(options), view = quiet.make("world");
+    delete view.syncPlayer;
+    quiet.X.locations.push({ key: "route102", name: "ROUTE 102" });
+    quiet.X.art.locations.route102 = map();
+    quiet.X.links = [[["town", "down"], ["route102", "up"]]];
+    quiet.state.cast = [person("a", { status: "idle", focused: true })];
+    quiet.render(view, 0);
+    assert.equal(quiet.has("hm-map"), !!options.demo);
+    assert.ok(!quiet.has("hm-exit-0"), "no way out");
+  }
 });
 
 test("a trainer stands on the road: a press walks you over, the battle is saved once, and they are gone", () => {
@@ -642,6 +667,9 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
     f.X.locations.push({ key: "route102", name: "ROUTE 102" });
     f.X.art.locations.route102 = map();
     f.X.trainers = ["brendan", "may", "lass", "camper"];
+    f.X.art.locations.route103 = map();
+    f.X.locations.push({ key: "route103", name: "ROUTE 103" });
+    f.X.links = ["left", "right"].map((side) => [["route102", side], ["route103", side]]);
     f.walk(Field.walkSetOf(map()));
     f.state.roster = { ...own, mons: { [id]: Growth.makeMon({ id, species: "treecko", level: 15, how: "starter", at: 0 }, () => 65535) }, duty: busy ? { "a:b": { mon: id, working: true } } : {} };
     f.state.cast = [person("a", { status: "idle", focused: true, monId: id })];
@@ -649,7 +677,7 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
     return { f, world, own: f.state.roster, id };
   };
   const { f, world, own, id } = start(false), { x, y } = world.rivalSpot;
-  assert.ok(x > 0 && x < 11 && y > 0 && y < 11, "off the edges, so off the exits");
+  assert.ok(x > 2 && x < 9, "clear of the ways out");
   f.render(world, 1000);
   assert.deepEqual([world.rivalSpot.x, world.rivalSpot.y], [x, y], "stays put");
   f.id("hm-rival").props.on_click(null, f.cx);
@@ -1226,11 +1254,13 @@ test("a battle with a trainer needs three tiles in a line, and takes four", () =
 test("someone standing on a road never shuts it: paths two tiles wide have room, one tile wide has none", () => {
   const road = (rows) => ({ town: [0, 0, rows[0].length, rows.length], walk: rows.flatMap((row, y) => [...row].flatMap((c, x) => c === "." ? [[x, y]] : [])) });
   const narrow = road(["#########", "#########", ".........", "#########", "#########"]);
-  assert.equal(Field.standingTile(narrow, new Set(), 4), null);
+  assert.equal(Field.standingTile(narrow, new Set(), 4, Field.roadExits(narrow)), null);
   const wide = road(["#########", ".........", ".........", "#########"]), walkSet = Field.walkSetOf(wide);
   for (let roll = 0; roll < 40; roll++) {
-    const { x, y } = Field.standingTile(wide, new Set(["4,1"]), roll);
+    const { x, y } = Field.standingTile(wide, new Set(["4,1"]), roll, Field.roadExits(wide));
     assert.ok(x > 2 && x < 6 && `${x},${y}` !== "4,1", "clear of the exits and of others");
     assert.ok(Field.bfsPath(walkSet, 0, 1, 8, 1, new Set([`${x},${y}`])));
+    const inside = Field.standingTile(wide, new Set(), roll, [{ x: 4, y: 1 }]);
+    assert.ok(Math.abs(inside.x - 4) > 2, "nor beside a way out in the middle of a map");
   }
 });

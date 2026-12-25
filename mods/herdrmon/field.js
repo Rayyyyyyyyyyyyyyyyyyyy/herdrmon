@@ -589,7 +589,7 @@ export function nearestWalkable(map, x, y, blocked = new Set()) {
   return best;
 }
 
-/** Walkable tiles on the edge of the map, where the player can leave for another road. */
+/** Walkable tiles on the edge of the map, where a link of the edition can lead to another one. */
 export const roadExits = (map) => {
   const [ox, oy, w, h] = map.town;
   return map.walk.flatMap(([x, y]) => {
@@ -600,8 +600,8 @@ export const roadExits = (map) => {
 
 /** A free tile for someone who stays put: away from the exits, and with a way around for whoever walks by.
  *  `roll` picks it; null when there is none. */
-export function standingTile(map, blocked, roll) {
-  const walkSet = walkSetOf(map), exits = roadExits(map);
+export function standingTile(map, blocked, roll, exits) {
+  const walkSet = walkSetOf(map);
   for (const [x, y] of map.walk.length ? probes(map.walk, roll % map.walk.length) : []) {
     if (blocked.has(keyOf(x, y)) || exits.some((exit) => Math.max(Math.abs(exit.x - x), Math.abs(exit.y - y)) <= 2)) continue;
     const beside = WALK_DIRS.map(([dx, dy]) => [x + dx, y + dy]).filter(([tx, ty]) => walkSet.has(keyOf(tx, ty)));

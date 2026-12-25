@@ -14,8 +14,8 @@ These core rules govern the overworld and are kept consistent across enhancement
 ## Placement & Camera
 
 - **The field is a wild road, not the town:** each `towns[]` entry names the road beside it (`route`, a key in
-  `locations`), and `fieldMapOf()` (`scenes.js`) gives World and Bar's map sign that road, or the town map when the
-  bake has no roads. Route 111 belongs to no town. The space keeps its town for Fly, Gyms, music and Sanctuary groups. Demo and check runs stay in
+  `locations`), and `fieldMapOf()` (`scenes.js`) gives World and Bar's map sign that road until the space walks to another
+  road or into a town, or the town map when the bake has no roads. Route 111 belongs to no town. The space keeps its town for Fly, Gyms and Sanctuary groups. Demo and check runs stay in
   town.
 - **Each road has its own wild Pokémon:** `landPool()` (`scenes.js`) gives a road's land species from Emerald (`ROAD_WILD`)
   plus the guests in `X.roadGuests`, whom no road has of its own; maps without a list use `X.wild`. Tasks, grass and strolls all draw from it; wet
@@ -36,9 +36,12 @@ These core rules govern the overworld and are kept consistent across enhancement
   and moves the camera there. `walkTo` lives in the view and only replaces the trainer spot given to `syncPlayer()`; no
   terminal gains focus. Clicking a Pokémon or townsperson, switching agents or changing map or scene calls the player
   back. Sprites stop their own presses, so they never count as ground. Off in demos and scripted scenes.
-- **Walking to another road (`crossRoad()`):** `roadExits()` (`field.js`) finds the walkable tiles on a road's edge, each
-  gap marked with an arrow. Walking onto one moves the whole space to another road picked at random (`randomRoad()`),
-  entering from the opposite side where possible. `herdrmon.roads` keeps the choice for each space; its town, Gym, music
+- **Walking to another map (`crossRoad()`):** roads and towns are joined as in the game by `links` (`editions/emerald.js`), each row
+  a way in both directions: `[map, side, tile?]` at either end, all the walkable tiles on that side (`roadExits()`, `field.js`) or
+  the one tile, counted from the crop's corner. `exitsOf()` (`scenes.js`) gives a map's ways out, marked with arrows; walking onto
+  one moves the whole space to the other end (`gatesOf()`). Edges without a link and links to a map that isn't baked have no arrow
+  and lead nowhere. Where maps are missing the way skips them: Petalburg Woods, Rusturf Tunnel, Route 119 and the boats.
+  In a town there are no trainers or swarms, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym
   and Fly entry stay the same.
 - **Wild Pokémon in the grass (`meetOnPath()`, `startGrassBattle()`):** Each grass step of such a walk has Emerald's 1 in 9
   chance of an encounter, which ends the walk there. The first party member not in the middle of a task fights
@@ -53,7 +56,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   Pokémon (`mon.foughtAt`). A species you already caught waits only 1 time in 8, so `wild` isn't flushed.
 - **Trainers on the road (`rivalAt()`, `visitRival()`, `startRivalBattle()`):** One stands on each space's wild road per half
   hour. `rivalOn()` and `rivalParty()` (`league.js`) work out looks, tile and party from the clock, so nothing is saved until you
-  battle. `standingTile()` (`field.js`) keeps clear of exits and of anyone's only way through. A press walks the player into
+  battle. `standingTile()` (`field.js`) keeps clear of the ways out and of anyone's only way through. A press walks the player into
   line with them (`trainerLines()`: you, yours, theirs, them; three or four tiles), or beside them where nothing fits, and then
   no Pokémon are drawn; on arrival `battleRival()` sends the party members not in the middle of a task and saves the result, and the grass battle's
   picture plays. A win pays 1.5× EXP and an item, a loss costs nothing, and either way they leave (`rivals`). If nobody is free they

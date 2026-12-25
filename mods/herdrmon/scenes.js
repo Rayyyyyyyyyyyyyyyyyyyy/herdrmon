@@ -2,6 +2,7 @@
 
 import { buildInteractionIndex, declaredLinks, declaredSides, talkComponent } from "./interactions.js";
 import { ROAD_WILD } from "./editions/battle-data.js";
+import { roadExits } from "./field.js";
 import { hash } from "./shiny.js";
 export { parseInteraction } from "./interactions.js";
 
@@ -136,17 +137,32 @@ export function sceneLocationFor(locations, kind, { town = null, seed = "", avai
   return options[(h >>> 0) % options.length];
 }
 
-/** { [spaceId]: road key }: where the player walked with that space. Missing: the road beside its town. */
+/** { [spaceId]: road or town key }: where the player walked with that space. Missing: the road beside its town. */
 export const ROADS_KEY = "herdrmon.roads";
 const roadsOf = (X) => Object.keys(ROAD_WILD).filter((key) => X.art.locations?.[key]);
 
-/** The map a space's field shows: the road it walked to, else the wild road beside its town, or the town
- *  in art baked without roads. */
-export function fieldMapOf(X, town, walkedTo = null) {
-  const key = roadsOf(X).includes(walkedTo) ? walkedTo : town.route;
-  const road = X.locations?.find((location) => location.key === key), map = road && X.art.locations?.[road.key];
-  return map ? { key: road.key, name: road.name, map } : { key: town.key, name: town.name, map: X.art.towns[town.key] };
+/** A road or town: { key, name, map }. Null for any other map and before it is baked. */
+export function mapAt(X, key) {
+  const road = Object.hasOwn(ROAD_WILD, key ?? ""), info = (road ? X.locations : X.towns)?.find((place) => place.key === key);
+  const map = info && (road ? X.art.locations : X.art.towns)?.[key];
+  return map ? { key, name: info.name, map } : null;
 }
+
+/** The map a space's field shows: the road or town it walked to, else the wild road beside its town, or the
+ *  town in art baked without roads. */
+export const fieldMapOf = (X, town, walkedTo = null) => mapAt(X, walkedTo) ?? mapAt(X, town.route)
+  ?? { key: town.key, name: town.name, map: X.art.towns[town.key] };
+
+/** The tiles of one end of a link, on a baked map. */
+export function gatesOf(X, [key, side, tile]) {
+  const { map } = mapAt(X, key), [ox, oy] = map.town;
+  return tile ? [{ x: ox + tile[0], y: oy + tile[1], side }] : roadExits(map).filter((exit) => exit.side === side);
+}
+
+/** The ways out of a map: its tiles that lead to another baked one, with that end of the link as `to`. */
+export const exitsOf = (X, key) => (X.links ?? []).flatMap(([a, b]) => [[a, b], [b, a]])
+  .filter(([from, to]) => from[0] === key && mapAt(X, key) && mapAt(X, to[0]))
+  .flatMap(([from, to]) => gatesOf(X, from).map((tile) => ({ ...tile, to })));
 
 /** The place a space shows and its theme's number in the soundtrack. */
 export function themeOf(X, town, walkedTo) {
@@ -154,13 +170,7 @@ export function themeOf(X, town, walkedTo) {
   return { name, track: towns[key] ?? towns[town.key] };
 }
 
-/** Any other road, by chance; null when there is none. */
-export function randomRoad(X, current, roll) {
-  const roads = roadsOf(X).filter((key) => key !== current);
-  return roads.length ? roads[roll % roads.length] : null;
-}
-
-/** `raw` with `spaceId` moved to `road`, without the spaces that closed. */
+/** `raw` with `spaceId` moved to `road` (or a town), without the spaces that closed. */
 export function moveToRoad(raw, spaceList, spaceId, road) {
   const live = new Set(spaceList.map(({ id }) => id));
   return { ...Object.fromEntries(Object.entries(raw ?? {}).filter(([id]) => live.has(id))), [spaceId]: road };

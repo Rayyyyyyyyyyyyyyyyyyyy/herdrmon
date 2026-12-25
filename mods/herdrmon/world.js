@@ -38,9 +38,9 @@ import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roadExits, roamHomes, standingTile, strollAt, strollFoeSpot, trainerLines } from "./field.js";
+import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roamHomes, standingTile, strollAt, strollFoeSpot, trainerLines } from "./field.js";
 import { sfx } from "./music.js";
-import { ROADS_KEY, dayOf, fieldMapOf, landPool, moveToRoad, outbreakOn, randomRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
+import { ROADS_KEY, dayOf, exitsOf, fieldMapOf, gatesOf, landPool, mapAt, moveToRoad, outbreakOn, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
 import { walkerCols, walkerFrames } from "./walker-frames.js";
@@ -69,7 +69,6 @@ let greetingStorageFailed = false;
 
 const GRASS_ODDS = 9;      // Emerald: a rate of 20 in tall grass is 1 step in 9
 const GRASS_BATTLE_MS = 3600;
-const OPPOSITE = { left: "right", right: "left", up: "down", down: "up" };
 const foeLabel = (foe) => `野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} Lv ${foe.level}`;
 const rand16 = () => Math.floor(Math.random() * 65536);
 const stop = (_e, cx) => cx?.stop_propagation?.();
@@ -209,8 +208,8 @@ export default class World {
     this.prevShell = {}; // address -> { status, focused }
     this.shellOutcome = {}; // address -> { kind: "success" | "failure", at, fromSentAt, autoClearAt }
     this.hasWorkingShell = false;
-    this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight?, exit?, rival? }
-    this.entering = null; // just walked onto another road: { spaceId, mapKey, x, y }
+    this.walkTo = null;  // where a click sent the player: { spaceId, mapKey, address, x, y, face, met?, fight?, exit?: the end of a link it leads to, rival? }
+    this.entering = null; // just walked onto another map: { spaceId, mapKey, x, y }
     this.rivalSpot = null; // where this half hour's trainer stands: { key, x, y }
     this.strollUntil = Infinity;
     this.roam = { scope: null, homes: new Map() }; // where the party members without a session live
@@ -1373,7 +1372,7 @@ export default class World {
     if (met) to = { x: path[met.step][0], y: path[met.step][1] };
     const [px, py] = (met ? path[met.step - 1] : path?.at(-2)) ?? [x, y];
     this.sendPlayer({ spaceId, mapKey, address: target.address, ...to, met,
-      exit: met ? null : exits.find((tile) => tile.x === to.x && tile.y === to.y)?.side ?? null, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) }, cx);
+      exit: met ? null : exits.find((tile) => tile.x === to.x && tile.y === to.y)?.to ?? null, face: px === to.x && py === to.y ? this.player.face : faceToward(px, py, to.x, to.y) }, cx);
   }
 
   sendPlayer(walkTo, cx) {
@@ -1387,7 +1386,7 @@ export default class World {
   }
 
   /** Who stands on this road, the story's next speaker before any trainer, and the tile they keep; or null. */
-  rivalAt(spaceId, mapKey, town, { entityTiles, reservedTiles }, now) {
+  rivalAt(spaceId, mapKey, town, { entityTiles, reservedTiles }, exits, now) {
     const fight = this.walkTo?.fight;
     if (fight?.rival && now < fight.until) return fight.rival;
     const own = roster(), rival = storyOn(this.X, own, { spaceId, road: mapKey }) ?? rivalOn(this.X, own, { spaceId, road: mapKey, now });
@@ -1396,7 +1395,7 @@ export default class World {
     if (kept?.key !== rival.key || taken.has(keyOf(kept.x, kept.y))) {
       for (const at of [this.player, this.walkTo]) if (at) taken.add(keyOf(Math.round(at.x), Math.round(at.y)));
       // Best a tile with room for the battle; another roll finds one on nearly every road.
-      const ground = new Set(town.walk.map(([x, y]) => keyOf(x, y))), tiles = Array.from({ length: 8 }, (_, i) => standingTile(town, taken, rival.roll + i * 97)).filter(Boolean);
+      const ground = new Set(town.walk.map(([x, y]) => keyOf(x, y))), tiles = Array.from({ length: 8 }, (_, i) => standingTile(town, taken, rival.roll + i * 97, exits)).filter(Boolean);
       const tile = tiles.find((at) => trainerLines(ground, at, taken).some(({ level }) => level)) ?? tiles[0] ?? null;
       this.rivalSpot = tile && { key: rival.key, ...tile };
     }
@@ -1584,22 +1583,18 @@ export default class World {
       .child(walker(X, rival.look, met && at ? faceToward(rival.x, rival.y, at.x, at.y) : "down", false, "hm-rival-w"));
   }
 
-  /** The player stands on the map's edge: the whole space moves to another road, picked at random. */
-  crossRoad({ spaceId, mapKey, exit }, spaceList, now, cx) {
+  /** The player stands on a way out: the whole space moves to the map it leads to, in at the other end of the link. */
+  crossRoad({ spaceId, exit }, spaceList, now, cx) {
     this.walkTo = null;
-    const X = this.X, next = randomRoad(X, mapKey, rand16());
-    if (!next) return;
+    const X = this.X, [next] = exit, gates = gatesOf(X, exit), gate = gates[Math.floor(gates.length / 2)];
     setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), spaceList, spaceId, next));
-    // Come in from the opposite side where that road has one.
-    const all = roadExits(X.art.locations[next]), facing = all.filter(({ side }) => side === OPPOSITE[exit]);
-    const from = facing.length ? facing : all, gate = from[Math.floor(from.length / 2)];
     this.entering = { spaceId, mapKey: next, x: gate?.x, y: gate?.y };
     const swarm = outbreakOn(X, dayOf(now));
-    this.say(`來到 ${X.locations.find(({ key }) => key === next).name} 了！${swarm?.road === next ? `今天這裡有大量的 ${monLabel(swarm.species)} 出沒！` : ""}`, now);
+    this.say(`來到 ${mapAt(X, next).name} 了！${swarm?.road === next ? `今天這裡有大量的 ${monLabel(swarm.species)} 出沒！` : ""}`, now);
     cx.timer.after(16, (c) => c.notify());
   }
 
-  /** One arrow for each gap in the map's edge. */
+  /** One arrow for each gap in the map's edge, and for each single tile. */
   renderExits(exits, anim) {
     const gaps = [];
     for (const tile of [...exits].sort((a, b) => a.side.localeCompare(b.side) || a.x - b.x || a.y - b.y)) {
@@ -2001,7 +1996,8 @@ export default class World {
         ? placeCast(requestedList, town, "", { demo: true })
         : placeCast(requestedList, town, townInfo.linked ? spaceId : "", { pinned });
     const { out: spots, walkSet, entityTiles } = placed;
-    const rival = scenePlan || sceneMap || this.demo || checking() ? null : this.rivalAt(spaceId, mapKey, town, placed, now);
+    const open = !scenePlan && !sceneMap && !this.demo && !checking(), exits = open ? exitsOf(X, mapKey) : [];
+    const rival = open ? this.rivalAt(spaceId, mapKey, town, placed, exits, now) : null;
     if (rival) entityTiles.add(keyOf(rival.x, rival.y));
     const list = requestedList.filter((person) => spots[person.address]);
     const z = Number(settings().zoom ?? 1) || 1;
@@ -2287,10 +2283,8 @@ export default class World {
     if (playerState && target && playerState.mode !== "fly" && !frame?.playerHidden) {
       drawList.push({ kind: "player", y: playerState.y, p: target, ps: greetFace ? { ...playerState, face: greetFace } : playerState, look });
     }
-    // Only a road leads to other roads, and only when there is another one.
     const walkable = playerState && target && targetSpot && !frame && !this.demo;
-    const exits = walkable && !sceneMap && randomRoad(X, mapKey, 0) ? roadExits(town) : [];
-    if (exits.length) drawList.push({ kind: "exits", y: -1 }); // on the ground, under everyone
+    if (walkable && exits.length) drawList.push({ kind: "exits", y: -1 }); // on the ground, under everyone
     drawList.push(...strollBattles);
     for (const roamer of roamers) drawList.push({ kind: "roamer", y: roamer.at.y, roamer });
     if (rival && walkable) drawList.push({ kind: "rival", y: rival.y });

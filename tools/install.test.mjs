@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gatesOf, mapAt } from "../mods/herdrmon/scenes.js";
 import emerald, { encounterMapOf, readRayScene, readWaterWild } from "./editions/emerald.mjs";
 import { blank, crop, decode, encodeIndexed, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
 import { VIEW, drawScene, rgbOf } from "./lib/ray-scene.mjs";
@@ -377,6 +378,17 @@ test("local Emerald bake keeps Surf connected to dry land without changing event
       if (!rgba.data[i + 3]) rgba.data.fill(0, i, i + 3);
     }
     assert.equal(Buffer.compare(crop(baked, 0, 0, rgba.w, rgba.h).data, rgba.data), 0);
+  }
+});
+
+test("every way out of a baked map is ground you can stand on", () => {
+  const artDir = path.join(import.meta.dirname, "..", "mods/herdrmon/art/emerald"), file = path.join(artDir, "manifest.json");
+  const baked = fs.existsSync(file) && fs.readFileSync(file, "utf8");
+  if (!baked || !artManifestCurrent(baked, emerald, { hasAsset: (name) => fs.existsSync(path.join(artDir, name)) })) return;
+  const X = { ...emerald, art: JSON.parse(baked) };
+  for (const end of emerald.links.flat()) {
+    const gates = gatesOf(X, end), ground = new Set(mapAt(X, end[0]).map.walk.map(([x, y]) => `${x},${y}`));
+    assert.ok(gates.length && gates.every(({ x, y }) => ground.has(`${x},${y}`)), end.join(" "));
   }
 });
 

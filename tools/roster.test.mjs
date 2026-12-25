@@ -454,7 +454,7 @@ test("a swarm fills half of one road for a local day, and every species has its 
   assert.deepEqual([at(0, 0), at(23, 59), at(24, 0)], [DAY, DAY, DAY + 1]);
   const round = emerald.outbreaks.map((_, i) => S.outbreakOn(HOENN, DAY + i));
   assert.equal(new Set(round.map((day) => day.species)).size, emerald.outbreaks.length);
-  assert.equal(new Set(round.map((day) => day.road)).size, ROADS.length);
+  assert.equal(new Set(Array.from({ length: 365 }, (_, i) => S.outbreakOn(HOENN, DAY + i).road)).size, ROADS.length, "the road is drawn anew each day");
   assert.equal(S.outbreakOn({ ...HOENN, art: { locations: {} } }, DAY), null, "art without roads");
 });
 

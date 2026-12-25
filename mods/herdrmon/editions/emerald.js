@@ -46,6 +46,9 @@ export default {
     [["petalburg_woods", "up", [14, 6]], ["route104_north", "down", [11, 29]]],
     [["route104_north", "up"], ["rustboro", "down"]],
     [["rustboro", "right"], ["route116", "left"]],
+    [["rustboro", "up"], ["route115", "down"]],
+    [["route115", "up", [27, 38]], ["route114", "down", [14, 59]]], // through Meteor Falls
+    [["route114", "right"], ["fallarbor", "left"]],
     [["route116", "up", [47, 9]], ["verdanturf", "up", [8, 2]]], // Rusturf Tunnel
     [["verdanturf", "right"], ["route117", "left"]],
     [["route117", "right"], ["mauville", "left"]],
@@ -93,6 +96,9 @@ export default {
     { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111" },
     { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [0, 38, 40, 22] },
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
+    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", crop: [0, 0, 40, 60], walkOn: [12] }, // hilltops (12)
+    // The way up from Rustboro City and, across the water, the mouth of Meteor Falls.
+    { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", shores: true, walkOn: [12] },
     { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", shores: true },
     { key: "route119", name: "119 號道路", layout: "LAYOUT_ROUTE119", crop: [0, 0, 40, 80] },
@@ -650,7 +656,7 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
+      route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route114: 38, route115: 22, route116: 22,
       route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },

@@ -87,7 +87,7 @@ test("a fight goes in order to the last one standing, always ends, and changes n
 });
 
 test("battles nobody steers stay as they were: attacks alone, and the same seed gives the same rounds", () => {
-  const { route111, route119, petalburg_woods, route104_north, granite_cave, granite_cave_steven, route123, ...then } = ROAD_WILD; // added since the recording
+  const { route111, route119, petalburg_woods, route104_north, granite_cave, granite_cave_steven, route123, route114, route115, ...then } = ROAD_WILD; // added since the recording
   const rand16 = lcg(1), seen = createHash("sha1"), pool = [...new Set(Object.values(then).flat())];
   for (let i = 0; i < 60; i++) for (const { party } of L.LEAGUE) {
     const mine = party.map(({ level }) => L.grownMon(pool[rand16() % pool.length], Math.min(100, level + i % 9), rand16));

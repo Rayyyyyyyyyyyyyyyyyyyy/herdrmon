@@ -615,7 +615,7 @@ export default class Pokemon {
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .when(!!story, (e) => e.child(div().flex().items_center().gap(8)
-        .child(label(`${story.chapter}：${told ? `${story.name}在${spot?.name ?? "路上"}等你說話。`
+        .child(label(`${story.chapter}：${told ? `${story.name}在${spot ? ` ${spot.name} ` : "路上"}等你說話。`
           : `要先打贏 ${LEAGUE.find(({ key }) => key === story.after).name}，故事才會繼續。`}`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal().id("hm-mon-story"))
         .children(spot ? [this.goTo("hm-mon-story-go", spot.key)] : [])))
       .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {

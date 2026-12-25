@@ -38,7 +38,7 @@ import { BATTLES_KEY } from "./battle-view.js";
 import { gitStore } from "./git.js";
 import { formatElapsedMs, isHookSubagent, subagentSourceLabel } from "./subagents-model.js";
 import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagentsStore } from "./subagents.js";
-import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roamHomes, standingTile, strollAt, strollFoeSpot, trainerLines } from "./field.js";
+import { battleSpots, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, roamHomes, standingTile, strollAt, strollFoeSpot, trainerLines, travelSet } from "./field.js";
 import { sfx } from "./music.js";
 import { ROADS_KEY, dayOf, exitsOf, fieldMapOf, gatesOf, landPool, mapAt, moveToRoad, outbreakOn, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
@@ -1262,6 +1262,7 @@ export default class World {
     terrain = "land",
     hidden = false,
     entered = false,
+    surfSet = new Set(),
   } = {}) {
     if (hidden) return null;
     const mapState = { spaceId, townKey, interior: !!interior };
@@ -1338,8 +1339,9 @@ export default class World {
         }
       } else {
         const sx = Math.round(cur.x), sy = Math.round(cur.y);
-        const path = bfsPath(walkSet, sx, sy, tx, ty, entityTiles)
-          ?? (targetSpot.terrain === "water" ? null : bfsPath(walkSet, sx, sy, tx, ty));
+        const ground = travelSet(walkSet, surfSet, { x: sx, y: sy }, { x: tx, y: ty });
+        const path = bfsPath(ground, sx, sy, tx, ty, entityTiles)
+          ?? (targetSpot.terrain === "water" ? null : bfsPath(ground, sx, sy, tx, ty));
         if (path && path.length > 1) {
           const steps = path.length - 1;
           const stepMs = steps > 16 ? Math.max(70, Math.round(2000 / steps)) : 125;
@@ -1359,15 +1361,16 @@ export default class World {
     return this.playerPos(now);
   }
 
-  /** A press on open ground sends the player there. Sprites stop their own presses first. */
-  walkPlayer({ local_position: at, bounds }, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters, exits = [] }, cx) {
+  /** A press on open ground or water sends the player there. Sprites stop their own presses first. */
+  walkPlayer({ local_position: at, bounds }, { spaceId, mapKey, town, walkSet, surfSet, entityTiles, target, allowEncounters, exits = [] }, cx) {
     if (!at || !(bounds?.width > 0) || !this.player || this.player.mode === "fly") return;
     // The map's drawn width gives the tile size at any interface zoom.
     const tile = bounds.width / town.w;
     let to = nearestWalkable(town, at.x / tile - 0.5, at.y / tile - 0.5, entityTiles);
     if (!to) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
-    const path = bfsPath(walkSet, x, y, to.x, to.y, entityTiles) ?? bfsPath(walkSet, x, y, to.x, to.y);
+    const ground = travelSet(walkSet, surfSet, { x, y }, to);
+    const path = bfsPath(ground, x, y, to.x, to.y, entityTiles) ?? bfsPath(ground, x, y, to.x, to.y);
     const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, entityTiles, target, landPool(this.X, mapKey, dayOf(Date.now()))) : null;
     if (met) to = { x: path[met.step][0], y: path[met.step][1] };
     const [px, py] = (met ? path[met.step - 1] : path?.at(-2)) ?? [x, y];
@@ -1403,13 +1406,13 @@ export default class World {
   }
 
   /** A press on them: walk to where both Pokémon fit between you, or up to them to talk or where there is no room. */
-  visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, cx) {
+  visitRival(rival, { spaceId, mapKey, walkSet, surfSet, entityTiles, target }, cx) {
     if (!this.player || this.player.mode === "fly" || this.walkTo?.fight?.rival) return;
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
     const lines = trainerLines(walkSet, rival, entityTiles), beside = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: rival.x + dx, y: rival.y + dy }))
       .filter((tile) => walkSet.has(keyOf(tile.x, tile.y)) && !entityTiles.has(keyOf(tile.x, tile.y)));
     const [to] = (lines.length && !(rival.story && beside.length) ? lines : beside)
-      .map((tile) => ({ tile, steps: (bfsPath(walkSet, x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
+      .map((tile) => ({ tile, steps: (bfsPath(travelSet(walkSet, surfSet, { x, y }), x, y, tile.x, tile.y, entityTiles)?.length ?? 9999) + (tile.level === false ? 20 : 0) }))
       .sort((a, b) => a.steps - b.steps);
     if (to) this.sendPlayer({ spaceId, mapKey, address: target.address, x: to.tile.x, y: to.tile.y, rival: rival.key, face: faceToward(to.tile.x, to.tile.y, rival.x, rival.y) }, cx);
   }
@@ -1996,7 +1999,7 @@ export default class World {
       : this.demo
         ? placeCast(requestedList, town, "", { demo: true })
         : placeCast(requestedList, town, townInfo.linked ? spaceId : "", { pinned, exits });
-    const { out: spots, walkSet, entityTiles } = placed;
+    const { out: spots, walkSet, surfSet = new Set(), entityTiles } = placed; // a scripted scene moves nobody over water
     const rival = open ? this.rivalAt(spaceId, mapKey, town, placed, exits, now) : null;
     if (rival) entityTiles.add(keyOf(rival.x, rival.y));
     const list = requestedList.filter((person) => spots[person.address]);
@@ -2107,8 +2110,10 @@ export default class World {
         endFace: frame?.player?.face ?? walkTo?.face ?? null,
         terrain: frame?.player?.terrain,
         hidden: !!frame?.playerHidden,
+        surfSet,
       },
     );
+    if (playerState && surfSet.has(keyOf(Math.round(playerState.x), Math.round(playerState.y)))) playerState.surf = true;
     const townsfolkFlies = frame
       ? []
       : this.syncTownsfolkFlies(`${spaceId}:${mapKey}`, list, spots, rayAnim, now, cx);
@@ -2317,7 +2322,7 @@ export default class World {
     const camX = cameraOn(at.x * T, vw, [ox * T, tw * T], mw);
     const camY = cameraOn(at.y * T, vh, [oy * T, (th + (msg || dialogue || evolutionBox ? 3 : 0)) * T], mh);
     const mapEl = div().id("hm-map").absolute().left(-camX).top(-camY).w(mw).h(mh)
-      .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, entityTiles, target, allowEncounters, exits }, c)))
+      .when(!!walkable, (e) => e.on_mouse_down("left", (event, c) => this.walkPlayer(event, { spaceId, mapKey, town, walkSet, surfSet, entityTiles, target, allowEncounters, exits }, c)))
       .child(image(`${X.dir}/${town.file}`).absolute().left(0).top(0).w(mw).h(mh))
       .children(this.renderInteractionLinks(links, ixDrawn))
       .children(drawList.map((item) => item.kind === "player"
@@ -2330,7 +2335,7 @@ export default class World {
             .children(this.renderWildAttack(item.p, item.fight.at, item.fight.spot, anim, `hm-${item.p.address}-stroll`, null, item.fight.foe))
             .child(foePlate(item.fight.foe.label, item.fight.at, item.fight.spot, T))
           : item.kind === "roamer" ? this.renderRoamer(item.roamer, anim, look)
-          : item.kind === "rival" ? this.renderRival(rival, (c) => this.visitRival(rival, { spaceId, mapKey, walkSet, entityTiles, target }, c))
+          : item.kind === "rival" ? this.renderRival(rival, (c) => this.visitRival(rival, { spaceId, mapKey, walkSet, surfSet, entityTiles, target }, c))
           : item.kind === "grass-battle" ? this.renderGrassBattle(item.fight, anim, look)
           : item.kind === "ball-fx"
             ? renderBallFx(X, item.fx, now, "hm")
@@ -2654,7 +2659,7 @@ export default class World {
     const focus = (_e, cx) => this.focusEntity(target, cx);
     if (ps.surf) {
       const { left, top } = fieldSpriteBox(ps, { tile: T, scale: D, footOffset: 0, presentation: "surf" });
-      return div().id("hm-player").absolute().left(Math.round(left)).top(Math.round(top)).cursor_pointer().on_click(focus)
+      return div().id("hm-player").absolute().left(Math.round(left)).top(Math.round(top)).cursor_pointer().on_mouse_down("left", stop).on_click(focus)
         .child(surfStack(X, null, ps.face, { id: "hm-player-surf", anim, look, player: true }));
     }
     const running = ps.mode === "run";

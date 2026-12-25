@@ -20,6 +20,10 @@ export function cameraOn(focus, view, [start, length], whole) {
   return Math.round(whole <= view ? (whole - view) / 2 : Math.max(0, Math.min(whole - view, at)));
 }
 
+/** What the player crosses between two tiles: the land, and the water too only when one of them is on it. */
+export const travelSet = (walkSet, surfSet, ...ends) =>
+  ends.some(({ x, y }) => surfSet.has(keyOf(x, y))) ? new Set([...walkSet, ...surfSet]) : walkSet;
+
 export function bfsPath(walkSet, sx, sy, gx, gy, blocked = null) {
   return cardinalPath(walkSet, sx, sy, gx, gy, blocked);
 }
@@ -30,7 +34,7 @@ function cardinalPath(tiles, sx, sy, gx, gy, blocked) {
   if (start === goal) return [[sx, sy]];
   const q = [[sx, sy]], parent = new Map([[start, null]]);
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  for (let head = 0; head < q.length && parent.size < 4096; head++) {
+  for (let head = 0; head < q.length; head++) {
     const [x, y] = q[head];
     for (const [dx, dy] of dirs) {
       const nx = x + dx, ny = y + dy, k = keyOf(nx, ny);
@@ -581,10 +585,10 @@ export function placePastures(list, map, seed = "", { demo = false, pinned = new
 
 // ---- walking around -----------------------------------------------------------------------------
 
-/** The walkable, free tile closest to a point on the map, or null. */
+/** The free tile of land or water closest to a point on the map, or null. */
 export function nearestWalkable(map, x, y, blocked = new Set()) {
   let best = null, dist = Infinity;
-  for (const [tx, ty] of map.walk) {
+  for (const [tx, ty] of [...map.walk, ...(map.surf ?? [])]) {
     const d = Math.hypot(tx - x, ty - y);
     if (d < dist && !blocked.has(keyOf(tx, ty))) { best = { x: tx, y: ty }; dist = d; }
   }

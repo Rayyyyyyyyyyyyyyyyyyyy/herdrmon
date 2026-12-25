@@ -458,6 +458,55 @@ test("a press on the ground sends the player there; the Pokémon left behind str
   assert.equal(world.walkTo, null, "switching agents calls the player too");
 });
 
+test("a press on water sends the player surfing and one on the shore brings them back; land stays on land", () => {
+  const f = fieldFixture(), world = f.make("world"), field = map();
+  delete world.syncPlayer;
+  // A channel four tiles wide, with a way round it along the bottom row.
+  const wet = ([x, y]) => x > 4 && x < 9 && y < 11;
+  field.surf = field.walk.filter(wet).map(([x, y]) => [x, y, x === 5 || x === 8 || y === 10 ? 1 : 0]);
+  field.walk = field.walk.filter((tile) => !wet(tile));
+  f.X.art.towns.town = field;
+  f.state.placeCast = Field.placeCast;
+  const a = person("a", { status: "idle", focused: true });
+  f.state.cast = [a];
+  let now = 0;
+  // Every tile the player is drawn on until they stop, and how.
+  const go = (x, y) => {
+    if (x != null) f.id("hm-map").props.on_mouse_down({ local_position: { x: (x + 0.5) * 10, y: (y + 0.5) * 10 }, bounds: { width: 120, height: 120 } }, f.cx);
+    const seen = [];
+    do {
+      f.render(world, now += 20);
+      const at = [Math.round(world.player.x), Math.round(world.player.y)], surfing = f.has("hm-player-surf-rider");
+      assert.equal(surfing, wet(at), `drawn as the tile underfoot asks: ${at}`);
+      seen.push(surfing);
+    } while (world.player.mode === "run");
+    assert.notEqual(world.player.mode, "fly");
+    return { at: [world.player.x, world.player.y], seen };
+  };
+  const home = go().at;
+  go(2, 5);
+  const out = go(6, 5);
+  assert.deepEqual(out.at, [6, 5]);
+  assert.ok(!out.seen[0] && out.seen.at(-1), "walks to the shore, then surfs");
+  let stopped = 0;
+  f.id("hm-player").props.on_mouse_down({}, { stop_propagation: () => stopped++ });
+  assert.equal(stopped, 1, "a press on the surfing player isn't one on the water");
+  assert.deepEqual(go(7, 2).at, [7, 2]);
+  const ashore = go(10, 5);
+  assert.deepEqual([ashore.at, ashore.seen.at(-1)], [[10, 5], false]);
+  const round = go(2, 5);
+  assert.deepEqual(round.at, [2, 5]);
+  assert.ok(!round.seen.includes(true), "goes the long way round on foot");
+  go(6, 5);
+  world.onActorClick(a, f.cx, false);
+  assert.deepEqual(go().at, home, "an agent calls the player back from the water");
+});
+
+test("a way is found across the largest maps, land and water together", () => {
+  const open = new Set(Array.from({ length: 160 * 120 }, (_, i) => Field.keyOf(i % 160, Math.floor(i / 160))));
+  assert.equal(Field.bfsPath(open, 0, 0, 159, 119)?.length, 279);
+});
+
 test("walking through grass meets a wild Pokémon: the player stops, a free Pokémon fights, and the result is saved once", () => {
   const f = fieldFixture(), world = f.make("world"), field = map();
   delete world.syncPlayer;

@@ -779,7 +779,7 @@ test("throwing at everyone leaves a legendary alone; it can be tried again until
 test("the 道館 tab says whom to look for and where, and takes the space there, or whom to beat first, until the story is over", () => {
   const f = fixture(), line = () => { const node = f.find("hm-mon-story"); return node ? textOf(node) : null; };
   f.click("hm-mon-tab-gym");
-  assert.equal(line(), "序章：小田卷博士在101 號道路等你說話。");
+  assert.equal(line(), "序章：小田卷博士在 101 號道路 等你說話。");
   f.state.town = f.X.towns.find(({ key }) => key === "fortree");
   f.click("hm-mon-story-go");
   assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "route101" });
@@ -788,7 +788,7 @@ test("the 道館 tab says whom to look for and where, and takes the space there,
   assert.equal(line(), "第 2 章：要先打贏 杜娟，故事才會繼續。");
   assert.ok(!f.find("hm-mon-story-go"), "nowhere to go yet");
   f.state.own = { ...f.state.own, gym: { badges: { roxanne: 1 }, rest: false } };
-  assert.equal(line(), "第 2 章：大吾在武鬥鎮等你說話。");
+  assert.equal(line(), "第 2 章：大吾在 武鬥鎮 等你說話。");
   f.click("hm-mon-story-go");
   assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "dewford" }, "a town too");
   f.state.own = before("final-1");

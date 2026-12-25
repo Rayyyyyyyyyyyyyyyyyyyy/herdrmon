@@ -7,7 +7,8 @@
 
 - **不打擾工作**：劇情不自動彈出，玩家點 NPC 才開始，隨時可以關掉。
 - **不鎖道館**：沒看劇情也能照常挑戰。事件依序排隊，不跳章；已有徽章的舊存檔從序章開始補看。
-- **不限定道路**：空間的道路會換，指定地點會卡關。NPC 站在目前的道路上。名場面點了 NPC 才換到事件地圖（單元 5），其餘由台詞交代地點。
+- **固定地點**（使用者 2026-12-25 決定，取代原本的「不限定道路」）：地圖照原作固定連接，劇情人物只站在單元 6 表上的地點；終章兩件事附近沒有地圖，仍在任何道路上。
+  「道館」頁的「前往」直接帶你過去，所以不會卡關。名場面點了 NPC 才換到事件地圖（單元 5）。
 - **名字與台詞有來源**：人名、地名用神奇寶貝百科的條目名稱；台詞依百科與原作腳本濃縮改寫，不逐字搬進版控。草稿在 [`story-lines.md`](story-lines.md)。
 - 遊戲美術與錄下的畫面不進版控；只提交座標等數字，圖片在安裝時烘焙。
 
@@ -110,6 +111,72 @@
    - 地圖還沒烘焙時，在道路上直接對話，和現在一樣。`artManifestCurrent()` 缺任何一張都要重新烘焙。動畫關閉時仍換圖，只是不淡入淡出。
    - 順手修正單元 3：連點兩下「好」會立刻略過過場，而且不會重播。過場開始後 500 毫秒內的點擊不算略過。
    - 不改 `pokemon.js`、`battle*.js`、`league.js`：`ft/battle-ui` 正在改。
+
+6. **地圖連接與固定地點**（分支 `ft/story-map`，分三個 commit，每個都要通過 `node tools/check.mjs`）
+
+   **6a. 111 號道路**
+   - `emerald.js` 的 `locations` 加 `route111`（`LAYOUT_ROUTE111`，整張、不裁切），名稱「111 號道路」，配樂照遊戲的 `mus_route111`。
+   - 它不屬於任何城鎮，`towns[].route` 不變。`tools/build-growth.mjs` 的 `ROAD_WILD` 改成涵蓋所有道路，用腳本重新產生 `battle-data.js`，不手改；除了多出 `route111`，其他產生的內容不能變。
+   - `scenes.js` 的 `roadsOf()` 改以 `ROAD_WILD` 的 key 為準，所以 111 也有大量出沒與路上訓練家。
+
+   **6b. 固定連接**
+   - `emerald.js` 加 `links`：每列是一條雙向連接，兩端各是 `[地圖, 方向, 格子?]`。沒寫格子就用那一側邊緣的所有可走格子（`roadExits()`）；寫了就只用那一格。格子和 `scene.anchors` 一樣，從裁切後的左上角算起。
+
+     | 一端 | 另一端 | 原作 |
+     |---|---|---|
+     | `littleroot` up | `route101` down | 相鄰 |
+     | `route101` up | `oldale` down | 相鄰 |
+     | `oldale` up | `route103` down | 相鄰 |
+     | `oldale` left | `route102` right | 相鄰 |
+     | `route102` left | `petalburg` right | 相鄰 |
+     | `petalburg` left | `route104` right | 相鄰 |
+     | `route104` up `[11, 1]` | `rustboro` down | 橙華森林 |
+     | `rustboro` right | `route116` left | 相鄰 |
+     | `route116` up `[47, 9]` | `verdanturf` up `[8, 2]` | 卡綠隧道 |
+     | `verdanturf` right | `route117` left | 相鄰 |
+     | `route117` right | `mauville` left | 相鄰 |
+     | `mauville` down | `route110` up | 相鄰 |
+     | `route110` down `[9, 41]` | `slateport` up `[18, 9]` | 相鄰，中間一段略過 |
+     | `route104` left `[17, 13]` | `dewford` up | 船 |
+     | `dewford` right | `slateport` right `[28, 13]` | 船 |
+     | `mauville` up | `route111` down | 相鄰 |
+     | `route111` left `[0, 68]` | `route112` right | 相鄰 |
+     | `route111` left `[0, 9]` | `route113` right | 相鄰 |
+     | `route112` left `[18, 8]` | `lavaridge` right | 相鄰 |
+     | `route113` left | `fallarbor` right | 相鄰 |
+     | `mauville` right | `route118` left `[3, 9]` | 相鄰，隔著水 |
+     | `route118` up | `fortree` left | 略過 119 號道路 |
+     | `fortree` right | `route120` up | 相鄰，中間一段略過 |
+     | `route120` right | `route121` left | 相鄰 |
+     | `route121` right | `pacifidlog` left | 船 |
+
+   - 走到出口就到連接的另一端，從那一端的出口進場。`randomRoad()` 與它的測試刪掉，不留相容路徑。表上沒有的邊緣不畫箭頭，也不能離開。另一端還沒烘焙的連接當作不存在。
+   - 城鎮也能走進去：`fieldMapOf()` 接受已烘焙的城鎮 key。`herdrmon.roads` 格式不變，舊存檔照讀。空間還沒走動過時，照舊顯示 `town.route`。
+   - 城鎮裡沒有路上訓練家與大量出沒；野生寶可夢照現有 `landPool()` 對非道路的規則。事件地圖、道館、demo、`checking()` 照舊沒有出口。
+   - 固定站著的人（`standingTile()`）要避開實際的出口，包括單格出口。
+
+   **6c. 劇情定點**
+   - `STORY` 每個事件加 `where`（地圖 key；終章兩件是 `null`，照舊在任何道路上）：
+
+     | 事件 | `where` | 事件 | `where` |
+     |---|---|---|---|
+     | prologue | `route101` | 6 | `route118` |
+     | 1 | `route104` | 7-1 | `route121` |
+     | 2 | `dewford` | 7-2 | `route112` |
+     | 3-1 | `slateport` | 8-1 | `pacifidlog` |
+     | 3-2 | `mauville` | 8-2 | `pacifidlog` |
+     | 4 | `route112` | 8-4 | `pacifidlog` |
+     | 5 | `petalburg` | final-1、final-2 | `null` |
+
+   - `storyOn()` 只在 `where` 給人，城鎮也可以。人不在這裡的道路上照舊有路上訓練家。
+   - 「道館」頁改成「<名字>在<地名>等你說話。」，加「前往」按鈕，把目前的空間帶到那裡；已經在那裡時顯示「已經在那裡」且不能按。和大量出沒的按鈕共用同一段程式。`null` 時文字照舊、沒有按鈕。
+   - 事件地圖、劇情對戰、過場、對話與存檔都不變；換地圖後照舊能接續打贏的劇情對戰。
+
+   **測試**（看得到的結果，不比對原始碼）：從任一張圖走得到其他每一張；每條連接走過去再走回來會回到原本的圖；每個出口在烘焙好的圖上可走（沒有素材時略過，做法照 `install.test.mjs`）；每個 `where` 都在連接圖裡；劇情人物只在 `where` 出現；「前往」會移動空間。
+
+   **不做**：迷路、解謎、秘傳招式、119 號與水路的地圖、地圖上指向劇情的箭頭、連接的設定選項。
+
+   **環境**：新 worktree 沒有素材。要烘焙或產生資料時，把主資料夾的 `.cache/pokeemerald` 與 `.cache/growth` 複製（`cp -Rc`）進這個 worktree 的 `.cache/`，不要用連結，也不要寫進主資料夾。
 
 ## 美術現況
 

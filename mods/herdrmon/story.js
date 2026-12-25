@@ -22,7 +22,7 @@ export const STORY = Object.freeze([
     text: "赤焰松：有了隕石的能量，煙囪山就會醒過來……嗯？你就是水梧桐抱怨的那個孩子？\n陸地是一切生命的搖籃，熔岩隊要讓它繼續擴張！\n呼呼呼……這次算我讓你。沒有隕石，還有寶珠呢。" },
   { id: "5", chapter: "第 5 章", after: "flannery", where: "petalburg", look: "norman", name: "千里",
     text: "千里：四枚徽章……你真的做到了。\n約好的事，爸爸不會賴帳。來橙華道館吧。\n先說好，站上場我就是館主，不會手下留情。" },
-  { id: "6", chapter: "第 6 章", after: "norman", where: "route118", look: "aqua_member_f", name: "阿泉",
+  { id: "6", chapter: "第 6 章", after: "norman", where: "route119", look: "aqua_member_f", name: "阿泉",
     text: "阿泉：啊哈哈哈！敢管海洋隊的閒事，你是膽子大，還是什麼都不懂？\n……強得真討人厭！熔岩隊已經夠煩了，現在又多了你。\n算了，我們真正要找的東西不在天氣研究所。撤！" },
   { id: "7-1", chapter: "第 7 章", after: "winona", where: "route121", look: "archie", name: "水梧桐", place: "mt_pyre",
     text: "水梧桐：熔岩隊搶先了一步，不過送神山的朱紅色寶珠，現在是我的了！\n呼呼呼……離我們的理想只差最後一步。全體，出發！" },

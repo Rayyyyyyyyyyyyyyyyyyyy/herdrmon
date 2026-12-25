@@ -15,10 +15,10 @@ These core rules govern the overworld and are kept consistent across enhancement
 
 - **The field is a wild road, not the town:** each `towns[]` entry names the road beside it (`route`, a key in
   `locations`), and `fieldMapOf()` (`scenes.js`) gives World and Bar's map sign that road until the space walks to another
-  road or into a town, or the town map when the bake has no roads. Route 111 belongs to no town. The space keeps its town for Fly, Gyms and Sanctuary groups. Demo and check runs stay in
+  road or into a town, or the town map when the bake has no roads. Routes 111 and 119 belong to no town. The space keeps its town for Fly, Gyms and Sanctuary groups. Demo and check runs stay in
   town.
 - **Each road has its own wild Pokémon:** `landPool()` (`scenes.js`) gives a road's land species from Emerald (`ROAD_WILD`)
-  for every route in `locations` that has some, plus the guests in `X.roadGuests`, whom no road has of its own; maps without a list use `X.wild`. Tasks, grass and strolls all draw from it; wet
+  for every place of `locations` in `links` that has some there, plus the guests in `X.roadGuests`, whom no road has of its own; maps without a list use `X.wild`. Tasks, grass and strolls all draw from it; wet
   encounters follow the road's own `waterWild`. Each day `outbreakOn()` picks one road and one of `X.outbreaks` for a swarm, which
   the 野生 tab and the message on arriving there name.
 - Shared `field.js` `placeCast(list, map, seed, { demo, strict, pinned, water, exits })` hashes addresses into the town band (`seed` uses `spaceId` for linked worktrees). `tryAgentWaterAnchor()` and `tryShellWaterAnchor()` only probe shore tiles when the map has both `surf` and `waterWild`; preference is proportional to available shore, capped at 40% for shells/non-Water agents, and doubled for Water types. Demo can explicitly choose land or water. Whoever is `focused` always gets a tile, shared if need be, so the player has someone to go to; on the islets of Routes 107 and 108 others may be left out (`overflow`). Every candidate is reachable by the deterministic probe; incomplete wet placements leave no reservations and retry before falling back to land.
@@ -43,7 +43,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   a way in both directions: `[map, side, tile?]` at either end, all the tiles of land and water on that side (`roadExits()`, `field.js`) or
   the one tile, counted from the crop's corner. `exitsOf()` (`scenes.js`) gives a map's ways out, marked with arrows; walking onto
   one moves the whole space to the other end (`gatesOf()`), in on water if the player left by water and on land if by land, where that end has both. Edges without a link and links to a map that isn't baked have no arrow
-  and lead nowhere. Nobody shuts one: `placeCast()` gives no one a tile in `exits`, and the party's homes and strolls keep off them. Where maps are missing the way skips them: Petalburg Woods, Rusturf Tunnel, Route 119 and the boat to Pacifidlog Town.
+  and lead nowhere. Nobody shuts one: `placeCast()` gives no one a tile in `exits`, and the party's homes and strolls keep off them. Where maps are missing the way skips them: Petalburg Woods, Rusturf Tunnel and the boat to Pacifidlog Town. Route 119 has only its north, with the Weather Institute across the water; its way down is one tile at the end of that land.
   `mapAt()` knows only maps in `links`. Routes 105 to 109 are water with a few islands: they are not in `ROAD_WILD`, since
   they have no land Pokémon in the game, so no trainers or swarms come there and their land has `X.wild`.
   In a town there are no trainers or swarms, only the story's people, and `X.wild` lives there. `herdrmon.roads` keeps the map for each space; its town, Gym

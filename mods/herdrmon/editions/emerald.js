@@ -62,7 +62,8 @@ export default {
     [["route112", "left", [18, 8]], ["lavaridge", "right"]],
     [["route113", "left"], ["fallarbor", "right"]],
     [["mauville", "right"], ["route118", "left"]],
-    [["route118", "up"], ["fortree", "left"]], // Route 119 is left out
+    [["route118", "up"], ["route119", "down", [24, 42]]], // the rest of Route 119 is left out
+    [["route119", "right"], ["fortree", "left"]],
     [["fortree", "right"], ["route120", "up"]], // the start of Route 120 is left out
     [["route120", "right"], ["route121", "left"]],
     [["route121", "right"], ["pacifidlog", "left"]], // by boat
@@ -85,6 +86,7 @@ export default {
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
     { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", shores: true },
+    { key: "route119", name: "119 號道路", layout: "LAYOUT_ROUTE119", crop: [0, 0, 40, 80] },
     { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [0, 38, 40, 30] },
     { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121", crop: [36, 0, 44, 20] },
     // Water routes: no land Pokémon of their own, so no trainers or swarms either.
@@ -632,7 +634,7 @@ export default {
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
       route101: 12, route102: 12, route103: 12, route104: 22, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route116: 22,
-      route117: 38, route118: 53, route120: 55, route121: 55 },
+      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },
   },

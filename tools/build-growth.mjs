@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import emerald from "./editions/emerald.mjs";
+import emerald, { encounterMapOf } from "./editions/emerald.mjs";
 import { POKEDEX } from "../mods/herdrmon/editions/pokedex.js";
 import runtime from "../mods/herdrmon/editions/emerald.js";
 
@@ -144,11 +144,12 @@ for (const [, attack, defend, by] of one(/gTypeEffectiveness\[\d+\] =\s*\{([\s\S
 
 const wild = JSON.parse(encounters).wild_encounter_groups.find(({ label }) => label === "gWildMonHeaders");
 const landRates = wild.fields.find(({ type }) => type === "land_mons").encounter_rates;
-const roadWild = Object.fromEntries(runtime.locations.map(({ key }) => key).filter((key) => /^route\d+$/.test(key)).sort().flatMap((road) => {
-  const land = wild.encounters.find(({ map }) => map === `MAP_${road.toUpperCase()}`).land_mons, rates = {};
+const linked = new Set(runtime.links.flat().map(([key]) => key));
+const roadWild = Object.fromEntries(runtime.locations.filter(({ key }) => linked.has(key)).sort((a, b) => a.key < b.key ? -1 : 1).flatMap((place) => {
+  const land = wild.encounters.find(({ map }) => map === encounterMapOf(place))?.land_mons, rates = {};
   if (!land) return []; // a water route
   for (const [i, { species }] of land.mons.entries()) { const key = low(species, "SPECIES_"); rates[key] = (rates[key] ?? 0) + landRates[i]; }
-  return [[road, Object.keys(rates).sort((a, b) => rates[b] - rates[a])]];
+  return [[place.key, Object.keys(rates).sort((a, b) => rates[b] - rates[a])]];
 }));
 
 const out = join(ROOT, "mods", "herdrmon", "editions", "growth-data.js");

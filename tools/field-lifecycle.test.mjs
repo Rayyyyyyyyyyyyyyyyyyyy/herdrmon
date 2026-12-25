@@ -882,7 +882,7 @@ test("no weather shows inside a cave", () => {
 
 /** The map where the story goes on, with room, the player beside agent `a`, and pictures of everyone in the story. */
 const storyRoad = (own, options) => {
-  const f = fieldFixture(options), places = [...new Set(["route102", ...Story.STORY.map(({ where }) => where).filter(Boolean)])];
+  const f = fieldFixture(options), places = [...new Set(["route102", ...Story.STORY.map(({ where }) => where)])];
   Object.assign(f.X, { towns: [{ key: "town", name: "TOWN" }], trainers: ["lass"], links: places.map((key) => [[key, "up"], ["unbaked", "down"]]) });
   for (const key of places) {
     const road = key.startsWith("route");
@@ -1216,7 +1216,7 @@ test("whoever goes on with the story is there however crowded the map, on a tile
   const file = new URL("../mods/herdrmon/art/emerald/manifest.json", import.meta.url), baked = existsSync(file) && JSON.parse(readFileSync(file, "utf8"));
   const islet = { ...map(), walk: map().walk.filter(([x, y]) => x > 3 && x < 9 && y > 4 && y < 7) };
   const places = [["route101", 0, islet, [[["route101", "up"], ["unbaked", "down"]]]], ...Story.STORY.flatMap(({ where }, i) => {
-    const field = where && baked && (baked.locations[where] ?? baked.towns[where]);
+    const field = baked && (baked.locations[where] ?? baked.towns[where]);
     return field ? [[where, i, field, emerald.links]] : [];
   })];
   const own = newGame(), [first] = own.team, badges = Object.fromEntries(League.LEAGUE.map(({ key }) => [key, 1]));
@@ -1328,7 +1328,7 @@ test("three events are told where they happen: the road darkens, the two stand f
     f.render(world, 20000 + 2 * FADE);
     assert.equal(f.dark(), 0);
     assert.equal(f.tick(FILM_MS, 21000), 0, "nothing goes on in the background");
-    assert.equal(f.has("hm-rival"), fights || !["route122", "pacifidlog"].includes(event.where), "the story goes on, or a trainer stands there; none on a water route or in a town");
+    assert.equal(f.has("hm-rival"), fights || !["route122", "route128"].includes(event.where), "the story goes on, or a trainer stands there; none on a water route");
   }
 });
 

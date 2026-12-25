@@ -9,12 +9,12 @@ import { LEADERS, ROAD_WILD, STORY_PARTIES } from "./editions/battle-data.js";
 import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
 import { dayOf, landPool } from "./scenes.js";
 import { hash, pick } from "./shiny.js";
-import { HOENN_MAP } from "./spaces.js";
 import { STORY, nextStory } from "./story.js";
 
 const place = (name, town, items) => ({ name, town, items });
-const HALL = "彩悠市";
 const townOf = (leader) => emerald.towns.find((town) => town.leader === leader).name;
+const cityOf = (city) => emerald.locations.find(({ key }) => key === city).name;
+const HALL = cityOf("ever_grande");
 const PLACES = {
   roxanne: place("杜娟", townOf("roxanne"), { rare_candy: 1, protein: 1 }),
   brawly: place("藤樹", townOf("brawly"), { rare_candy: 1, macho_brace: 1 }),
@@ -22,8 +22,8 @@ const PLACES = {
   flannery: place("亞莎", townOf("flannery"), { rare_candy: 2, fire_stone: 1 }),
   norman: place("千里", townOf("norman"), { rare_candy: 2, exp_share: 1 }),
   winona: place("娜琪", townOf("winona"), { rare_candy: 3, carbos: 2 }),
-  tate_and_liza: place("小楓與小南", emerald.locations.find(({ key }) => key === "mossdeep").name, { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
-  juan: place("亞當", HOENN_MAP.destinations.sootopolis.name, { master_ball: 1, water_stone: 1 }),
+  tate_and_liza: place("小楓與小南", cityOf("mossdeep"), { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
+  juan: place("亞當", cityOf("sootopolis"), { master_ball: 1, water_stone: 1 }),
   sidney: place("花月", HALL, { rare_candy: 3, link_cable: 1 }),
   phoebe: place("芙蓉", HALL, { rare_candy: 3, link_cable: 1 }),
   glacia: place("波妮", HALL, { rare_candy: 3, link_cable: 1 }),

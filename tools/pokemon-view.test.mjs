@@ -793,8 +793,11 @@ test("the 道館 tab says whom to look for and where, and takes the space there,
   f.click("hm-mon-story-go");
   assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "slateport" }, "a town too");
   f.state.own = before("final-1");
-  assert.equal(line(), "終章：滿充在路上等你說話。");
-  assert.ok(!f.find("hm-mon-story-go"), "on any road");
+  assert.equal(line(), "終章：滿充在 彩悠市 等你說話。");
+  assert.ok(!f.find("hm-mon-story-go"), "not before the map is baked");
+  f.X.art.locations.ever_grande = {};
+  f.click("hm-mon-story-go");
+  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "ever_grande" });
   f.state.own = { ...f.state.own, story: Story.STORY.length };
   assert.equal(line(), null);
   const demo = fixture({ demo: true });

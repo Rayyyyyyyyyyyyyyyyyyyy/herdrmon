@@ -78,6 +78,10 @@ export default {
     [["route124", "right"], ["mossdeep", "left"]],
     [["mossdeep", "up"], ["route125", "down"]],
     [["route124", "down"], ["route126", "up"]],
+    [["route126", "right"], ["route127", "left"]],
+    [["mossdeep", "down"], ["route127", "up"]],
+    [["route127", "down"], ["route128", "up"]],
+    [["route128", "right"], ["ever_grande", "down", [28, 56]]], // up the waterfall
     [["route126", "up", [45, 65]], ["sootopolis", "down", [29, 53]]], // by diving under the crater
     [["route121", "down", [32, 18]], ["pacifidlog", "left"]], // by boat, from the pier
     [["route121", "down"], ["route122", "up"]],
@@ -125,6 +129,8 @@ export default {
     { key: "route125", name: "125 號水路", layout: "LAYOUT_ROUTE125", walkOn: [23] },
     // No land here meets the sea: `steps` climb the top (12) of a rock near the way in from Route 124.
     { key: "route126", name: "126 號水路", layout: "LAYOUT_ROUTE126", walkFrom: [50, 2], walkOn: [12], steps: [[51, 2], [52, 2], [52, 3]] },
+    { key: "route127", name: "127 號水路", layout: "LAYOUT_ROUTE127", walkOn: [23] },
+    { key: "route128", name: "128 號水路", layout: "LAYOUT_ROUTE128", walkOn: [23] },
     // Between the two parts of Route 104.
     { key: "petalburg_woods", name: "橙華森林", layout: "LAYOUT_PETALBURG_WOODS" },
     // Cave floor (8). The first floor is in two pieces: this is the one behind the way in.
@@ -134,6 +140,7 @@ export default {
     { key: "lilycove", name: "水靜市", layout: "LAYOUT_LILYCOVE_CITY", walkOn: [23] },
     { key: "mossdeep", name: "綠嶺市", layout: "LAYOUT_MOSSDEEP_CITY", walkOn: [23] },
     { key: "sootopolis", name: "琉璃市", layout: "LAYOUT_SOOTOPOLIS_CITY", shores: true, walkOn: [12] },
+    { key: "ever_grande", name: "彩悠市", layout: "LAYOUT_EVER_GRANDE_CITY" },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -672,7 +679,7 @@ export default {
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
       route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route114: 38, route115: 22, route116: 22,
-      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4, route124: 55, route125: 55, lilycove: 58, mossdeep: 27, route126: 55, sootopolis: 79 },
+      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4, route124: 55, route125: 55, lilycove: 58, mossdeep: 27, route126: 55, route127: 55, route128: 55, sootopolis: 79, ever_grande: 83 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },
   },

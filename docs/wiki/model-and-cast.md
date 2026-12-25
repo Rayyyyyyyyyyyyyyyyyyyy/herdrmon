@@ -155,7 +155,7 @@ Pokémon belong to the player and sessions only borrow them.
   moves on only from that one. `tellOf()` gives what an event has to say now: with `battle` up to the battle, or once it is won
   (`storyWon`) the rest, again with the speaker's name first. Nothing depends on it: Gyms open as before, and an old save starts at the prologue.
   The speakers stand on the [map](overworld-and-weather.md) `where` names. The 道館 tab says whom to look for and where, with 前往 to take the
-  space there (`goTo()`, the swarm's button too), or whom to beat first.
+  space there once that map is baked (`goTo()`, the swarm's button too), or whom to beat first.
 - `tools/build-growth.mjs` also generates `editions/battle-data.js` (`MOVE_STATS`, `TYPE_CHART`, `LEADERS`, `STORY_PARTIES`, `ROAD_WILD`).
 - The foe on screen is the one paid out and left waiting: `wildEncounter()` derives its level from the PID and
   your Pokémon's level, and `wildFoe()` notes a foe met on water in `herdrmon.wildSeen` for `Bar`, which

@@ -147,7 +147,8 @@ const landRates = wild.fields.find(({ type }) => type === "land_mons").encounter
 const linked = new Set(runtime.links.flat().map(([key]) => key));
 const roadWild = Object.fromEntries(runtime.locations.filter(({ key }) => linked.has(key)).sort((a, b) => a.key < b.key ? -1 : 1).flatMap((place) => {
   const land = wild.encounters.find(({ map }) => map === encounterMapOf(place))?.land_mons, rates = {};
-  if (!land) return []; // a water route
+  // A water route. The land Pokémon of Route 130 live on Mirage Island, which its everyday layout leaves out.
+  if (!land || place.key === "route130") return [];
   for (const [i, { species }] of land.mons.entries()) { const key = low(species, "SPECIES_"); rates[key] = (rates[key] ?? 0) + landRates[i]; }
   return [[place.key, Object.keys(rates).sort((a, b) => rates[b] - rates[a])]];
 }));

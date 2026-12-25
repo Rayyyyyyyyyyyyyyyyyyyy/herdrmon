@@ -3852,10 +3852,11 @@ test("the maps are joined as in the game: every one can be reached, and each way
   assert.equal(STORY.find(({ id }) => id === "1").where, "petalburg_woods");
   assert.deepEqual([beside("granite_cave"), beside("granite_cave_steven")], [["granite_cave_steven", "route106"], ["granite_cave"]]);
   assert.deepEqual([beside("route122"), beside("route123")], [["route121", "route123"], ["route118", "route122"]]);
-  assert.deepEqual([beside("route121"), beside("lilycove")], [["lilycove", "pacifidlog", "route120", "route122"], ["route121", "route124"]]);
+  assert.deepEqual([beside("route121"), beside("lilycove")], [["lilycove", "route120", "route122"], ["route121", "route124"]]);
   assert.deepEqual([beside("route124"), beside("mossdeep"), beside("route125")], [["lilycove", "mossdeep", "route126"], ["route124", "route125", "route127"], ["mossdeep"]]);
   assert.deepEqual([beside("route126"), beside("sootopolis")], [["route124", "route127", "sootopolis"], ["route126"]]);
-  assert.deepEqual([beside("route127"), beside("route128"), beside("ever_grande")], [["mossdeep", "route126", "route128"], ["ever_grande", "route127"], ["route128"]]);
+  assert.deepEqual([beside("route127"), beside("route128"), beside("ever_grande")], [["mossdeep", "route126", "route128"], ["ever_grande", "route127", "route129"], ["route128"]]);
+  assert.deepEqual(["route129", "route130", "route131", "pacifidlog"].map(beside), [["route128", "route130"], ["route129", "route131"], ["pacifidlog", "route130"], ["route131"]], "no boat");
   assert.deepEqual(["8-1", "8-2", "8-4", "final-1", "final-2"].map((id) => STORY.find((event) => event.id === id).where), ["route128", "sootopolis", "sootopolis", "ever_grande", "ever_grande"]);
   assert.equal(STORY.find(({ id }) => id === "7-1").where, "route122", "at the foot of Mt. Pyre");
   assert.equal(STORY.find(({ id }) => id === "2").where, "granite_cave_steven", "where Steven looks for stones");
@@ -3882,7 +3883,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = [101, 102, 103, 104, "104_north", 110, 111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 123].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109, 122, 124, 125, 126, 127, 128].map((n) => `route${n}`);
+  const roads = [101, 102, 103, 104, "104_north", 110, 111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 123].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109, 122, 124, 125, 126, 127, 128, 129, 130, 131].map((n) => `route${n}`);
   const caves = ["granite_cave", "granite_cave_steven"], cities = ["lilycove", "mossdeep", "sootopolis", "ever_grande"], stages = ["mt_chimney", "mt_pyre", "seafloor_cavern"];
   // Every town has its own road, and the field shows it once it is baked. Routes 111, 114, 115, 119 and 123 and the north of Route 104 belong to none.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));

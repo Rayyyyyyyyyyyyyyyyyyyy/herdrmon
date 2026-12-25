@@ -75,6 +75,8 @@ export default {
     [["route120", "right"], ["route121", "left"]],
     [["route121", "right"], ["lilycove", "left"]],
     [["lilycove", "right"], ["route124", "left"]],
+    [["route124", "right"], ["mossdeep", "left"]],
+    [["mossdeep", "up"], ["route125", "down"]],
     [["route121", "down", [32, 18]], ["pacifidlog", "left"]], // by boat, from the pier
     [["route121", "down"], ["route122", "up"]],
     [["route122", "down"], ["route123", "up"]],
@@ -118,6 +120,7 @@ export default {
     { key: "route122", name: "122 號水路", layout: "LAYOUT_ROUTE122", shores: true },
     // Shallow water (23) lies between the land and the sea here, and in the cities below.
     { key: "route124", name: "124 號水路", layout: "LAYOUT_ROUTE124", walkOn: [23] },
+    { key: "route125", name: "125 號水路", layout: "LAYOUT_ROUTE125", walkOn: [23] },
     // Between the two parts of Route 104.
     { key: "petalburg_woods", name: "橙華森林", layout: "LAYOUT_PETALBURG_WOODS" },
     // Cave floor (8). The first floor is in two pieces: this is the one behind the way in.
@@ -125,6 +128,7 @@ export default {
     { key: "granite_cave_steven", name: "石之洞窟 · 深處", layout: "LAYOUT_GRANITE_CAVE_STEVENS_ROOM", interior: true, walkOn: [8] },
     // Cities to walk into, but no space's own: those are in `towns`.
     { key: "lilycove", name: "水靜市", layout: "LAYOUT_LILYCOVE_CITY", walkOn: [23] },
+    { key: "mossdeep", name: "綠嶺市", layout: "LAYOUT_MOSSDEEP_CITY", walkOn: [23] },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -663,7 +667,7 @@ export default {
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
       route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route114: 38, route115: 22, route116: 22,
-      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4, route124: 55, lilycove: 58 },
+      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4, route124: 55, route125: 55, lilycove: 58, mossdeep: 27 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },
   },

@@ -22,7 +22,7 @@ const PLACES = {
   flannery: place("亞莎", townOf("flannery"), { rare_candy: 2, fire_stone: 1 }),
   norman: place("千里", townOf("norman"), { rare_candy: 2, exp_share: 1 }),
   winona: place("娜琪", townOf("winona"), { rare_candy: 3, carbos: 2 }),
-  tate_and_liza: place("小楓與小南", "綠嶺市", { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
+  tate_and_liza: place("小楓與小南", emerald.locations.find(({ key }) => key === "mossdeep").name, { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
   juan: place("亞當", HOENN_MAP.destinations.sootopolis.name, { master_ball: 1, water_stone: 1 }),
   sidney: place("花月", HALL, { rare_candy: 3, link_cable: 1 }),
   phoebe: place("芙蓉", HALL, { rare_candy: 3, link_cable: 1 }),

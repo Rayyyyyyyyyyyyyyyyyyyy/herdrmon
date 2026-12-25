@@ -47,7 +47,7 @@ export default {
     [["route104_north", "up"], ["rustboro", "down"]],
     [["rustboro", "right"], ["route116", "left"]],
     [["rustboro", "up"], ["route115", "down"]],
-    [["route115", "up", [27, 38]], ["route114", "down", [14, 59]]], // through Meteor Falls
+    [["route115", "up", [27, 38]], ["route114", "down", [8, 64]]], // through Meteor Falls
     [["route114", "right"], ["fallarbor", "left"]],
     [["route116", "up", [47, 9]], ["verdanturf", "up", [8, 2]]], // Rusturf Tunnel
     [["verdanturf", "right"], ["route117", "left"]],
@@ -73,7 +73,9 @@ export default {
     [["route119", "right"], ["fortree", "left"]],
     [["fortree", "right"], ["route120", "up"]], // the start of Route 120 is left out
     [["route120", "right"], ["route121", "left"]],
-    [["route121", "right"], ["pacifidlog", "left"]], // by boat
+    [["route121", "right"], ["lilycove", "left"]],
+    [["lilycove", "right"], ["route124", "left"]],
+    [["route121", "down", [32, 18]], ["pacifidlog", "left"]], // by boat, from the pier
     [["route121", "down"], ["route122", "up"]],
     [["route122", "down"], ["route123", "up"]],
     [["route123", "left", [3, 6]], ["route118", "right"]], // the west of Route 123 is left out
@@ -96,7 +98,7 @@ export default {
     { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111" },
     { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [0, 38, 40, 22] },
     { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
-    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", crop: [0, 0, 40, 60], walkOn: [12] }, // hilltops (12)
+    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", walkOn: [12] }, // hilltops (12)
     // The way up from Rustboro City and, across the water, the mouth of Meteor Falls.
     { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", shores: true, walkOn: [12] },
     { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20] },
@@ -114,11 +116,15 @@ export default {
     { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109" },
     // The foot of Mt. Pyre and, across the water, the way down to Route 123.
     { key: "route122", name: "122 號水路", layout: "LAYOUT_ROUTE122", shores: true },
+    // Shallow water (23) lies between the land and the sea here, and in the cities below.
+    { key: "route124", name: "124 號水路", layout: "LAYOUT_ROUTE124", walkOn: [23] },
     // Between the two parts of Route 104.
     { key: "petalburg_woods", name: "橙華森林", layout: "LAYOUT_PETALBURG_WOODS" },
     // Cave floor (8). The first floor is in two pieces: this is the one behind the way in.
     { key: "granite_cave", name: "石之洞窟", layout: "LAYOUT_GRANITE_CAVE_1F", interior: true, walkFrom: [37, 11], walkOn: [8] },
     { key: "granite_cave_steven", name: "石之洞窟 · 深處", layout: "LAYOUT_GRANITE_CAVE_STEVENS_ROOM", interior: true, walkOn: [8] },
+    // Cities to walk into, but no space's own: those are in `towns`.
+    { key: "lilycove", name: "水靜市", layout: "LAYOUT_LILYCOVE_CITY", walkOn: [23] },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -657,7 +663,7 @@ export default {
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
       route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route114: 38, route115: 22, route116: 22,
-      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4 },
+      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, route122: 4, route123: 4, route124: 55, lilycove: 58 },
     battles: { leader: 30, elite: 90, champion: 92 },
     moments: { wild: 9, center: 15, evolution: 62, drought: 76, rain: 77, rayquaza: 80, champion: 94 },
   },

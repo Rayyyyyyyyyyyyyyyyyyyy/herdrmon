@@ -39,7 +39,7 @@ test("battle data matches Emerald, and saved move indexes still name the same mo
     ["glacia", "walrein", 53], ["drake", "salamence", 55], ["wallace", "milotic", 58]]);
   assert.deepEqual(LEADERS[0].party.map(({ iv }) => iv), [12, 12, 24]);
   for (const { party } of LEADERS) for (const { species, moves } of party) assert.ok(GROWTH[species] && moves.length && moves.every((move) => MOVES[move]), species);
-  assert.deepEqual(Object.keys(ROAD_WILD).sort(), ["granite_cave", "granite_cave_steven", "petalburg_woods", ...emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route") && ![105, 106, 107, 108, 109, 122].includes(+key.slice(5)))].sort(), "every road, the woods and the cave; no one lives on the land of a water route");
+  assert.deepEqual(Object.keys(ROAD_WILD).sort(), ["granite_cave", "granite_cave_steven", "petalburg_woods", ...emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("route") && ![105, 106, 107, 108, 109, 122, 124].includes(+key.slice(5)))].sort(), "every road, the woods and the cave; no one lives on the land of a water route");
   assert.deepEqual([ROAD_WILD.route101, ROAD_WILD.route111, ROAD_WILD.route119, ROAD_WILD.petalburg_woods], [["wurmple", "poochyena", "zigzagoon"], ["sandshrew", "trapinch", "baltoy", "cacnea"], ["zigzagoon", "linoone", "oddish", "tropius", "kecleon"], ["poochyena", "wurmple", "shroomish", "silcoon", "cascoon", "taillow", "slakoth"]]);
   assert.deepEqual(ROAD_WILD.route104_north, ROAD_WILD.route104, "two parts of one road");
 });

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { bfsPath, placeCast, roamHomes } from "../mods/herdrmon/field.js";
-import { exitsOf, gatesOf, homesOf, mapAt } from "../mods/herdrmon/scenes.js";
+import { STROLL_STEP_MS, battleSpots, bfsPath, placeCast, roamHomes, strollAt, strollFoeSpot, surfSetOf, walkSetOf } from "../mods/herdrmon/field.js";
+import { exitsOf, gatesOf, homesOf, landPool, mapAt, waterPool } from "../mods/herdrmon/scenes.js";
 import emerald, { encounterMapOf, readRayScene, readWaterWild } from "./editions/emerald.mjs";
 import { blank, crop, decode, encodeIndexed, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
 import { VIEW, drawScene, rgbOf } from "./lib/ray-scene.mjs";
@@ -404,6 +404,24 @@ test("every map to walk to is at least half wild ground and open water, in one p
   }
   assert.deepEqual(emerald.wild.filter((species) => !homesOf(X, species).length), [], "everyone has a home in the baked art");
   assert.ok(X.art.locations.route111.walk.some(([, , kind]) => kind === 2), "deep sand");
+});
+
+test("on every map wild Pokémon come both to the player who walks and to the party that strolls", () => {
+  const X = bakedEdition();
+  if (!X) return;
+  for (const key of new Set(emerald.links.flat().map(([name]) => name))) {
+    const { map } = mapAt(X, key), walkSet = walkSetOf(map), surfSet = surfSetOf(map), pool = waterPool(X, key, map);
+    assert.ok(landPool(X, key).length && (!surfSet.size || pool.slots.length), key);
+    const wild = [...map.walk.filter(([, , kind]) => kind).map(([x, y]) => battleSpots(walkSet, { x, y })), ...map.surf.map(([x, y]) => battleSpots(surfSet, { x, y }, new Set(), "water"))];
+    assert.ok(wild.filter(Boolean).length > wild.length * 0.6, `${key}: room to fight on most wild tiles`);
+    const blocked = new Set(exitsOf(X, key).map(({ x, y }) => `${x},${y}`)), ids = ["1", "2", "3", "4", "5", "6"];
+    const homes = roamHomes(map, [], ids, blocked);
+    const met = [...homes].filter(([id, home]) => {
+      const ground = { walkSet, homes: [...homes.values()].filter((other) => other !== home), blocked };
+      return Array.from({ length: 16 * 12 }, (_, i) => strollAt(id, home, i * STROLL_STEP_MS, ground)).some((at) => at.arrived && strollFoeSpot(home, at, ground));
+    });
+    assert.ok(met.length >= 3, `${key}: ${met.length} of ${homes.size} meet someone within two minutes`);
+  }
 });
 
 test("no agent and no Pokémon of the party is put on a way out of a baked map", () => {

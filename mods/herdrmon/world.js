@@ -28,7 +28,7 @@ import {
 } from "./evolution.js";
 import { RNG_REPORT_KEY, ROLLS_KEY, formatRngReport, readRolls } from "./rolls.js";
 import { monLabel } from "./editions/pokedex.js";
-import { battleInGrass, battleOnStroll, cancelMonEvolution, midTask, partnerOfMon, restingTeam, wildInGrass } from "./roster.js";
+import { battleInGrass, battleOnStroll, cancelMonEvolution, partnerOfMon, restingTeam, wildInGrass } from "./roster.js";
 import { battleRival, rivalOn } from "./league.js";
 import { storyOn } from "./story.js";
 import { FILM_MS } from "./move-films.js";
@@ -65,9 +65,7 @@ const GREETED_KEY = "herdrmon.greeted";
 const greetingMemory = new Map();
 let greetingStorageFailed = false;
 
-const GRASS_ODDS = 9;      // Emerald: a rate of 20 on land, the usual one (ROAD_RATE), is 1 step in 9
-// shortcut: the usual rate of 4 on every water, though Petalburg and Sootopolis have 1; bake `encounter_rate` to tell them apart
-const WATER_ODDS = GRASS_ODDS * 20 / 4;
+const GRASS_ODDS = 9;      // Emerald: a rate of 20 on land, the usual one (ROAD_RATE), is 1 step in 9; here on water too
 const GRASS_BATTLE_MS = 3600;
 const foeLabel = (foe) => `野生的 ${monLabel(foe.species)}${foe.shiny ? " ★" : ""} Lv ${foe.level}`;
 const rand16 = () => Math.floor(Math.random() * 65536);
@@ -1545,7 +1543,7 @@ export default class World {
     const grass = new Set(town.walk.filter(([, , g]) => g).map(([x, y]) => `${x},${y}`));
     for (let step = 1; step < path.length; step++) {
       const [x, y] = path[step], wet = surfSet.has(keyOf(x, y)), pool = wet ? waterPool : grassPool;
-      if (!(wet ? pool : grass.has(keyOf(x, y))) || rand16() % (wet ? WATER_ODDS : grassOdds)) continue;
+      if (!(wet ? pool : grass.has(keyOf(x, y))) || rand16() % (wet ? GRASS_ODDS : grassOdds)) continue;
       const spots = battleSpots(wet ? surfSet : walkSet, { x, y }, entityTiles, wet ? "water" : "land");
       const met = spots && wildInGrass(roster(), pool, { rand16, odds: shinyOdds(), ball: target.modelBall });
       if (met) return { ...met, spots, step };
@@ -1557,7 +1555,7 @@ export default class World {
   startGrassBattle(walkTo, now, cx) {
     const { met } = walkTo, own = roster(), mon = own.mons[met.by];
     walkTo.met = null;
-    if (!mon || midTask(own, mon.id)) return;
+    if (!mon) return;
     const { roster: next, evolved } = battleInGrass(own, met, { at: now, hour: new Date(now).getHours(), rand16 });
     saveRoster(next, evolved, now);
     const until = now + GRASS_BATTLE_MS, foe = { ...met.foe, label: foeLabel(met.foe) };
@@ -2071,18 +2069,19 @@ export default class World {
       const homes = [...Object.values(spots), ...roamers.map(({ home }) => home)], blocked = new Set([...entityTiles, ...[walkTo ?? targetSpot?.trainerSpot, ...exits, ...Object.values(fight?.spots ?? {})].filter(Boolean).map(({ x, y }) => `${x},${y}`)]);
       for (const p of list) {
         const home = spots[p.address];
-        // The Pokémon you stand beside waits with you; it strolls once you walk off.
+        // The Pokémon you stand beside waits with you, and meets wild ones there; it strolls once you walk off.
+        const waits = p.address === target?.address && !walkTo;
         const fought = this.strollFights.get(p.address);
         this.strollFights.delete(p.address);
         if (p.kind !== "agent" || p.status !== "idle" || p.subs?.length || home.terrain === "water"
-          || (p.address === target?.address && !walkTo) || interactingVisible.has(p.address) || ballHiddenAddrs.has(p.address)) continue;
+          || interactingVisible.has(p.address) || ballHiddenAddrs.has(p.address)) continue;
         const ground = { walkSet, homes: homes.filter((other) => other !== home), blocked };
         // A battle that makes it evolve plays to its end first.
         let going = fought && now < fought.until ? fought : null;
         if (!going && p.evoDisplay) continue;
-        const stroll = strollAt(p.address, home, now, ground);
+        const stroll = { ...strollAt(p.address, home, now, ground), ...(waits && { x: home.x, y: home.y, out: false, moving: false, dx: 0 }) };
         if (going) this.strollFights.set(p.address, going);
-        else if (stroll.out && stroll.arrived && p.monId && fight?.mon.id !== p.monId) going = this.startStrollBattle(p, home, stroll, ground, mapKey, now, cx);
+        else if (stroll.arrived && p.monId && fight?.mon.id !== p.monId) going = this.startStrollBattle(p, home, stroll, ground, mapKey, now, cx);
         if (going) {
           Object.assign(stroll, going.at, { out: true, moving: true, dx: going.spot.x - going.at.x });
           strollBattles.push({ kind: "stroll-battle", y: going.at.y, p, fight: going });

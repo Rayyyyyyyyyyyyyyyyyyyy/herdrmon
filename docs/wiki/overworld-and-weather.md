@@ -46,8 +46,8 @@ These core rules govern the overworld and are kept consistent across enhancement
   `mapAt()` knows only maps in `links`. The water routes aren't in `ROAD_WILD`, since they have no land Pokémon in the game, so no trainers come there; nor do they to the Safari Zone (`inSafari()`). `herdrmon.roads` keeps the map for each space; its town, Gym
   and Fly entry stay the same.
 - **Wild Pokémon in the grass and on the water (`meetOnPath()`, `startGrassBattle()`):** Each step of such a walk in grass, on deep sand (the desert of Route 111) or on cave floor can bring an encounter, which ends the walk there:
-  1 in 9 at Emerald's usual rate of 20, 1 in 18 in the desert, 1 in 7 in the Safari Zone (`ROAD_RATE`). A step on the water has 1 in 45 (`WATER_ODDS`): the game's usual rates are 20 and 4. Water draws from `waterPool()` by `rate`.
-  `battleSpots()` keeps both Pokémon on the terrain of the step, or nobody comes out. The first party member not in the middle of a task fights
+  1 in 9 at Emerald's usual rate of 20, 1 in 18 in the desert, 1 in 7 in the Safari Zone (`ROAD_RATE`). A step on the water has 1 in 9 as well, though the game's rate there is a fifth of that: half of the maps are mostly water. Water draws from `waterPool()` by `rate`.
+  `battleSpots()` keeps both Pokémon on the terrain of the step, or nobody comes out. The first party member not in the middle of a task fights, or the first of all when everyone is on one
   (`wildInGrass()` in `roster.js`), even if it rests with a session. `battleInGrass()` saves the usual EXP and items on
   arrival, the foe always joins `wild`, and the 3.6 s battle only shows it. Eggs and Day Care don't advance.
 - **Party members without a session (`roamers()`):** `restingTeam()` (`roster.js`) gives everyone in the party but eggs and
@@ -55,7 +55,7 @@ These core rules govern the overworld and are kept consistent across enhancement
   `roamHomes()` (`field.js`), away from the others, and strolls around it. Opening a session puts the first free one on duty (`settle()`), so it
   leaves the walk and comes out of its ball there. They battle on their strolls like the others.
 - **Battles on a stroll (`startStrollBattle()`):** An idle Pokémon can also meet a wild one where its stroll pauses, on any
-  ground. `battleOnStroll()` (`roster.js`) pays like a task without the 256 steps, at most once per five minutes for each
+  ground. `battleOnStroll()` (`roster.js`) pays like a task without the 256 steps, at most once per two minutes for each
   Pokémon (`mon.foughtAt`). A species you already caught waits only 1 time in 8, so `wild` isn't flushed.
 - **Trainers on the road (`rivalAt()`, `visitRival()`, `startRivalBattle()`):** One stands on each space's wild road per half
   hour. `rivalOn()` and `rivalParty()` (`league.js`) work out looks, tile and party from the clock, so nothing is saved until you
@@ -84,8 +84,8 @@ These core rules govern the overworld and are kept consistent across enhancement
 - **Done agent:** `♥` (`heart`) and `sparkle` frames `2↔3` render on the Pokémon; `observe()` increments `herdrmon.levels` on `working → done | idle` and queues a level-up notice (`MSG_MS = 5000`, capped to 4 messages). Crossings also publish a timed evolution.
 - **Idle agent:** Naps with a floating/fading `zZz` (synced with the left-panel card), then strolls up to three tiles
   and back in World (`strollAt()` in `field.js`). The stroll is worked out from the clock and address, stores nothing,
-  and stays on tiles nearer its own home than any other actor's. The Pokémon the player stands beside waits;
-  so do those with sub-agents, on water, interacting or evolving. Animations off means no strolls; plain shells render as townsfolk walkers.
+  and stays on tiles nearer its own home than any other actor's. The Pokémon the player stands beside waits, and meets its wild ones there;
+  those with sub-agents, on water, interacting or evolving wait and meet nobody. Animations off means no strolls; plain shells render as townsfolk walkers.
 - **Townsfolk shell job emotes (`syncShellStatus()`, `renderActorEmote()`):** Townsfolk (`kind === "shell"`) show small Gen 3-style emotes when a job runs or finishes (and nothing when idle):
   - **Working:** Mini pixel speech bubble cycling `["", ".", "..", "..."]` every `420 ms` while the townsperson walks in place (`p.status === "working"` or active `shellState`).
   - **Success:** Green checkmark (`✓`) pixel emote bubble + twinkling `sparkle` (on exit `0`, or when a direct terminal job finishes `working → idle`).

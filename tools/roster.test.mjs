@@ -389,7 +389,13 @@ test("a wild Pokémon is of the form its level gives it, also one that was alrea
 test("a wild Pokémon in the grass needs no task: a free party member fights, earns EXP, and the foe waits", () => {
   const rand16 = lcg(11), own = step(starter(), [actor("a:t1", "working")]), pool = ["zigzagoon"];
   assert.equal(R.wildInGrass(R.readRoster(null), pool, { rand16, odds: 0 }), null, "not before a starter");
-  assert.equal(R.wildInGrass(own, pool, { rand16, odds: 0 }), null, "a Pokémon in the middle of a task stays there");
+  assert.equal(R.wildInGrass(own, pool, { rand16, odds: 0 }).by, own.team[0], "with everyone on a task the first one comes over");
+  const two = { ...own, team: [...own.team, "9"], mons: { ...own.mons, 9: { ...own.mons[own.team[0]], id: "9" } } };
+  assert.equal(R.wildInGrass(two, pool, { rand16, odds: 0 }).by, "9", "but a free one goes first");
+  const foe = { species: "zigzagoon", level: 5, shiny: false, ball: "poke", stays: true }, exp = (r) => r.mons[own.team[0]].exp, done = (r) => step(r, [actor("a:t1", "done")]);
+  const fought = R.battleInGrass(own, { by: own.team[0], foe }, envAt()).roster;
+  assert.deepEqual(fought.duty, own.duty, "its task goes on");
+  assert.equal(exp(done(fought)) - exp(fought), exp(done(own)) - exp(own), "and pays the same as ever, once");
   const rested = step(own, [actor("a:t1", "done")]), lead = rested.mons[rested.team[0]];
   const known = { ...rested, wild: [], dex: { ...rested.dex, caught: { ...rested.dex.caught, zigzagoon: START } } };
   const met = R.wildInGrass(known, pool, { rand16, odds: 1, ball: "great" });
@@ -404,7 +410,7 @@ test("a wild Pokémon in the grass needs no task: a free party member fights, ea
   assert.equal(R.battleInGrass(known, { ...plain, by: "gone" }, envAt()).roster, known);
 });
 
-test("a resting Pokémon's battle on a stroll pays once per five minutes, and never during a task", () => {
+test("a resting Pokémon's battle on a stroll pays once per two minutes, and never during a task", () => {
   const env = (at) => ({ ...envAt(at), odds: 0 }), pool = ["zigzagoon"];
   const working = step(starter(), [actor("a:t1", "working")]), own = step(working, [actor("a:t1", "done")]), id = own.duty["a:t1"].mon;
   assert.equal(R.battleOnStroll(working, id, pool, env(START)), null);

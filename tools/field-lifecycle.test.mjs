@@ -571,7 +571,7 @@ test("deep sand and cave floor bring wild Pokémon too, as often as the game has
   assert.ok(ROAD_WILD.route111.includes(press(18)));
 });
 
-test("surfing meets the Pokémon of that water, less often than grass meets its own, and both fight on the water", () => {
+test("surfing meets the Pokémon of that water, as often as grass meets its own, and both fight on the water", () => {
   const shore = (surf, waterWild) => {
     const f = fieldFixture(), world = f.make("world"), field = map(), own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), [lead] = own.team;
     delete world.syncPlayer;
@@ -600,7 +600,7 @@ test("surfing meets the Pokémon of that water, less often than grass meets its 
   press(9, 6);
   arrive();
   assert.ok(f.has("hm-player-surf-rider"));
-  assert.equal(press(1, 6, 9), "zigzagoon", "a draw that is enough in the grass is not on the water");
+  assert.equal(press(1, 6, 9), "tentacool", "as often as in the grass");
   const count = {};
   for (let i = 0; i < 100; i++) {
     let n = 0;
@@ -663,7 +663,7 @@ test("a roaming Pokémon meets wild ones too, and its battle reaches the battle 
       const [shown] = f.sharedState.get("herdrmon.battles");
       assert.deepEqual([shown.mon.species, shown.foe.species], ["treecko", "zigzagoon"]);
       assert.ok(f.has(`hm-roam-${id}`) && f.has("foe-plate"));
-    } else if (begun != null && at - begun >= 3600) assert.ok(!f.has(key), "over, and not again within five minutes");
+    } else if (begun != null && at - begun >= 3600) assert.ok(!f.has(key), "over, and not again within two minutes");
   }
   assert.ok(begun != null && f.state.roster.mons[id].exp > own.mons[id].exp);
   assert.equal(f.sharedState.get("herdrmon.battles").length, 0);
@@ -723,11 +723,32 @@ test("a strolling Pokémon meets a wild one, fights where it stands, and walks h
       assert.ok([1, 2].includes(Math.abs(spot.x - here.x) + Math.abs(spot.y - here.y)));
       assert.ok(f.has("hm-b-p") && f.has("foe-plate") && !f.has("hm-a-stroll-wild"));
       assert.match(world.messageAt(at).text, /閒晃時遇到了野生的 zigzagoon/);
-    } else if (begun != null && at - begun >= 3600) assert.ok(!on, "over, and not again within five minutes");
+    } else if (begun != null && at - begun >= 3600) assert.ok(!on, "over, and not again within two minutes");
   }
   assert.equal(fights, 1);
   assert.ok(f.state.roster.mons[id].exp > own.mons[id].exp);
   assert.equal(f.state.roster.mons[id].foughtAt, begun);
+});
+
+test("the Pokémon you stand beside meets a wild one too, where it is", () => {
+  const f = fieldFixture(), world = f.make("world");
+  f.X.wild = ["zigzagoon"];
+  f.walk(Field.walkSetOf(map()));
+  const own = newGame(), id = own.team[0];
+  f.state.roster = { ...own, duty: { "a:a": { mon: id, working: false } } };
+  f.state.cast = [person("a", { status: "idle", focused: true, rollKey: "a:a", monId: id })];
+  f.render(world, 0);
+  const place = () => [f.id("hm-a-p").props.left, f.id("hm-a-p").props.top], home = place();
+  let fights = 0, on = false;
+  for (let at = 0; at < 60000; at += Field.STROLL_STEP_MS) {
+    f.render(world, at);
+    assert.deepEqual(place(), home, "it stays beside you");
+    const now = f.has("hm-a-stroll-wild");
+    if (now && !on) fights++;
+    on = now;
+  }
+  assert.equal(fights, 1);
+  assert.ok(f.state.roster.mons[id].exp > own.mons[id].exp);
 });
 
 test("walking off the edge takes the whole space where that way leads, in at its other end, and the same way leads back", () => {

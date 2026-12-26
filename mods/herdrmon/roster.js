@@ -10,7 +10,7 @@ export const ROSTER_KEY = "herdrmon.trainer";
 export const TEAM_SIZE = 6;
 export const ROSTER_CAP = 420; // Emerald's 14 Boxes of 30
 export const WILD_CAP = 10;
-export const STROLL_BATTLE_GAP_MS = 5 * 60000;
+export const STROLL_BATTLE_GAP_MS = 2 * 60000;
 export const BADGES = 8;
 export const LEGEND_BALLS = 10; // throws before a legendary leaves
 const LEGEND_LEVEL = 50, LEGEND_ODDS = 40;
@@ -313,9 +313,10 @@ const wildFor = (mon, pool, { rand16, odds, ball = "poke" }) => {
   const draw = rand16(), level = foeLevel(mon.level, rand16());
   return { species: wildForm(pool[draw % pool.length], level, draw), level, shiny: odds > 0 && rand16() % odds === 0, ball };
 };
-/** Who jumps out at the player, and which party member answers: the first one not in the middle of a task. */
+/** Who jumps out at the player, and which party member answers: the first one not in the middle of a task, or else the
+ *  first. Its task pays for its own foe when it ends, so nothing is paid twice. */
 export function wildInGrass(roster, pool, { rand16, odds, ball = "poke" }) {
-  const mon = roster.team.map((id) => roster.mons[id]).find(({ id, egg }) => !egg && !midTask(roster, id));
+  const able = roster.team.map((id) => roster.mons[id]).filter(({ egg }) => !egg), mon = able.find(({ id }) => !midTask(roster, id)) ?? able[0];
   if (!mon || !pool?.length) return null;
   return { by: mon.id, foe: { ...wildFor(mon, pool, { rand16, odds, ball }), stays: true } };
 }

@@ -47,7 +47,7 @@ export const subBallId = (parent, address) => `sub:${parent}:${address}`;
 export function ballSpotOf(spot, who, defaultScale = 2) {
   if (!spot || fieldPresentation(who, spot) !== "surf") return spot;
   const scale = spot.scale ?? defaultScale;
-  const front = surfPartnerOffset(spot.face ?? "left", scale);
+  const front = surfPartnerOffset(scale);
   return { ...spot, scale: SURF_PARTNER_SCALE * scale, waterScale: scale,
     offsetX: (spot.offsetX ?? 0) + front.x,
     offsetY: (spot.offsetY ?? 0) + front.y - (SURF_RISE + 16 * (1 - SURF_PARTNER_SCALE)) * scale };

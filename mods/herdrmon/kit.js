@@ -415,24 +415,21 @@ export const swimmerKey = (X, key) => {
   return X.art.walkers[swimmer] ? swimmer : key;
 };
 
-/** Place the rider, original navy blob and front passenger in a single bobbing layer. */
-export function surfStack(X, who, face, { id, anim = false, evolving = false, scale = D, look = {}, player = false } = {}) {
-  const gender = player ? look?.gender : femaleTrainer(who?.trainer) ? "may" : "brendan";
-  const colors = ["red", "green", "blue"].filter((color) => color !== look?.color);
-  const color = player ? look?.color : pick(colors, `${who?.address}:surf`);
-  const key = `${gender}_surf_${color}`, blob = X.art.effects.surf_blob;
+/** The navy blob in a single bobbing layer with the player's rider, or with the Pokémon `who` alone in the middle of it. */
+export function surfStack(X, who, face, { id, anim = false, evolving = false, scale = D, look = {} } = {}) {
+  const key = `${look?.gender}_surf_${look?.color}`, blob = X.art.effects.surf_blob;
   const partner = evolving ? renderEvolution : partnerIcon;
-  if (!blob || !X.art.walkers[key]) {
+  if (!blob || (!who && !X.art.walkers[key])) {
     return who ? partner(X, who, false, `${id}-partner`, scale, face) : walker(X, look?.walkKey, face, false, `${id}-rider`, scale);
   }
   const w = 32 * scale, rise = SURF_RISE * scale, size = w * SURF_PARTNER_SCALE;
-  const offset = surfPartnerOffset(face, scale);
+  const offset = surfPartnerOffset(scale);
   let layer = div().absolute().left(0).top(0).w(w).h(w + rise)
     .child(cell(X, blob.file, blob.fw, blob.fh, walkerCols(blob), blob.faces[face]?.[0] ?? 0, `${id}-blob`, scale)
       .absolute().left(0).top(rise))
-    .child(walker(X, key, face, false, `${id}-rider`, scale).absolute().left(0).top(0))
-    .when(!!who, (e) => e.child(partner(X, who, false, `${id}-partner`, scale * SURF_PARTNER_SCALE, face)
-      .absolute().left(w / 2 + offset.x - size / 2).top(w / 2 + offset.y - size / 2)));
+    .child(who
+      ? partner(X, who, false, `${id}-partner`, scale * SURF_PARTNER_SCALE, face).absolute().left(w / 2 + offset.x - size / 2).top(w / 2 + offset.y - size / 2)
+      : walker(X, key, face, false, `${id}-rider`, scale).absolute().left(0).top(0));
   if (anim && !evolving) layer = layer.loop("top", { from: 0, to: -2 * scale, period: 840, easing: "ease-in-out" });
   return div().relative().w(w).h(w + rise).child(layer);
 }

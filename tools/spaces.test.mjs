@@ -2819,8 +2819,8 @@ test("scripted surf skips Fly; shore navigation and swimmer arrivals never use a
     div: () => node, walkerSize: () => ({ w: 32, h: 64 }),
     walker: (_X, key) => { layers.push(key); return node; }, swimmerKey: () => "swimmer_f",
     waterRipple: (_X, _id, _anim, _scale, _frame, key) => { layers.push(key); return node; },
-    surfStack: (_X, _who, face, { look, player }) => {
-      assert.equal(player, true); layers.push(`${look.gender}_surf_${look.color}:${face}`); return node;
+    surfStack: (_X, who, face, { look }) => {
+      assert.equal(who, null); layers.push(`${look.gender}_surf_${look.color}:${face}`); return node;
     },
   });
   const w = new World();
@@ -2857,11 +2857,38 @@ test("scripted surf skips Fly; shore navigation and swimmer arrivals never use a
   assert.equal(w.syncTownsfolkFlies("s:town", [shell], { shell: shore }, false, 510, {}).length, 0);
 });
 
-test("Surf ball silhouettes and interaction links share the front partner's pixel center", () => {
+test("a Pokémon that cannot swim is alone on its Surf blob; only the player's has a rider", () => {
+  const source = runtimeSource("kit.js").replace(/^import [\s\S]*?;\n/gm, "")
+    .replace(/^export \{[^\n]+\};\n/gm, "").replace(/^export /gm, "");
+  let ids = [];
+  const div = () => {
+    const el = new Proxy({}, { get: (_target, key) => {
+      if (key === "when") return (ok, fn) => ok ? fn(el) : el;
+      return (value) => { if (key === "id") ids.push(value); return el; };
+    } });
+    return el;
+  };
+  const { fieldPartner, surfStack } = runInNewContext(`${source}\n({ fieldPartner, surfStack })`, {
+    ...Evo, ...Ix, ...Field, ...WalkerFrames, emerald: {}, emeraldArt: {}, FONT_DEFAULTS: { region: {}, pixel: {}, ui: {} },
+    checking: () => false, shared: () => true, window: () => ({ visible: true }),
+    closeOverlay() {}, openOverlay() {}, createOverlayTracker, div, image: () => div(),
+  });
+  const sheet = (file) => ({ file, fw: 32, fh: 32, frames: 6, cols: 8, faces: { left: [4] } });
+  const X = { dir: "art", art: { mons: { venusaur: { icon: "v.png", iconCols: 2 } }, effects: { surf_blob: sheet("blob.png") },
+    walkers: { may_surf_blue: sheet("may.png"), brendan_surf_red: sheet("red.png"), brendan_surf_green: sheet("green.png") } } };
+  fieldPartner(X, { address: "a", species: "venusaur" }, { terrain: "water" }, "left", { id: "mon", look: { gender: "may", color: "blue" } });
+  assert.ok(ids.includes("mon-blob") && ids.some((id) => id.startsWith("mon-partner")) && !ids.some((id) => id.startsWith("mon-rider")), ids.join());
+  ids = [];
+  surfStack(X, null, "left", { id: "you", look: { gender: "may", color: "blue" } });
+  assert.ok(ids.includes("you-blob") && ids.some((id) => id.startsWith("you-rider")), ids.join());
+});
+
+test("Surf ball silhouettes and interaction links share the pixel center of the Pokémon on the blob", () => {
   for (const scale of [1, 2, 3]) for (const face of ["left", "right", "up", "down"]) {
     const spot = { x: 12, y: 13, terrain: "water", scale, face };
-    const box = Ix.fieldSpriteBox(spot, { tile: 32, scale, presentation: "surf", face });
+    const box = Ix.fieldSpriteBox(spot, { tile: 32, scale, presentation: "surf" });
     const ball = Balls.ballSpotOf(spot, { species: "venusaur" });
+    assert.equal(box.center.x, spot.x * 32 + 16, "in the middle of its tile, whichever way it faces");
     assert.equal(ball.scale, scale * 0.75);
     assert.equal(spot.x * 32 + 16 + ball.offsetX, box.center.x);
     assert.equal((spot.y + 1) * 32 + 4 + ball.offsetY - 16 * ball.scale, box.center.y);

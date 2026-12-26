@@ -172,19 +172,16 @@ export function faceX(a, b, aKey, bKey) {
 export const SURF_RISE = 8;
 export const SURF_PARTNER_SCALE = 0.75;
 
-export function surfPartnerOffset(face, scale) {
-  const dx = face === "left" ? -8 : face === "right" ? 8 : 0;
-  const dy = face === "up" ? -4 : face === "down" ? 5 : 0;
-  return { x: dx * scale, y: (6 + dy) * scale };
-}
+/** Where a Pokémon stands on the blob, from the middle of its box. */
+export const surfPartnerOffset = (scale) => ({ x: 0, y: 2 * scale });
 
 // Pixel bounds used by the actor renderer, links, emotes, and the sub-agent hit targets.
 export function fieldSpriteBox(spot, { tile, scale, w = 32 * scale, h = 32 * scale,
-  footOffset = 4, presentation = "land", face = "down", offsetX = 0, offsetY = 0 } = {}) {
+  footOffset = 4, presentation = "land", offsetX = 0, offsetY = 0 } = {}) {
   const surf = presentation === "surf";
   const left = spot.x * tile + (tile - w) / 2 + offsetX;
   const top = (spot.y + 1) * tile - h + footOffset + offsetY - (surf ? SURF_RISE * scale : 0);
-  const front = surf ? surfPartnerOffset(face, scale) : { x: 0, y: 0 };
+  const front = surf ? surfPartnerOffset(scale) : { x: 0, y: 0 };
   return { left, top, w, h: h + (surf ? SURF_RISE * scale : 0),
     center: { x: left + w / 2 + front.x, y: top + h / 2 + front.y } };
 }

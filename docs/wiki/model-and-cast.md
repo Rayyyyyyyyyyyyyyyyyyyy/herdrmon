@@ -8,7 +8,7 @@
 |---|---|---|
 | Focused terminal (you) | Player Trainer (`Brendan` / `May`) | Single human trainer in `World`; `Options` uses Brendan/May sprite buttons and a Game color labeled Emerald/Ruby/Sapphire, persisted as sprite-compatible `herdrmon.trainerColor` values `green`/`red`/`blue` and applied to both outfit and chrome. Runs on one map, uses Gen 3 Fly between outdoor maps, and enters/exits interior scenes without Fly. |
 | Space | Town / Route | `towns()` delegates to `assignTowns()` (`spaces.js`); first-seen order across 12 towns, linked worktrees inherit main repo's town with `Route 101–134`. |
-| Agent | Partner Pokémon | Appears alone on land, swims if Water-type, or rides on a Surf stack. Species line comes from `partnerOf()` (`shared("herdrmon.partners")` override or `X.partners[key]`); `isWaterMon()` in `editions/pokedex.js` recognizes only own entries of `TYPES`, and custom uploads are never assumed to swim. |
+| Agent | Partner Pokémon | Appears alone on land, swims if Water-type, or stands on a Surf blob. Species line comes from `partnerOf()` (`shared("herdrmon.partners")` override or `X.partners[key]`); `isWaterMon()` in `editions/pokedex.js` recognizes only own entries of `TYPES`, and custom uploads are never assumed to swim. |
 | Sub-agent (`t.parent` or hook) | Party Pokémon | Up to 8 shown on verified nearby tiles in `World` (and as compact interactive rows beneath the parent card in `TEAM`). Water-type subs may use `surf`; others remain dry. `mergeParentSubagents()` combines `hc run` child terminals (`kind: "terminal"`) with hook records (`kind: "hook"`, kept for `SUBAGENT_DONE_TTL_MS = 15000` after finishing). Species is picked from `X.party` via `hash(id)`. |
 | Plain shell | Townsperson | Dressed by `jobOf()` (`X.jobs` regexes matching `program.key` / `name`: hiker, scientist, artist, fisherman, sailor, cameraman, nurse) or hashed from `X.townsfolk`; turns to face `Brendan` / `May` when visited. Only the core's `revive.agent` marker attaches a fainted partner (`ko`) to a shell. A working agent can return to a shell on a normal exit or suspend, so that transition alone plays a recall, not a KO. |
 
@@ -209,7 +209,7 @@ Pokémon belong to the player and sessions only borrow them.
 
 - `demoCast(X)` and `demoSpaces(X)` provide realistic worktrees, PR states, split panes, statuses,
   and one shiny demo agent (`demo3`) without exposing any user spaces. In Petalburg, `demoTerrain`
-  puts Codex's Mudkip in the water, Antigravity's Venusaur on a Surf stack, and `scratch` on a Swimmer sprite.
+  puts Codex's Mudkip in the water, Antigravity's Venusaur on a Surf blob, and `scratch` on a Swimmer sprite.
 - `demo-scenes.js` validates the optional static `world` prop `demoScene` (`gym`, `center`,
   `house`, `arena`, or `legends`) and clones the base cast with the minimum production
   labels/statuses needed by `resolveScene()`. Arena uses `propose:demo`, two `challenge:demo`

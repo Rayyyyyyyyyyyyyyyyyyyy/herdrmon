@@ -2408,7 +2408,6 @@ export default class World {
       const { top, h, center } = fieldSpriteBox(anchor, { tile: T, scale: actor?.scale ?? D,
         ...(walkerKey ? { ...walkerSize(X, walkerKey), footOffset: 0 }
           : { presentation: fieldPresentation(person, actor ?? anchor) }),
-        face: facing.get(person.address) ?? actor?.face,
         offsetX: (actor?.visualOffset?.[0] ?? 0) + (actor?.pixelOffsetX ?? 0),
         offsetY: (actor?.visualOffset?.[1] ?? 0) + (actor?.pixelOffsetY ?? 0),
       });
@@ -2585,7 +2584,7 @@ export default class World {
     if (ps.surf) {
       const { left, top } = fieldSpriteBox(ps, { tile: T, scale: D, footOffset: 0, presentation: "surf" });
       return div().id("hm-player").absolute().left(Math.round(left)).top(Math.round(top)).cursor_pointer().on_mouse_down("left", stop).on_click(focus)
-        .child(surfStack(X, null, ps.face, { id: "hm-player-surf", anim, look, player: true }));
+        .child(surfStack(X, null, ps.face, { id: "hm-player-surf", anim, look }));
     }
     const running = ps.mode === "run";
     const key = running ? look.runKey : look.walkKey;

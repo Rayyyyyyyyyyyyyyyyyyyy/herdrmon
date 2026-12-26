@@ -52,7 +52,7 @@ export class PartyHead {
         .child(txt(X.region, { size: regionSize(), color: P.gold, shadow: P.line, font: regionFont(), scale: false })))
       .child(empty
         ? div().flex_none().flex().items_center().gap(4).pr(8)
-          .child(miniBtn("hm-ph-fly", "飛行", () => toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: X.key }, kind: "popup", width: 660, height: 480 })), {
+          .child(miniBtn("hm-ph-fly", "飛行", () => toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: X.key }, kind: "popup", width: 660, height: 590 })), {
             tip: "城鎮地圖（飛行）— 跳到某個空間",
             onMouseDown: () => armOverlayToggle("fly"),
           }))
@@ -101,7 +101,7 @@ export default class Party {
   }
 
   openFly() {
-    toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: this.X.key }, kind: "popup", width: 660, height: 480 }));
+    toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: this.X.key }, kind: "popup", width: 660, height: 590 }));
   }
 
   togglePin(pinKey) {

@@ -297,7 +297,7 @@ export default class Pokemon {
     cx.timer.after(40, tick);
   }
 
-  /** The only way into the Safari Zone and out of it, to the road of the town of the space you are in. */
+  /** Into the Safari Zone, which no road leads to, and out of it, to the road of the town of the space you are in. */
   safariGate() {
     const X = this.X, all = this.live ? spaces() : [], at = this.live ? focused()?.space : null, space = all.find((s) => s.id === at) ?? all.find((s) => s.active);
     const town = (space && towns(X, all)[space.id]) ?? X.towns[0], inside = !!space && inSafari(X, fieldMapOf(X, town, shared(ROADS_KEY)?.[space.id]).key);
@@ -555,7 +555,7 @@ export default class Pokemon {
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .child(div().flex().items_center().justify_between().gap(8)
-        .child(label("狩獵地帶住著別處沒有的寶可夢，只能從這裡進出。離開後會回到城鎮旁的道路。", { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
+        .child(label("狩獵地帶住著別處沒有的寶可夢，沒有路通到那裡，從這裡或「飛行」進出。離開後會回到城鎮旁的道路。", { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
         .child(this.safariGate()))
       .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {
         const i = LEAGUE.indexOf(leader), block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";

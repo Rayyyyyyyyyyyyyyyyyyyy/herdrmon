@@ -22,8 +22,8 @@ export default {
     { key: "oldale", name: "古玫鎮", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
     { key: "petalburg", name: "橙華市", layout: "LAYOUT_PETALBURG_CITY", route: "route104", leader: "norman" },
     { key: "rustboro", name: "卡那茲市", layout: "LAYOUT_RUSTBORO_CITY", route: "route104_north", leader: "roxanne" },
-    { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route109", leader: "brawly" },
-    { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route109", steps: [[18, 7], [18, 8]] }, // under the arch
+    { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route132", leader: "brawly" },
+    { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route132", steps: [[18, 7], [18, 8]] }, // under the arch
     { key: "mauville", name: "紫堇市", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
     { key: "verdanturf", name: "綠茵鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117_field" },
     { key: "fallarbor", name: "秋葉鎮", layout: "LAYOUT_FALLARBOR_TOWN", route: "route114" },
@@ -45,8 +45,8 @@ export default {
     [["route117_field", "right"], ["route118", "left"]],
     [["route118", "up"], ["route120", "down"]],
     [["route120", "right"], ["route127", "left"]],
-    [["route127", "down"], ["route109", "right"]],
-    [["route109", "up"], ["route103", "right"]],
+    [["route127", "down"], ["route132", "right"]],
+    [["route132", "left"], ["route103", "right"]],
     [["safari_southeast", "left"], ["safari_northwest", "right"]],
   ],
 
@@ -71,8 +71,8 @@ export default {
     { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [13, 6, 29, 12], shores: true, plant: [] },
     { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [16, 38, 24, 22] },
     // Water routes: no land Pokémon of their own, so no trainers either. Shallow water (23) lies between the land and the sea.
-    { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109", crop: [0, 0, 37, 60] },
     { key: "route127", name: "127 號水路", layout: "LAYOUT_ROUTE127", walkOn: [23] },
+    { key: "route132", name: "132 號水路", layout: "LAYOUT_ROUTE132", walkOn: [23] },
     // The Safari Zone: its own Pokémon, but no trainers (`safari`).
     { key: "safari_southeast", name: "狩獵地帶 · 東南區", layout: "LAYOUT_SAFARI_ZONE_SOUTHEAST", safari: true, crop: [14, 19, 19, 18], plant: [792] },
     { key: "safari_northwest", name: "狩獵地帶 · 西北區", layout: "LAYOUT_SAFARI_ZONE_NORTHWEST", safari: true, crop: [21, 6, 17, 14], plant: [792] },
@@ -467,11 +467,11 @@ export default {
     route103: ["magikarp", "squirtle", "horsea"],
     route104: ["mudkip"],
     route104_north: ["surskit", "poliwag"],
-    route109: ["krabby", "staryu", "luvdisc", "corsola", "wailmer", "lapras"],
     route114: ["barboach", "corphish"],
     route115: ["slowpoke", "mantine", "qwilfish"],
     route118: ["feebas", "carvanha", "remoraid"],
     route127: ["clamperl", "relicanth", "chinchou", "omanyte", "kabuto", "seel", "shellder", "spheal"],
+    route132: ["krabby", "staryu", "luvdisc", "corsola", "wailmer", "lapras"],
     safari_northwest: ["totodile"],
   },
   // They only wait for a trainer with all eight Badges.
@@ -605,8 +605,8 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route103: 12, route104: 22, route104_north: 22, route109: 22, route111: 51, route114: 38, route115: 22, route117_field: 38, route118: 53, route120: 55,
-      route127: 55, safari_southeast: 56, safari_northwest: 56 },
+      route103: 12, route104: 22, route104_north: 22, route111: 51, route114: 38, route115: 22, route117_field: 38, route118: 53, route120: 55,
+      route127: 55, route132: 53, safari_southeast: 56, safari_northwest: 56 },
     // Under Rayquaza's cutscene, by the picture it starts at: the flood, and Rayquaza as it takes flight.
     film: [[0, 77], [159, 80]],
     battles: { leader: 30, elite: 90, champion: 92 },

@@ -3902,7 +3902,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = ["route103", "route104", "route104_north", "route111", "route114", "route115", "route117_field", "route118", "route120"], seas = ["route109", "route127"];
+  const roads = ["route103", "route104", "route104_north", "route111", "route114", "route115", "route117_field", "route118", "route120"], seas = ["route127", "route132"];
   const safari = ["safari_southeast", "safari_northwest"];
   // Every town has a road, and the field shows it once it is baked.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
@@ -4864,6 +4864,48 @@ test("Fly map: town clicks fly, spaces fold out indented, and empty spaces get a
   assert.match(source, /run\("space\.new", \{ folder: r\.w\.folder/);
   assert.match(source, /run\("tab\.new", \{ space: r\.w\.id, folder: r\.w\.folder, focus: true \}\)/);
   assert.doesNotMatch(source, /townFilter/);
+});
+
+test("the Fly window takes the space you are in to any wild map, by click or by name and Enter", () => {
+  const nodes = new Map(), store = new Map(), state = { closed: 0 };
+  const div = () => {
+    const own = { props: {} };
+    const el = new Proxy(own, { get: (_target, key) => {
+      if (key === "when") return (ok, fn) => ok ? fn(el) : el;
+      if (key === "id") return (id) => { nodes.set(id, own); return el; };
+      if (key === "child" || key === "children") return (...args) => { kidsOf(key, args); return el; };
+      return (value) => { own.props[key] = value; return el; };
+    } });
+    return el;
+  };
+  const spaces = ["s", "other"].map((id) => ({ id, name: id, active: id === "s", folder: `/${id}`, tabs: [{}] }));
+  const maps = [...new Set(emerald.links.flat().map(([key]) => key))];
+  const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries([...maps, "route117", "gym"].map((key) => [key, { key }])) } };
+  const Fly = roleWithStubs("fly", { ...S, ...SceneRoads, div, svg: div, txt: () => div(), P: {}, uiFont: () => "", uiSz: (n) => n, upper: (v) => v, clip: (v) => v,
+    animOn: () => false, spaceStatus: () => div(), Input: { new: () => div() }, InputState: { new: () => ({ on() {}, focus() {} }) },
+    ScrollHandle: { new: () => ({ scroll_to_item: (i) => { state.scrolled = i; } }) }, checking: () => false, focused: () => ({ space: "s" }), panes: () => [],
+    props: () => ({}), run: () => {}, closeOverlay: () => { state.closed++; }, shared: (key) => store.get(key), setShared: (key, value) => store.set(key, value),
+    cast: () => [], effectiveSpaces: () => spaces, towns: () => ({ s: emerald.towns[1], other: emerald.towns[1] }),
+    gitStore: { subscribe() {}, snapshot: () => ({}), prFor: () => null }, subagentsStore: { subscribe() {}, talk: () => [] } });
+  const view = new Fly(), cx = { focus_handle: () => ({}), timer: { after() {} }, notify() {}, stop_propagation() {} };
+  view.init({}, X, cx);
+  const draw = () => { nodes.clear(); view.render(); return [...nodes.keys()].filter((id) => id.startsWith("hm-fly-map-")).map((id) => id.slice(11)); };
+  assert.deepEqual(draw().sort(), maps.sort(), "every map to walk on, and nothing else");
+  assert.equal(nodes.get("hm-fly-map-route103").props.tooltip, "你在這裡");
+  store.set("herdrmon.flyDestination", { kind: "sootopolis", spaceId: "s" });
+  store.set(SceneRoads.ROADS_KEY, { other: "route104" });
+  draw();
+  nodes.get("hm-fly-map-safari_northwest").props.on_click();
+  assert.deepEqual([{ ...store.get(SceneRoads.ROADS_KEY) }, store.get("herdrmon.flyDestination"), state.closed], [{ other: "route104", s: "safari_northwest" }, null, 1]);
+  draw();
+  nodes.get("hm-fly").props.on_key_down({ key: "up" }, cx);
+  assert.equal(view.rows().navItems[view.sel].kind, "wild", "Up from the first row");
+  assert.equal(state.scrolled, undefined, "the list below has no such row");
+  view.query = "132";
+  view.sel = 0;
+  assert.deepEqual(draw(), ["route132"]);
+  nodes.get("hm-fly").props.on_key_down({ key: "enter" }, cx);
+  assert.equal(store.get(SceneRoads.ROADS_KEY).s, "route132");
 });
 
 test("Issue #87: Sootopolis Fly destination preserves ambient clear state and live Legends cardinality", async () => {

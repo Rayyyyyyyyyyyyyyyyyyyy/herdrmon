@@ -1,6 +1,6 @@
 // Hoenn Town Map / FLY picker (bar map-name sign, SPACES Map button, or herdrmon.fly).
 // Shows Hoenn's 12 towns with active/blocked badges and a filterable, keyboard-navigable list of
-// towns; each town flies on click and folds out the spaces it holds.
+// towns; each town flies on click and folds out the spaces it holds. Above it, the wild maps: one takes the space you are in there.
 
 import { div, svg } from "gpui-kit";
 import { Input, InputState, ScrollHandle } from "gpui-base";
@@ -8,7 +8,7 @@ import { checking, closeOverlay, focused, panes, props, run, setShared, shared }
 import { P, animOn, clip, spaceStatus, txt, uiFont, uiSz, upper } from "./kit.js";
 import { cast, demoSpaces, effectiveSpaces, towns } from "./model.js";
 import { gitStore } from "./git.js";
-import { resolveWorldView } from "./scenes.js";
+import { ROADS_KEY, fieldMapOf, moveToRoad, resolveWorldView, wildMaps } from "./scenes.js";
 import { subagentsStore } from "./subagents.js";
 import {
   HOENN_MAP, filterBlocks, flyDestinations, flyTownGroups, gymBadge, nestSpaces, pinKeyOf, placeText, repoColor,
@@ -80,7 +80,13 @@ export default class Fly {
       { kind: "town", group: g },
       ...(unfolded(g) ? g.rows.map((r) => ({ kind: "space", r, group: g })) : []),
     ])];
-    return { map, ps, groups, unfolded, destinations, navItems, all, demoData, pinnedSet, legendsActive, visitingSootopolis };
+    // Last, so that Enter on what you typed prefers a space; Up from the first row leads here.
+    const q = this.query.trim().toLowerCase(), here = map[activeId] && !legendsActive && !visitingSootopolis
+      ? fieldMapOf(X, map[activeId], this.demo ? null : shared(ROADS_KEY)?.[activeId]).key : null;
+    const wild = map[activeId] ? wildMaps(X).filter(({ key, name }) => `${key} ${name}`.toLowerCase().includes(q))
+      .map(({ key, name }) => ({ kind: "wild", key, name, here: key === here, spaceId: activeId })) : [];
+    navItems.push(...wild);
+    return { wild, map, ps, groups, unfolded, destinations, navItems, all, demoData, pinnedSet, legendsActive, visitingSootopolis };
   }
 
   // A ghost row (main checkout not open) opens as a new space; a space without a tab gets a
@@ -114,11 +120,21 @@ export default class Fly {
     closeOverlay(props()?.overlay);
   }
 
+  /** The space you are in goes to a wild map; it keeps its town. */
+  flyToMap({ key, spaceId }) {
+    if (!this.demo) {
+      if (shared("herdrmon.flyDestination")) setShared("herdrmon.flyDestination", null);
+      setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), effectiveSpaces(), spaceId, key));
+    }
+    closeOverlay(props()?.overlay);
+  }
+
   flySelected() {
     const { navItems } = this.rows();
     const target = navItems[this.sel] ?? navItems[0];
     if (!target) return;
     if (target.kind === "destination") this.flyToSootopolis();
+    else if (target.kind === "wild") this.flyToMap(target);
     else if (target.kind === "town") this.flyTo(target.group.target);
     else this.flyTo(target.r);
   }
@@ -136,7 +152,7 @@ export default class Fly {
             .child(txt(town?.name ?? "LITTLEROOT", { size: 14, color: P.paper, shadow: P.line }))));
     }
     const X = this.X, fs = this.demo ? null : focused(), anim = animOn();
-    const { map, ps, groups, unfolded, destinations, navItems, all, demoData, pinnedSet, legendsActive, visitingSootopolis } = this.rows();
+    const { wild, map, ps, groups, unfolded, destinations, navItems, all, demoData, pinnedSet, legendsActive, visitingSootopolis } = this.rows();
     if (this.sel >= navItems.length) this.sel = Math.max(0, navItems.length - 1);
 
     // Group spaces per town key for the Hoenn map pins.
@@ -248,17 +264,21 @@ export default class Fly {
         .when(!!w.status, (e) => e.child(spaceStatus(X, w.status, `hm-flst-${w.id}`, anim)));
     };
 
-    const listRows = navItems.map((item, i) => item.kind === "destination" ? destRowEl(item, i)
+    const listRows = navItems.filter((item) => item.kind !== "wild").map((item, i) => item.kind === "destination" ? destRowEl(item, i)
       : item.kind === "town" ? townEl(item.group, i) : rowEl(item.r, i));
     const current = navItems[this.sel];
+    const wildEl = (item) => div().id(`hm-fly-map-${item.key}`).px(7).py(3).rounded(4).cursor_pointer().bg(item.here ? "#2f6dad" : P.sea)
+      .border(2).border_color(item === current ? P.gold : item.here ? P.paper : P.line).hover((s) => s.bg(P.seaHi))
+      .font_family(ui).text_size(uiSz(12)).text_color(P.paper).tooltip(item.here ? "你在這裡" : `飛往${item.name}`)
+      .on_click(() => this.flyToMap(item)).child(item.name);
 
     return div().id("hm-fly").size_full().flex().flex_col().bg(P.sea).border(2).border_color(P.line)
       .track_focus(this.focus)
       .on_key_down((e, cx) => {
         if (e.key === "escape") { cx.stop_propagation(); return closeOverlay(props()?.overlay); }
         if (!navItems.length) return;
-        if (e.key === "down") { this.sel = (this.sel + 1) % navItems.length; this.scroll.scroll_to_item(this.sel); cx.stop_propagation(); cx.notify(); }
-        else if (e.key === "up") { this.sel = (this.sel + navItems.length - 1) % navItems.length; this.scroll.scroll_to_item(this.sel); cx.stop_propagation(); cx.notify(); }
+        if (e.key === "down") { this.sel = (this.sel + 1) % navItems.length; if (navItems[this.sel].kind !== "wild") this.scroll.scroll_to_item(this.sel); cx.stop_propagation(); cx.notify(); }
+        else if (e.key === "up") { this.sel = (this.sel + navItems.length - 1) % navItems.length; if (navItems[this.sel].kind !== "wild") this.scroll.scroll_to_item(this.sel); cx.stop_propagation(); cx.notify(); }
         else if (e.key === "enter") { cx.stop_propagation(); this.flySelected(); }
         else if ((e.key === "right" || e.key === "left") && current?.group && !this.query.trim()) {
           cx.stop_propagation();
@@ -277,6 +297,9 @@ export default class Fly {
           .child(div().font_family(ui).text_size(uiSz(11.5)).text_color(P.paper).whitespace_normal()
             .child("點城鎮就會飛過去；▸ 顯示它的空間。可在下方篩選（↑ ↓ ← → Enter Esc）。"))
           .child(Input.new(this.input).h(28).px(8).rounded(4).border(2).border_color(P.line).bg(P.paper).text_size(uiSz(12)).text_color(P.ink))))
+      .when(!!wild.length, (e) => e.child(div().flex().flex_col().gap(5).px(8).py(6).bg(P.seaLo).border_b(2).border_color(P.line)
+        .child(txt("選擇散步地圖", { size: 14, color: P.gold, shadow: P.line }))
+        .child(div().flex().flex_wrap().gap(5).children(wild.map(wildEl)))))
       .child(div().id("hm-fly-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll)
         .children(listRows.length
           ? listRows

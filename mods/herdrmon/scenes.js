@@ -153,6 +153,9 @@ export function mapAt(X, key) {
 export const fieldMapOf = (X, town, walkedTo = null) => mapAt(X, walkedTo) ?? mapAt(X, town.route)
   ?? { key: town.key, name: town.name, map: X.art.towns[town.key] };
 
+/** Every map there is to walk on, in the edition's order. */
+export const wildMaps = (X) => X.locations.map(({ key }) => mapAt(X, key)).filter(Boolean);
+
 /** The tiles of one end of a link, on a baked map. */
 export function gatesOf(X, [key, side, tile]) {
   const { map } = mapAt(X, key), [ox, oy] = map.town;

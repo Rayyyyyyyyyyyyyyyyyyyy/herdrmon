@@ -425,7 +425,7 @@ test("a resting Pokémon's battle on a stroll pays once per two minutes, and nev
   assert.ok(R.battleOnStroll({ ...own, duty: {} }, id, pool, env(START)), "one without a session meets them too");
 });
 
-const ROADS = Object.keys(ROAD_WILD), SEAS = ["route109", "route127"];
+const ROADS = Object.keys(ROAD_WILD), SEAS = ["route127", "route132"];
 const LAKE = { slots: ["tentacool", "wingull", "goldeen", "psyduck", "wooper"].map((species, i) => ({ species, rate: [60, 30, 5, 4, 1][i] })) }; // whom only the game's own waters have
 const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries([...ROADS, ...SEAS].map((key) => [key, emerald.waterGuests[key] ? { key, waterWild: LAKE } : { key }])) } };
 const waterOf = (key) => S.speciesIn(S.waterPool(HOENN, key, HOENN.art.locations[key]));
@@ -443,7 +443,7 @@ test("every species has a home: the maps, evolution, eggs and legends make 386",
     if (!GROWTH[species].groups.includes("no_eggs_discovered")) all.add(G.babyOf(species));
   }
   assert.deepEqual(POKEDEX.filter((species) => !all.has(species)), []);
-  assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "lapras"), S.homesOf(HOENN, "mewtwo")], [["111 號道路"], ["109 號水路"], []]);
+  assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "lapras"), S.homesOf(HOENN, "mewtwo")], [["111 號道路"], ["132 號水路"], []]);
 });
 
 test("half of what comes is the map's own and half its guests, on land and water", () => {

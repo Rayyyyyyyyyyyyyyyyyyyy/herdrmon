@@ -352,7 +352,7 @@ export default class Bar {
   openFly() {
     const b = this.signBounds;
     const at = b ? { x: Math.round(b.x), y: Math.round(b.y + b.height + 4) } : undefined;
-    toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: this.X.key, demo: this.demo }, kind: "popup", width: 660, height: 480, ...(at ? { at } : {}) }));
+    toggleOverlay("fly", () => ({ mod: "herdrmon", props: { role: "fly", edition: this.X.key, demo: this.demo }, kind: "popup", width: 660, height: 590, ...(at ? { at } : {}) }));
   }
 
   openTracks() {

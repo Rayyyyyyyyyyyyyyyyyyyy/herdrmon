@@ -3845,7 +3845,7 @@ test("the roads are one ring with the Safari Zone beside it, and each way leads 
   for (const key of reached) for (const other of beside(key)) reached.add(other);
   assert.deepEqual([...reached].sort(), [...maps].sort());
   assert.ok(reached.has(GUIDE.where), "Wallace too");
-  assert.deepEqual([beside("route120"), beside("safari_southeast"), beside("safari_northwest")], [["route118", "route125", "safari_southeast"], ["route120", "safari_northwest"], ["safari_southeast"]]);
+  assert.deepEqual([beside("route120"), beside("safari_southeast"), beside("safari_northwest")], [["route118", "route127", "safari_southeast"], ["route120", "safari_northwest"], ["safari_southeast"]]);
   for (const key of maps.filter((key) => key.startsWith("route") && key !== "route120")) assert.equal(beside(key).length, 2, key);
   for (const [key, exits] of Object.entries(next)) {
     assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${key} leads one way`);
@@ -3864,7 +3864,7 @@ test("the roads are one ring with the Safari Zone beside it, and each way leads 
 test("a space left on a map or in a town that is gone is on its own road, and all others keep their place", () => {
   const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.locations.map(({ key }) => [key, { key }])) } };
   const [town] = emerald.towns.filter(({ key }) => key === "fortree"), on = (walkedTo) => SceneRoads.fieldMapOf(X, town, walkedTo).key;
-  assert.deepEqual(["ever_grande", "route119", "safari_south", "lilycove", "fortree", "route117", null].map(on), Array(7).fill("route120"));
+  assert.deepEqual(["ever_grande", "route133", "safari_south", "lilycove", "fortree", "route117", null].map(on), Array(7).fill("route120"));
   assert.deepEqual(["route115", "safari_northwest", "route127"].map(on), ["route115", "safari_northwest", "route127"]);
 });
 
@@ -3875,7 +3875,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = ["route103", "route104", "route104_north", "route111", "route114", "route115", "route117_field", "route118", "route120"], seas = [109, 125, 127, 132, 133, 134].map((n) => `route${n}`);
+  const roads = ["route103", "route104", "route104_north", "route111", "route114", "route115", "route117_field", "route118", "route120"], seas = ["route109", "route127"];
   const safari = ["safari_southeast", "safari_northwest"];
   // Every town has a road, and the field shows it once it is baked.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
@@ -3885,7 +3885,7 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   assert.equal(fieldMapOf({ towns, locations, links, art }, oldale, "route118").map, art.locations.route118);
   assert.equal(fieldMapOf({ towns, locations, links, art }, oldale, "gym").key, "route103", "only roads and towns can be walked to");
   assert.equal(towns.length, 12, "spaces keep the towns they have");
-  assert.deepEqual(fieldMapOf({ towns, locations, links, art: { ...art, locations: { ...art.locations, route125: { id: "sea" } } } }, oldale, "route125"), { key: "route125", name: "125 號水路", map: { id: "sea" } }, "water too");
+  assert.deepEqual(fieldMapOf({ towns, locations, links, art: { ...art, locations: { ...art.locations, route127: { id: "sea" } } } }, oldale, "route127"), { key: "route127", name: "127 號水路", map: { id: "sea" } }, "water too");
   assert.deepEqual(fieldMapOf({ towns, locations, links, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古玫鎮", map: art.towns.oldale });
   for (const key of arenas) {
     const zones = locations.find((location) => location.key === key).scene.zones;

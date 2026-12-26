@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { STROLL_STEP_MS, battleSpots, bfsPath, placeCast, roamHomes, strollAt, strollFoeSpot, surfSetOf, walkSetOf } from "../mods/herdrmon/field.js";
+import { ROAD_WILD } from "../mods/herdrmon/editions/battle-data.js";
 import { exitsOf, gatesOf, homesOf, landPool, mapAt, waterPool } from "../mods/herdrmon/scenes.js";
 import emerald, { encounterMapOf, readRayScene, readWaterWild } from "./editions/emerald.mjs";
 import { blank, crop, decode, encodeIndexed, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
@@ -126,7 +127,7 @@ test("Emerald art is stale without the ball schema, flash, or any of the eleven 
   assert.deepEqual(emerald.ballFrame, { w: 16, h: 16, closed: 0, half: 1, open: 2 });
   assert.equal(emerald.ballOpen, "graphics/balls/open.png");
   assert.ok(emerald.decomp.paths.includes("/graphics/balls/"));
-  const edition = { ...emerald, locations: [], surfVariants: null };
+  const edition = { ...emerald, locations: [], surfVariants: null, tallGrass: null };
   const balls = Object.fromEntries(keys.map((ball) => [ball, `balls/${ball}.png`]));
   for (const ball of keys) assert.equal(emerald.balls[ball], `graphics/${balls[ball]}`);
   const walkers = Object.fromEntries(["groudon", "kyogre"].map((key) => [key, {
@@ -226,7 +227,7 @@ test("Surf art requires the shore graph, ordered encounter tables, swimmers, bot
   const sprite = (file, fw, fh, frames, cols, faces) => ({ file: `${file}.png`, fw, fh, frames, cols, faces });
   const walker = (key, ...args) => sprite(`walkers/${key}`, ...args);
   const art = {
-    surfVer: 1, walkVer: 3, sceneVer: 5, source: { revision: emerald.decomp.revision },
+    surfVer: 1, grassVer: 1, walkVer: 3, sceneVer: 5, source: { revision: emerald.decomp.revision },
     towns: { petalburg: { ground: [], water: [], surf: [[2, 3, 1]], waterWild: { slots: [60, 30, 5, 4, 1]
       .map((rate, i) => ({ species: "marill", min: 5 + i, max: 20, rate })) } } },
     locations: { gym: { scene: { kind: "gym", terrainAnchors: {}, entrance: {} } } },
@@ -245,7 +246,7 @@ test("Surf art requires the shore graph, ordered encounter tables, swimmers, bot
   const current = (value = art, options) => artManifestCurrent(`export default ${JSON.stringify(value)};\n`, spec, options);
   assert.equal(current(), true);
   for (const edit of [
-    (a) => { a.surfVer = 0; }, (a) => { delete a.towns.petalburg.surf; },
+    (a) => { a.surfVer = 0; }, (a) => { delete a.grassVer; }, (a) => { delete a.towns.petalburg.surf; },
     (a) => { delete a.towns.petalburg.waterWild; }, (a) => { a.towns.petalburg.waterWild.slots[2] = null; },
     (a) => { a.towns.petalburg.waterWild.slots[0].species = "missing"; },
     (a) => { a.towns.petalburg.waterWild.slots[0].rate = 59; },
@@ -401,6 +402,7 @@ test("every map to walk to is at least half wild ground and open water, in one p
     const wild = walk.filter(([, , kind]) => kind).length + (waterWild ? surf.length : 0);
     assert.ok(wild * 2 >= w * h * 0.99, `${key}: ${wild} of ${w * h}`); // 50% as one reads it
     assert.ok(walk.length >= 80, key);
+    if (Object.hasOwn(ROAD_WILD, key)) assert.ok(walk.filter(([, , kind]) => kind).length >= walk.length * 0.7, `${key}: 70% of the land, but for the water routes`);
   }
   assert.deepEqual(emerald.wild.filter((species) => !homesOf(X, species).length), [], "everyone has a home in the baked art");
   assert.ok(X.art.locations.route111.walk.some(([, , kind]) => kind === 2), "deep sand");

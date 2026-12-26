@@ -151,6 +151,35 @@ function drawTile(dst, ts, entry, pals, dx, dy, opaque) {
   }
 }
 
+/** Tall grass on more of the land of a map, until `ed.tallGrass.share` of it is wild: farthest from water and walls first, so the
+ *  edges stay as they are. Only the blades are drawn, over the ground that is there. `bare` metatiles get none. */
+function plantGrass(img, walk, bare, idAt, ts, pals) {
+  const { share, tile, ground } = ed.tallGrass, land = new Set(walk.map(([x, y]) => `${x},${y}`)), depth = new Map();
+  for (let level = 0, left = walk; left.length; level++) {
+    const rim = left.filter(([x, y]) => CARDINALS.some(([dx, dy]) => !land.has(`${x + dx},${y + dy}`)));
+    for (const [x, y] of rim) { depth.set(`${x},${y}`, level); }
+    for (const [x, y] of rim) land.delete(`${x},${y}`);
+    left = left.filter(([x, y]) => land.has(`${x},${y}`));
+  }
+  const draw = (id) => {
+    const out = blank(16, 16), m = ts.primary.metatiles[id];
+    for (let layer = 0; layer < 2; layer++) for (let k = 0; k < 4; k++) drawTile(out, ts, m[layer * 4 + k], pals, (k & 1) * 8, (k >> 1) * 8, layer === 0);
+    return out.data;
+  };
+  const blades = draw(tile), plain = draw(ground), free = walk.filter(([x, y, wild]) => !wild && !bare.has(idAt(x, y)))
+    .sort((a, b) => depth.get(`${b[0]},${b[1]}`) - depth.get(`${a[0]},${a[1]}`) || a[1] - b[1] || a[0] - b[0]);
+  const need = Math.ceil(walk.length * share) - walk.filter(([, , wild]) => wild).length;
+  if (need > free.length) throw new Error(`no room for ${need} tiles of tall grass, only ${free.length}`);
+  for (const spot of free.slice(0, Math.max(0, need))) {
+    spot[2] = 1;
+    for (let i = 0; i < 1024; i += 4) {
+      if (blades[i] === plain[i] && blades[i + 1] === plain[i + 1] && blades[i + 2] === plain[i + 2]) continue;
+      const x = spot[0] * 16 + (i / 4) % 16, y = spot[1] * 16 + (i >> 6);
+      img.data.set(blades.subarray(i, i + 4), (y * img.w + x) * 4);
+    }
+  }
+}
+
 function bakeMap(entry, layouts, bucket) {
   const l = layouts.find((x) => x.id === entry.layout);
   if (!l) throw new Error(`layout metadata not found: ${entry.layout}`);
@@ -204,6 +233,7 @@ function bakeMap(entry, layouts, bucket) {
     best = [...components(new Map([...rawWalk, ...water]))].find((comp) => comp.includes(best[0])).filter((key) => rawWalk.has(key));
   }
   const walk = best.map((k) => rawWalk.get(k));
+  if (entry.plant) plantGrass(img, walk, new Set([...ed.tallGrass.never, ...entry.plant]), (tx, ty) => blocks.readUInt16LE(((ty - oy + cy) * l.width + tx - ox + cx) * 2) & 0x3ff, ts, pals);
   if (!walk.length) throw new Error(`${entry.layout} produced an empty walk component`);
   const map = { file: save(`${bucket}/${entry.key}.png`, scale(img, K)), w: TW, h: TH, town: [ox, oy, W, H], walk };
   if (ground.length) map.ground = ground;
@@ -752,6 +782,7 @@ function bake(source, sprites) {
     ? editionModule.readWaterWild(JSON.parse(text(ed.surfVariants.encounters))) : null;
   const manifest = { edition: EDITION, source, scale: K, walkVer: 3, sceneVer: 5, towns: {}, locations: {}, walkers: {}, mons: {}, frames: {}, effects: {} };
   if (ed.surfVariants) manifest.surfVer = 1;
+  if (ed.tallGrass) manifest.grassVer = 1;
   if (ed.items) {
     manifest.itemVer = 2;
     manifest.items = Object.fromEntries(Object.entries(ed.items).map(([key, source]) => [key, bakeItem(key, source)]));

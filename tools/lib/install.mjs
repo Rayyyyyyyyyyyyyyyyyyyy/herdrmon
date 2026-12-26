@@ -94,6 +94,7 @@ export function artManifestCurrent(source, edition, { requireRevision = true, ha
     const frames = text.match(/"rayVer":1,"rayScene":\{[^{}]*"frames":\[([\d,]+)\]/)?.[1].split(",");
     if (!frames || frames.some((n) => !hasAsset(`ray-scene/${n}.png`))) return false;
   }
+  if (edition.tallGrass && !text.includes('"grassVer":1')) return false;
   if (edition.surfVariants) {
     let art;
     try { art = JSON.parse(text.trim().replace(/^export default\s+/, "").replace(/;$/, "")); } catch { return false; }

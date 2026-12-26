@@ -188,6 +188,9 @@ export default {
     hit: [["se_effective", 0]], strong: [["se_super_effective", 0]], weak: [["se_not_effective", 0]],
     badge: [["mus_obtain_badge", 0]], evolved: [["mus_evolved", 0]],
   },
+  // Tall grass for `plant` in `locations`: the share of the land that is wild with it, the metatiles of the grass and of the plain
+  // ground it is drawn on, and those that never get any: stairs and a doorstep.
+  tallGrass: { share: 0.7, tile: 13, ground: 1, never: [9, 175, 207, 211] },
   surfVariants: {
     encounters: "src/data/wild_encounters.json",
     pools: { towns: ["petalburg", "dewford", "slateport", "pacifidlog"], locations: ["route117", "legends"] },

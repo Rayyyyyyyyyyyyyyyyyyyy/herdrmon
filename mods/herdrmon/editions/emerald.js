@@ -60,22 +60,23 @@ export default {
     // The wild maps: each `crop` is the largest stretch of the layout in one piece that is at least half tall grass, deep
     // sand, cave floor and open water, with 80 tiles of land or more (docs/wild-maps-spec.md). `walkOn` adds ground for one map,
     // `steps` single tiles, counted from the corner of the `crop`; `shores` keeps the land on both sides of the water.
-    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 5, 49, 10], shores: true },
-    { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [7, 54, 23, 26] },
-    { key: "route104_north", name: "104 號道路 · 北側", layout: "LAYOUT_ROUTE104", crop: [2, 6, 36, 16], shores: true, walkOn: [43] }, // the bridge (43)
-    { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111", crop: [13, 37, 24, 48], walkOn: [6] }, // deep sand (6)
-    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", crop: [7, 13, 26, 25], walkOn: [12], steps: [[18, 20], [19, 20], [20, 20], [21, 20], [22, 20]] }, // hilltops (12)
-    { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", crop: [2, 32, 15, 44], shores: true, walkOn: [12] },
+    // `plant` adds tall grass until 70% of the land is wild, but not on the metatiles it lists: bridges and doorsteps.
+    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 5, 49, 10], shores: true, plant: [] },
+    { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [7, 54, 23, 26], plant: [] },
+    { key: "route104_north", name: "104 號道路 · 北側", layout: "LAYOUT_ROUTE104", crop: [2, 6, 36, 16], shores: true, walkOn: [43], plant: [836, 838, 839, 844, 846, 847, 848, 849] }, // the bridge (43)
+    { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111", crop: [14, 39, 23, 46], walkOn: [6] }, // deep sand (6)
+    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", crop: [7, 13, 26, 25], walkOn: [12], steps: [[18, 20], [19, 20], [20, 20], [21, 20], [22, 20]], plant: [659, 704, 705, 712, 713] }, // hilltops (12); the bridge stays bare
+    { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", crop: [2, 32, 15, 44], shores: true, walkOn: [12], plant: [] },
     // Route 117 above is the Day Care's, and all of it.
-    { key: "route117_field", name: "117 號道路", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117", crop: [17, 8, 15, 10] },
-    { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [13, 6, 29, 12], shores: true },
+    { key: "route117_field", name: "117 號道路", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117", crop: [17, 8, 15, 10], plant: [] },
+    { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [13, 6, 29, 12], shores: true, plant: [] },
     { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [16, 38, 24, 22] },
     // Water routes: no land Pokémon of their own, so no trainers either. Shallow water (23) lies between the land and the sea.
     { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109", crop: [0, 0, 37, 60] },
     { key: "route127", name: "127 號水路", layout: "LAYOUT_ROUTE127", walkOn: [23] },
     // The Safari Zone: its own Pokémon, but no trainers (`safari`).
-    { key: "safari_southeast", name: "狩獵地帶 · 東南區", layout: "LAYOUT_SAFARI_ZONE_SOUTHEAST", safari: true, crop: [14, 19, 19, 18] },
-    { key: "safari_northwest", name: "狩獵地帶 · 西北區", layout: "LAYOUT_SAFARI_ZONE_NORTHWEST", safari: true, crop: [21, 6, 17, 14] },
+    { key: "safari_southeast", name: "狩獵地帶 · 東南區", layout: "LAYOUT_SAFARI_ZONE_SOUTHEAST", safari: true, crop: [14, 19, 19, 18], plant: [792] },
+    { key: "safari_northwest", name: "狩獵地帶 · 西北區", layout: "LAYOUT_SAFARI_ZONE_NORTHWEST", safari: true, crop: [21, 6, 17, 14], plant: [792] },
     {
       key: "gym",
       name: "卡那茲道館",

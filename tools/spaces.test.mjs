@@ -3860,7 +3860,7 @@ test("canonical and legacy layouts expose the hidden utility stack and matching 
   assert.deepEqual(keys["layout:herdrmon"], keys["layout:Herdrmon-Emerald"]);
 });
 
-test("the roads are one ring with the Safari Zone beside it, and each way leads back", () => {
+test("the roads are one ring, the Safari Zone is two areas apart from it, and each way leads back", () => {
   // Every map all ground and as large as the largest, so that each end has its tiles.
   const walk = Array.from({ length: 84 * 84 }, (_, i) => [i % 84 + 2, Math.floor(i / 84) + 3]), map = { town: [2, 3, 84, 84], walk };
   const maps = emerald.locations.map(({ key }) => key).filter((key) => /^(route|safari_)/.test(key) && key !== "route117"), towns = emerald.towns.map(({ key }) => key);
@@ -3870,10 +3870,10 @@ test("the roads are one ring with the Safari Zone beside it, and each way leads 
   const beside = (key) => [...new Set(next[key].map(({ to }) => to[0]))].sort();
   const reached = new Set([emerald.towns[0].route]);
   for (const key of reached) for (const other of beside(key)) reached.add(other);
-  assert.deepEqual([...reached].sort(), [...maps].sort());
+  assert.deepEqual([...reached].sort(), maps.filter((key) => key.startsWith("route")).sort(), "no road leads to the Safari Zone");
   assert.ok(reached.has(GUIDE.where), "Wallace too");
-  assert.deepEqual([beside("route120"), beside("safari_southeast"), beside("safari_northwest")], [["route118", "route127", "safari_southeast"], ["route120", "safari_northwest"], ["safari_southeast"]]);
-  for (const key of maps.filter((key) => key.startsWith("route") && key !== "route120")) assert.equal(beside(key).length, 2, key);
+  assert.deepEqual([beside("safari_southeast"), beside("safari_northwest")], [["safari_northwest"], ["safari_southeast"]]);
+  for (const key of maps.filter((key) => key.startsWith("route"))) assert.equal(beside(key).length, 2, key);
   for (const [key, exits] of Object.entries(next)) {
     assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${key} leads one way`);
     for (const to of new Set(exits.map((exit) => exit.to))) {

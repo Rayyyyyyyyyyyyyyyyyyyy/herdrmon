@@ -34,7 +34,7 @@ export default {
 
   // Which maps lead to which, both ways: [map, side of it, tile?] at each end. Without a tile it is all the land and water
   // on that side; a tile is counted from the corner of the `crop`, like `scene.anchors`. The roads are one ring, joined
-  // where the game has towns, caves and roads between them, and the Safari Zone is a way out of it.
+  // where the game has towns, caves and roads between them, and the two areas of the Safari Zone lead only to each other.
   links: [
     [["route103", "down"], ["route104", "right"]],
     [["route104", "up"], ["route104_north", "down"]],
@@ -47,7 +47,6 @@ export default {
     [["route120", "right"], ["route127", "left"]],
     [["route127", "down"], ["route109", "right"]],
     [["route109", "up"], ["route103", "right"]],
-    [["route120", "up"], ["safari_southeast", "down"]],
     [["safari_southeast", "left"], ["safari_northwest", "right"]],
   ],
 

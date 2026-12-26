@@ -7,7 +7,7 @@ import { checking, closeOverlay, focused, props, setShared, shared, spaces } fro
 import { P, animPref, effect, front, icon, renderBallFx, txt, uiFont, uiSz } from "./kit.js";
 import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
-import { ROADS_KEY, fieldMapOf, homesOf, moveToRoad } from "./scenes.js";
+import { ROADS_KEY, fieldMapOf, homesOf, inSafari, moveToRoad } from "./scenes.js";
 import { monLabel } from "./editions/pokedex.js";
 import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
@@ -297,14 +297,14 @@ export default class Pokemon {
     cx.timer.after(40, tick);
   }
 
-  /** A button that takes the space you are in to a road. */
-  goTo(id, key, name) {
+  /** The only way into the Safari Zone and out of it, to the road of the town of the space you are in. */
+  safariGate() {
     const X = this.X, all = this.live ? spaces() : [], at = this.live ? focused()?.space : null, space = all.find((s) => s.id === at) ?? all.find((s) => s.active);
-    const there = !!space && fieldMapOf(X, towns(X, all)[space.id] ?? X.towns[0], shared(ROADS_KEY)?.[space.id]).key === key;
-    return button(id, there ? `在${name}` : `前往${name}`, (_e, cx) => {
-      setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), all, space.id, key));
+    const town = (space && towns(X, all)[space.id]) ?? X.towns[0], inside = !!space && inSafari(X, fieldMapOf(X, town, shared(ROADS_KEY)?.[space.id]).key);
+    return button("hm-mon-safari", inside ? "離開狩獵地帶" : "前往狩獵地帶", (_e, cx) => {
+      setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), all, space.id, inside ? fieldMapOf(X, town).key : "safari_southeast"));
       cx.notify();
-    }, { on: !!space && !there, active: !there });
+    }, { on: !!space, active: true });
   }
 
   wild(own) {
@@ -555,8 +555,8 @@ export default class Pokemon {
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
       .child(div().flex().items_center().justify_between().gap(8)
-        .child(label("狩獵地帶住著別處沒有的寶可夢。也可以從 120 號道路走過去。", { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
-        .child(this.goTo("hm-mon-safari", "safari_southeast", "狩獵地帶")))
+        .child(label("狩獵地帶住著別處沒有的寶可夢，只能從這裡進出。離開後會回到城鎮旁的道路。", { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
+        .child(this.safariGate()))
       .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {
         const i = LEAGUE.indexOf(leader), block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,

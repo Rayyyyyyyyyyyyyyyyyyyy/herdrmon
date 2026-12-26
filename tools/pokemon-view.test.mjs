@@ -72,14 +72,20 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
     can: (id) => !!find(id)?.props.on_click, click(id) { const node = find(id); assert.ok(node?.props.on_click, `${id} can be clicked`); node.props.on_click({}, cx); } };
 }
 
-test("the 道館 tab takes the space into the Safari Zone", () => {
+test("the 道館 tab takes the space into the Safari Zone and out again", () => {
   const f = fixture();
   f.state.store.set(Scenes.ROADS_KEY, { closed: "route103" });
   f.click("hm-mon-tab-gym");
   assert.match(f.text(), /前往狩獵地帶/);
   f.click("hm-mon-safari");
   assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "safari_southeast" });
-  assert.ok(!f.can("hm-mon-safari"), "already there");
+  for (const area of ["safari_southeast", "safari_northwest"]) {
+    f.state.store.set(Scenes.ROADS_KEY, { s: area });
+    assert.match(f.text(), /離開狩獵地帶/);
+    f.click("hm-mon-safari");
+    assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: emerald.towns[0].route }, `out of ${area}`);
+    assert.match(f.text(), /前往狩獵地帶/);
+  }
 });
 
 test("the Pokédex says where a species lives once you have seen it", () => {

@@ -10,7 +10,7 @@ import { syncBadgeCase } from "./badge-case.js";
 import { COLORWAY_KEYS, colorway } from "./appearance.js";
 import { gitStore, netEnabled } from "./git.js";
 import { PANEL_SHORTCUTS_KEY, PANEL_STYLE_KEY, panelChildId, panelChoice, readPanelStyle, panelShortcutPresentation, planBarTabs, readPanelState, resolveTabDrop, resolveTabSlotDrop, togglePanelChoice } from "./panels.js";
-import { ROADS_KEY, dayOf, fieldMapOf, landPool, resolveWorldView, resolveWorldWeather } from "./scenes.js";
+import { ROADS_KEY, fieldMapOf, landPool, resolveWorldView, resolveWorldWeather } from "./scenes.js";
 import { EVOLVING_KEY, EVO_REVEAL_AT, evolutionEntries } from "./evolution.js";
 import { HOENN_MAP, SPACE_SORTS } from "./spaces.js";
 import { toggleSanctuarySpace } from "./sanctuary.js";
@@ -125,7 +125,7 @@ export default class Bar {
       entries[key] = { ...draws().method1(), ball: ballFromDraw16(draws().next16()), space, at: now };
     }
     const wild = reconcileWild(cur.wild, working, minute, (spaceKey) => {
-      const result = draws().method1(), draw16 = draws().next16(), pool = this.landPoolAt(spaceKey, all, now);
+      const result = draws().method1(), draw16 = draws().next16(), pool = this.landPoolAt(spaceKey, all);
       return { ...result, draw16, spaceKey, land: pool[draw16 % pool.length] };
     });
     const liveKeys = new Set(live.keys());
@@ -140,10 +140,10 @@ export default class Bar {
   }
 
   /** Who lives on the road a space is on now. */
-  landPoolAt(spaceKey, all, now) {
+  landPoolAt(spaceKey, all) {
     const X = this.X, space = all.find((s) => spaceKeyOf(s) === spaceKey);
     const town = towns(X, all, gitStore.snapshot(), panes())[space?.id] ?? X.towns[0];
-    return landPool(X, fieldMapOf(X, town, shared(ROADS_KEY)?.[space?.id]).key, dayOf(now));
+    return landPool(X, fieldMapOf(X, town, shared(ROADS_KEY)?.[space?.id]).key);
   }
 
   /** Lend your Pokémon to whoever is running, and pay out the tasks that just finished. */
@@ -157,7 +157,7 @@ export default class Bar {
       key: who.rollKey, role, status: who.rawStatus ?? who.status, fainted: !!who.ko,
       foe: () => {
         let met = wildEncounter(this.X.wild, rolls, who, odds, false, shared(WILD_SEEN_KEY));
-        if (!met) { const pool = this.landPoolAt(who.spaceKey, all, now); met = { species: pool[rand16() % pool.length], shiny: false }; }
+        if (!met) { const pool = this.landPoolAt(who.spaceKey, all); met = { species: pool[rand16() % pool.length], shiny: false }; }
         return { ...met, ball: parent.modelBall ?? "poke" };
       },
     });

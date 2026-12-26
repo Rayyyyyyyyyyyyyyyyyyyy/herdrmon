@@ -38,8 +38,8 @@ test("battle data matches Emerald, and saved move indexes still name the same mo
     ["glacia", "walrein", 53], ["drake", "salamence", 55], ["wallace", "milotic", 58]]);
   assert.deepEqual(LEADERS[0].party.map(({ iv }) => iv), [12, 12, 24]);
   for (const { party } of LEADERS) for (const { species, moves } of party) assert.ok(GROWTH[species] && moves.length && moves.every((move) => MOVES[move]), species);
-  assert.deepEqual(Object.keys(ROAD_WILD).sort(), ["granite_cave", "granite_cave_steven", "petalburg_woods", ...emerald.locations.map(({ key }) => key).filter((key) => key.startsWith("safari_") || key.startsWith("route") && ![105, 106, 107, 108, 109, 122, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134].includes(+key.slice(5)))].sort(), "every road, the woods, the cave and the Safari Zone; no one lives on the land of a water route");
-  assert.deepEqual([ROAD_WILD.route101, ROAD_WILD.route111, ROAD_WILD.route119, ROAD_WILD.petalburg_woods], [["wurmple", "poochyena", "zigzagoon"], ["sandshrew", "trapinch", "baltoy", "cacnea"], ["zigzagoon", "linoone", "oddish", "tropius", "kecleon"], ["poochyena", "wurmple", "shroomish", "silcoon", "cascoon", "taillow", "slakoth"]]);
+  assert.deepEqual(Object.keys(ROAD_WILD).sort(), Object.keys(emerald.roadGuests).sort(), "every road and the Safari Zone; no one lives on the land of a water route");
+  assert.deepEqual([ROAD_WILD.route103, ROAD_WILD.route111], [["poochyena", "wingull", "zigzagoon"], ["sandshrew", "trapinch", "baltoy", "cacnea"]]);
   assert.deepEqual(ROAD_WILD.route104_north, ROAD_WILD.route104, "two parts of one road");
 });
 
@@ -76,8 +76,9 @@ test("a fight goes in order to the last one standing, always ends, and changes n
 });
 
 test("battles nobody steers stay as they were: attacks alone, and the same seed gives the same rounds", () => {
-  const { route111, route119, petalburg_woods, route104_north, granite_cave, granite_cave_steven, route123, route114, route115, safari_south, safari_southwest, safari_southeast, safari_north, safari_northwest, safari_northeast, ...then } = ROAD_WILD; // added since the recording
-  const rand16 = lcg(1), seen = createHash("sha1"), pool = [...new Set(Object.values(then).flat())];
+  // Who lived on the roads at the recording.
+  const pool = ["wurmple", "poochyena", "zigzagoon", "lotad", "ralts", "seedot", "wingull", "marill", "taillow", "electrike", "gulpin", "minun", "oddish", "plusle", "numel", "spinda", "slugma", "skarmory", "whismur", "nincada", "abra", "skitty", "illumise", "volbeat", "linoone", "manectric", "kecleon", "mightyena", "absol", "shuppet", "gloom"];
+  const rand16 = lcg(1), seen = createHash("sha1");
   for (let i = 0; i < 60; i++) for (const { party } of L.LEAGUE) {
     const mine = party.map(({ level }) => L.grownMon(pool[rand16() % pool.length], Math.min(100, level + i % 9), rand16));
     seen.update(JSON.stringify(B.fight(mine, party, rand16)));
@@ -154,7 +155,7 @@ test("a fair party has a real fight with Roxanne; levels decide it", () => {
 });
 
 test("the trainer on a road follows the clock, brings that road's Pokémon near your level, and is met once", () => {
-  const X = { ...emerald, art: { locations: {} } }, start = own(40), where = { spaceId: "s", road: "route110", now: START };
+  const X = { ...emerald, art: { locations: {} } }, start = own(40), where = { spaceId: "s", road: "route118", now: START };
   assert.equal(L.rivalOn(X, R.readRoster(null), where), null, "nobody before a starter");
   assert.equal(L.rivalOn(X, start, { ...where, road: "rustboro_city" }), null, "only on wild roads");
   const rival = L.rivalOn(X, start, where);
@@ -163,7 +164,7 @@ test("the trainer on a road follows the clock, brings that road's Pokémon near 
   assert.notEqual(L.rivalOn(X, start, { ...where, spaceId: "t" }).key, rival.key);
   const sizes = new Set(), levels = new Set();
   for (let i = 0; i < 200; i++) {
-    const at = START + i * L.RIVAL_MS, party = L.rivalParty(X, start, L.rivalOn(X, start, { ...where, now: at }), at);
+    const at = START + i * L.RIVAL_MS, party = L.rivalParty(X, start, L.rivalOn(X, start, { ...where, now: at }));
     sizes.add(party.length);
     for (const { species, level } of party) { levels.add(level); assert.ok(GROWTH[species] && G.evolutionOf(L.grownMon(species, level, lcg(1)), { by: "level", hour: 12 }) == null); }
   }

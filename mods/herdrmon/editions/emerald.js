@@ -18,158 +18,72 @@ export default {
   // Spaces become towns, in the order Herdr first sees them (a space keeps its town).
   // The field shows `route`, the wild road beside the town; the town map is the fallback.
   towns: [
-    { key: "littleroot", name: "未白鎮", layout: "LAYOUT_LITTLEROOT_TOWN", route: "route101" },
+    { key: "littleroot", name: "未白鎮", layout: "LAYOUT_LITTLEROOT_TOWN", route: "route103" },
     { key: "oldale", name: "古玫鎮", layout: "LAYOUT_OLDALE_TOWN", route: "route103" },
-    { key: "petalburg", name: "橙華市", layout: "LAYOUT_PETALBURG_CITY", route: "route102", leader: "norman" },
-    { key: "rustboro", name: "卡那茲市", layout: "LAYOUT_RUSTBORO_CITY", route: "route116", leader: "roxanne" },
-    { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route104", leader: "brawly" },
-    { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route110", steps: [[18, 7], [18, 8]] }, // under the arch
+    { key: "petalburg", name: "橙華市", layout: "LAYOUT_PETALBURG_CITY", route: "route104", leader: "norman" },
+    { key: "rustboro", name: "卡那茲市", layout: "LAYOUT_RUSTBORO_CITY", route: "route104_north", leader: "roxanne" },
+    { key: "dewford", name: "武鬥鎮", layout: "LAYOUT_DEWFORD_TOWN", route: "route109", leader: "brawly" },
+    { key: "slateport", name: "凱那市", layout: "LAYOUT_SLATEPORT_CITY", route: "route109", steps: [[18, 7], [18, 8]] }, // under the arch
     { key: "mauville", name: "紫堇市", layout: "LAYOUT_MAUVILLE_CITY", route: "route118", leader: "wattson" },
-    { key: "verdanturf", name: "綠茵鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117" },
-    { key: "fallarbor", name: "秋葉鎮", layout: "LAYOUT_FALLARBOR_TOWN", route: "route113" },
-    { key: "lavaridge", name: "釜炎鎮", layout: "LAYOUT_LAVARIDGE_TOWN", route: "route112", leader: "flannery" },
+    { key: "verdanturf", name: "綠茵鎮", layout: "LAYOUT_VERDANTURF_TOWN", route: "route117_field" },
+    { key: "fallarbor", name: "秋葉鎮", layout: "LAYOUT_FALLARBOR_TOWN", route: "route114" },
+    { key: "lavaridge", name: "釜炎鎮", layout: "LAYOUT_LAVARIDGE_TOWN", route: "route111", leader: "flannery" },
     { key: "fortree", name: "茵鬱市", layout: "LAYOUT_FORTREE_CITY", route: "route120", leader: "winona" },
-    { key: "pacifidlog", name: "暮水鎮", layout: "LAYOUT_PACIFIDLOG_TOWN", route: "route121" },
+    { key: "pacifidlog", name: "暮水鎮", layout: "LAYOUT_PACIFIDLOG_TOWN", route: "route132" },
   ],
 
-  // Which maps lead to which, both ways, as in the game: [map, side of it, tile?] at each end. Without a tile it is all the
-  // land and water on that side; a tile is counted from the corner of the `crop`, like `scene.anchors`.
+  // Which maps lead to which, both ways: [map, side of it, tile?] at each end. Without a tile it is all the land and water
+  // on that side; a tile is counted from the corner of the `crop`, like `scene.anchors`. The roads are one ring, joined
+  // where the game has towns, caves and roads between them, and the Safari Zone is a way out of it.
   links: [
-    [["littleroot", "up"], ["route101", "down"]],
-    [["route101", "up"], ["oldale", "down"]],
-    [["oldale", "up"], ["route103", "down"]],
-    [["route103", "right"], ["route110", "left", [3, 40]]], // further down in the game, on the part left out
-    [["oldale", "left"], ["route102", "right"]],
-    [["route102", "left"], ["petalburg", "right"]],
-    [["petalburg", "left"], ["route104", "right"]],
-    [["route104", "up", [11, 1]], ["petalburg_woods", "down", [16, 37]]],
-    [["petalburg_woods", "up", [14, 6]], ["route104_north", "down", [11, 29]]],
-    [["route104_north", "up"], ["rustboro", "down"]],
-    [["rustboro", "right"], ["route116", "left"]],
-    [["rustboro", "up"], ["route115", "down"]],
-    [["route115", "up", [27, 38]], ["route114", "down", [8, 64]]], // through Meteor Falls
-    [["route114", "right"], ["fallarbor", "left"]],
-    [["route116", "up", [47, 9]], ["verdanturf", "up", [8, 2]]], // Rusturf Tunnel
-    [["verdanturf", "right"], ["route117", "left"]],
-    [["route117", "right"], ["mauville", "left"]],
-    [["mauville", "down"], ["route110", "up"]],
-    [["route110", "down", [9, 41]], ["slateport", "up"]], // the rest of Route 110 is left out
-    [["route104", "down"], ["route105", "up"]],
-    [["route105", "down"], ["route106", "up"]],
-    [["route106", "down"], ["dewford", "up"]],
-    [["route106", "up", [48, 17]], ["granite_cave", "down", [37, 11]]],
-    [["granite_cave", "down", [17, 12]], ["granite_cave_steven", "up", [7, 4]]], // the floors below are left out
-    [["dewford", "right"], ["route107", "left"]],
-    [["route107", "right"], ["route108", "left"]],
-    [["route108", "right"], ["route109", "left"]],
-    [["route109", "up"], ["slateport", "down"]],
-    [["mauville", "up"], ["route111", "down"]],
-    [["route111", "left", [0, 68]], ["route112", "right"]],
-    [["route111", "left", [0, 9]], ["route113", "right"]],
-    [["route112", "left", [18, 8]], ["lavaridge", "right"]],
-    [["route113", "left"], ["fallarbor", "right"]],
-    [["mauville", "right"], ["route118", "left"]],
-    [["route118", "up"], ["route119", "down", [24, 42]]], // the rest of Route 119 is left out
-    [["route119", "right"], ["fortree", "left"]],
-    [["fortree", "right"], ["route120", "up"]], // the start of Route 120 is left out
-    [["route120", "right"], ["route121", "left"]],
-    [["route121", "right"], ["lilycove", "left"]],
-    [["route121", "up", [37, 6]], ["safari_south", "down", [32, 34]]],
-    [["safari_south", "left"], ["safari_southwest", "right"]],
-    [["safari_south", "right"], ["safari_southeast", "left"]],
-    [["safari_south", "up"], ["safari_north", "down"]],
-    [["safari_southwest", "up"], ["safari_northwest", "down"]],
-    [["safari_southeast", "up"], ["safari_northeast", "down"]],
-    [["lilycove", "right"], ["route124", "left"]],
-    [["route124", "right"], ["mossdeep", "left"]],
-    [["mossdeep", "up"], ["route125", "down"]],
-    [["route124", "down"], ["route126", "up"]],
-    [["route126", "right"], ["route127", "left"]],
-    [["mossdeep", "down"], ["route127", "up"]],
-    [["route127", "down"], ["route128", "up"]],
-    [["route128", "right"], ["ever_grande", "down", [28, 56]]], // up the waterfall
-    [["route128", "down"], ["route129", "up"]],
-    [["route129", "left"], ["route130", "right"]],
-    [["route130", "left"], ["route131", "right"]],
-    [["route131", "left"], ["pacifidlog", "right"]],
-    [["pacifidlog", "left"], ["route132", "right"]],
+    [["route103", "down"], ["route104", "right"]],
+    [["route104", "up"], ["route104_north", "down"]],
+    [["route104_north", "up"], ["route115", "down"]],
+    [["route115", "up"], ["route114", "down"]],
+    [["route114", "right"], ["route111", "left"]],
+    [["route111", "down"], ["route117_field", "up"]],
+    [["route117_field", "right"], ["route118", "left"]],
+    [["route118", "up"], ["route120", "down"]],
+    [["route120", "right"], ["route125", "left"]],
+    [["route125", "down"], ["route127", "up"]],
+    [["route127", "left"], ["route132", "right"]],
     [["route132", "left"], ["route133", "right"]],
     [["route133", "left"], ["route134", "right"]],
-    [["route134", "left"], ["slateport", "right"]],
-    [["route126", "up", [45, 65]], ["sootopolis", "down", [29, 53]]], // by diving under the crater
-    [["route121", "down"], ["route122", "up"]],
-    [["route122", "down"], ["route123", "up"]],
-    [["route123", "left", [3, 6]], ["route118", "right"]], // the west of Route 123 is left out
+    [["route134", "left"], ["route109", "right"]],
+    [["route109", "up"], ["route103", "right"]],
+    [["route120", "up"], ["safari_southeast", "down"]],
+    [["safari_southeast", "left"], ["safari_northwest", "right"]],
   ],
+
+  // Cities of Hoenn without a space or a map of their own.
+  cities: { mossdeep: "綠嶺市", sootopolis: "琉璃市", ever_grande: "彩悠市" },
 
   // Activity and interaction locations. These are independent of stable space→town assignment.
   locations: [
     { key: "route117", name: "117 號道路 · 培育屋", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117" },
-    // Wild roads for `towns[].route`; `crop` keeps the grassy stretch of the long ones, at least 40 tiles wide: the World shows about 37.
-    // `steps` pass behind treetops and roofs, which are no ground elsewhere, to land that nothing else leads to.
-    // `shores` keeps the land on both sides of a road's water, where only the largest piece would stay.
-    // Route 101 is only 20 wide, so it is drawn again on both sides (`repeat`); nobody walks there.
-    { key: "route101", name: "101 號道路", layout: "LAYOUT_ROUTE101", repeat: true },
-    { key: "route102", name: "102 號道路", layout: "LAYOUT_ROUTE102" },
-    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", shores: true, steps: [[62, 9], [63, 10], [64, 10], [65, 10], [66, 10], [67, 10], [68, 5]] },
-    { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [0, 38, 40, 42] },
-    // The far side of Petalburg Woods; the bridge over the pond (43) joins its two banks.
-    { key: "route104_north", name: "104 號道路 · 北側", layout: "LAYOUT_ROUTE104", crop: [0, 0, 40, 30], walkOn: [43] },
-    { key: "route110", name: "110 號道路", layout: "LAYOUT_ROUTE110", crop: [0, 0, 40, 45] },
-    // Between Mauville City and Routes 112 and 113: no town's own road.
-    { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111", walkOn: [6] }, // deep sand (6)
-    { key: "route112", name: "112 號道路", layout: "LAYOUT_ROUTE112", crop: [0, 38, 40, 22] },
-    { key: "route113", name: "113 號道路", layout: "LAYOUT_ROUTE113", crop: [15, 0, 60, 20] },
-    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", walkOn: [12], steps: [[17, 11], [18, 11], [25, 33], [26, 33], [27, 33], [28, 33], [29, 33]] }, // hilltops (12)
-    // The way up from Rustboro City and, across the water, the mouth of Meteor Falls.
-    { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", shores: true, walkOn: [12], steps: [[10, 18], [13, 18], [8, 23], [9, 26], [15, 24], [9, 6], [7, 12]] },
-    { key: "route116", name: "116 號道路", layout: "LAYOUT_ROUTE116", crop: [0, 0, 60, 20], steps: [[25, 6], [25, 9], [31, 10], [34, 10]] },
-    { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", shores: true },
-    { key: "route119", name: "119 號道路", layout: "LAYOUT_ROUTE119", crop: [0, 0, 40, 80] },
-    { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [0, 38, 40, 30] },
-    { key: "route121", name: "121 號道路", layout: "LAYOUT_ROUTE121" },
-    { key: "route123", name: "123 號道路", layout: "LAYOUT_ROUTE123", crop: [76, 0, 64, 20] },
-    // Water routes: no land Pokémon of their own, so no trainers or swarms either.
-    { key: "route105", name: "105 號水路", layout: "LAYOUT_ROUTE105" },
-    { key: "route106", name: "106 號水路", layout: "LAYOUT_ROUTE106" },
-    { key: "route107", name: "107 號水路", layout: "LAYOUT_ROUTE107" },
-    // Its only land is the way up to the Abandoned Ship: shallow water (23) and stairs (27).
-    { key: "route108", name: "108 號水路", layout: "LAYOUT_ROUTE108", walkFrom: [29, 6], walkOn: [23, 27] },
-    { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109" },
-    // The foot of Mt. Pyre and, across the water, the way down to Route 123.
-    { key: "route122", name: "122 號水路", layout: "LAYOUT_ROUTE122", shores: true },
-    // Shallow water (23) lies between the land and the sea here, and in the cities below.
-    { key: "route124", name: "124 號水路", layout: "LAYOUT_ROUTE124", walkOn: [23] },
-    { key: "route125", name: "125 號水路", layout: "LAYOUT_ROUTE125", walkOn: [23] },
-    // No land here meets the sea: `steps` climb the top (12) of a rock near the way in from Route 124.
-    { key: "route126", name: "126 號水路", layout: "LAYOUT_ROUTE126", walkFrom: [50, 2], walkOn: [12], steps: [[51, 2], [52, 2], [52, 3]] },
+    // The wild maps: each `crop` is the largest stretch of the layout in one piece that is at least half tall grass, deep
+    // sand, cave floor and open water, with 80 tiles of land or more (docs/wild-maps-spec.md). `walkOn` adds ground for one map,
+    // `steps` single tiles, counted from the corner of the `crop`; `shores` keeps the land on both sides of the water.
+    { key: "route103", name: "103 號道路", layout: "LAYOUT_ROUTE103", crop: [0, 5, 49, 10], shores: true },
+    { key: "route104", name: "104 號道路", layout: "LAYOUT_ROUTE104", crop: [7, 54, 23, 26] },
+    { key: "route104_north", name: "104 號道路 · 北側", layout: "LAYOUT_ROUTE104", crop: [2, 6, 36, 16], shores: true, walkOn: [43] }, // the bridge (43)
+    { key: "route111", name: "111 號道路", layout: "LAYOUT_ROUTE111", crop: [13, 37, 24, 48], walkOn: [6] }, // deep sand (6)
+    { key: "route114", name: "114 號道路", layout: "LAYOUT_ROUTE114", crop: [7, 13, 26, 25], walkOn: [12], steps: [[18, 20], [19, 20], [20, 20], [21, 20], [22, 20]] }, // hilltops (12)
+    { key: "route115", name: "115 號道路", layout: "LAYOUT_ROUTE115", crop: [2, 32, 15, 44], shores: true, walkOn: [12] },
+    // Route 117 above is the Day Care's, and all of it.
+    { key: "route117_field", name: "117 號道路", layout: "LAYOUT_ROUTE117", encounterMap: "MAP_ROUTE117", crop: [17, 8, 15, 10] },
+    { key: "route118", name: "118 號道路", layout: "LAYOUT_ROUTE118", crop: [13, 6, 29, 12], shores: true },
+    { key: "route120", name: "120 號道路", layout: "LAYOUT_ROUTE120", crop: [16, 38, 24, 22] },
+    // Water routes: no land Pokémon of their own, so no trainers either. Shallow water (23) lies between the land and the sea.
+    { key: "route109", name: "109 號水路", layout: "LAYOUT_ROUTE109", crop: [0, 0, 37, 60] },
+    { key: "route125", name: "125 號水路", layout: "LAYOUT_ROUTE125", crop: [2, 6, 60, 34], walkOn: [23] },
     { key: "route127", name: "127 號水路", layout: "LAYOUT_ROUTE127", walkOn: [23] },
-    { key: "route128", name: "128 號水路", layout: "LAYOUT_ROUTE128", walkOn: [23] },
-    // Only rocks here too, each climbed from the piece of sea that joins both ways out; more `steps` give the cast room.
-    { key: "route129", name: "129 號水路", layout: "LAYOUT_ROUTE129", walkFrom: [53, 5], walkOn: [12], steps: [[53, 7], [53, 6]] },
-    { key: "route130", name: "130 號水路", layout: "LAYOUT_ROUTE130", walkFrom: [68, 30], walkOn: [12], steps: [[68, 29], [69, 29], [71, 28], [76, 29], [69, 31], [76, 31]] },
-    { key: "route131", name: "131 號水路", layout: "LAYOUT_ROUTE131", walkFrom: [51, 35], walkOn: [12], steps: [[51, 34], [49, 35], [50, 35]] },
     { key: "route132", name: "132 號水路", layout: "LAYOUT_ROUTE132", walkOn: [23] },
     { key: "route133", name: "133 號水路", layout: "LAYOUT_ROUTE133", walkOn: [23] },
     { key: "route134", name: "134 號水路", layout: "LAYOUT_ROUTE134", walkOn: [23] },
-    // Between the two parts of Route 104.
-    { key: "petalburg_woods", name: "橙華森林", layout: "LAYOUT_PETALBURG_WOODS" },
-    // Cave floor (8). The first floor is in two pieces: this is the one behind the way in.
-    { key: "granite_cave", name: "石之洞窟", layout: "LAYOUT_GRANITE_CAVE_1F", interior: true, walkFrom: [37, 11], walkOn: [8] },
-    { key: "granite_cave_steven", name: "石之洞窟 · 深處", layout: "LAYOUT_GRANITE_CAVE_STEVENS_ROOM", interior: true, walkOn: [8] },
-    // The Safari Zone: its own Pokémon, but no trainers and no swarms (`safari`). On foot one also gets over the rails (212, 214),
-    // muddy slope (208) and bumpy slope (209) that take a bike in the game; puddles (22) are ground.
-    { key: "safari_south", name: "狩獵地帶 · 南區", layout: "LAYOUT_SAFARI_ZONE_SOUTH", safari: true, walkOn: [212, 214] },
-    { key: "safari_southwest", name: "狩獵地帶 · 西南區", layout: "LAYOUT_SAFARI_ZONE_SOUTHWEST", safari: true, walkOn: [22, 208], steps: [[14, 25]] },
-    { key: "safari_southeast", name: "狩獵地帶 · 東南區", layout: "LAYOUT_SAFARI_ZONE_SOUTHEAST", safari: true },
-    { key: "safari_north", name: "狩獵地帶 · 北區", layout: "LAYOUT_SAFARI_ZONE_NORTH", safari: true, walkOn: [209] },
-    { key: "safari_northwest", name: "狩獵地帶 · 西北區", layout: "LAYOUT_SAFARI_ZONE_NORTHWEST", safari: true },
-    { key: "safari_northeast", name: "狩獵地帶 · 東北區", layout: "LAYOUT_SAFARI_ZONE_NORTHEAST", safari: true },
-    // Cities to walk into, but no space's own: those are in `towns`.
-    { key: "lilycove", name: "水靜市", layout: "LAYOUT_LILYCOVE_CITY", walkOn: [23] },
-    { key: "mossdeep", name: "綠嶺市", layout: "LAYOUT_MOSSDEEP_CITY", walkOn: [23], steps: [[44, 32], [45, 32], [61, 7], [62, 7], [63, 7], [64, 7], [66, 7], [68, 26], [69, 26], [70, 26]] },
-    { key: "sootopolis", name: "琉璃市", layout: "LAYOUT_SOOTOPOLIS_CITY", shores: true, walkOn: [12] },
-    { key: "ever_grande", name: "彩悠市", layout: "LAYOUT_EVER_GRANDE_CITY" },
+    // The Safari Zone: its own Pokémon, but no trainers (`safari`).
+    { key: "safari_southeast", name: "狩獵地帶 · 東南區", layout: "LAYOUT_SAFARI_ZONE_SOUTHEAST", safari: true, crop: [14, 19, 19, 18] },
+    { key: "safari_northwest", name: "狩獵地帶 · 西北區", layout: "LAYOUT_SAFARI_ZONE_NORTHWEST", safari: true, crop: [21, 6, 17, 14] },
     {
       key: "gym",
       name: "卡那茲道館",
@@ -542,30 +456,36 @@ export default {
     // Rare guests from Kanto and Johto, so every way to evolve can happen.
     "eevee", "growlithe", "poliwag", "slowpoke", "gastly", "onix", "scyther", "porygon", "tyrogue", "togepi", "sunkern",
     "chansey", "larvitar", "dratini", "ditto"],
-  // The rest of `wild` where it fits, beside each road's own Pokémon (ROAD_WILD in battle-data.js).
+  // Who moved in beside each road's own Pokémon (ROAD_WILD in battle-data.js), on land and on the water: with them, evolution,
+  // eggs and `legends` you can get all 386.
   roadGuests: {
-    route101: ["sunkern", "jigglypuff", "pikachu", "togepi", "doduo", "slakoth"],
-    route102: ["surskit", "poliwag", "psyduck", "goldeen", "corphish", "shroomish", "eevee"],
-    route103: ["tentacool", "staryu", "wailmer", "luvdisc", "chinchou", "corsola"],
-    route104: ["magikarp", "horsea", "clamperl", "relicanth", "spheal", "snorunt"],
-    route110: ["magnemite", "voltorb", "koffing", "grimer", "porygon", "carvanha"],
-    route112: ["machop", "vulpix", "growlithe", "ponyta", "torkoal", "spoink", "meditite"],
-    route113: ["swablu", "lunatone", "solrock", "beldum"],
-    route116: ["geodude", "nosepass", "zubat", "aron", "makuhita", "sableye", "mawile", "onix"],
-    route117: ["roselia", "ditto", "chansey", "castform", "tyrogue", "zangoose", "seviper"],
-    route118: ["barboach", "feebas", "slowpoke", "lileep", "anorith", "dratini"],
-    route120: ["tropius", "heracross", "pinsir", "scyther", "bagon", "larvitar", "phanpy"],
-    route121: ["duskull", "chimecho", "gastly", "wobbuffet", "natu", "girafarig", "rhyhorn"],
+    route103: ["pidgey", "rattata", "sentret", "whismur", "nidoran_f", "nidoran_m", "meowth", "azurill", "skitty", "pikachu", "eevee"],
+    route104: ["caterpie", "weedle", "ralts", "slakoth", "shroomish", "spearow", "hoppip", "farfetchd", "bulbasaur", "togepi"],
+    route104_north: ["bellsprout", "paras", "venonat", "ledyba", "nincada", "treecko", "abra", "dratini", "mankey"],
+    route111: ["geodude", "numel", "diglett", "cubone", "phanpy", "larvitar", "torkoal", "vulpix", "growlithe", "ponyta", "slugma", "magby", "spinda", "charmander", "cyndaquil", "torchic"],
+    route114: ["lunatone", "solrock", "cleffa", "zubat", "skarmory", "bagon", "snorunt", "swinub", "sneasel", "delibird", "smoochum"],
+    route115: ["aron", "nosepass", "onix", "mawile", "sableye", "beldum", "makuhita", "machop", "meditite", "aerodactyl", "lileep", "anorith", "shuckle"],
+    route117_field: ["roselia", "plusle", "minun", "ditto", "chansey", "castform", "tyrogue", "zangoose", "smeargle", "chikorita"],
+    route118: ["magnemite", "voltorb", "elekid", "koffing", "grimer", "gulpin", "porygon", "murkrow", "drowzee", "mr_mime"],
+    route120: ["tropius", "heracross", "scyther", "yanma", "exeggcute", "tangela", "shuppet", "duskull", "gastly", "misdreavus", "chimecho", "spoink", "unown", "dunsparce"],
+    safari_southeast: ["teddiursa", "pineco", "houndour", "miltank", "girafarig", "wobbuffet", "wynaut", "snorlax"],
+    safari_northwest: ["natu", "lickitung", "kangaskhan", "tauros", "sudowoodo", "ekans"],
   },
-  // One of these swarms on one road each day: everything the roads, evolution and eggs can't give you.
-  outbreaks: ["bulbasaur", "charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "mudkip",
-    "caterpie", "weedle", "pidgey", "rattata", "spearow", "ekans", "nidoran_f", "nidoran_m", "paras", "venonat",
-    "diglett", "meowth", "mankey", "bellsprout", "farfetchd", "seel", "shellder", "drowzee", "krabby", "exeggcute",
-    "cubone", "lickitung", "tangela", "kangaskhan", "mr_mime", "tauros", "lapras", "omanyte", "kabuto", "aerodactyl",
-    "snorlax", "sentret", "cleffa", "sudowoodo", "hoppip", "yanma",
-    "wooper", "murkrow", "misdreavus", "unown", "dunsparce", "qwilfish", "shuckle",
-    "sneasel", "swinub", "remoraid", "delibird", "mantine", "smeargle", "smoochum",
-    "elekid", "magby", "azurill", "wynaut"],
+  waterGuests: {
+    route103: ["magikarp", "squirtle"],
+    route104: ["mudkip"],
+    route104_north: ["surskit", "poliwag"],
+    route109: ["krabby", "staryu", "luvdisc"],
+    route114: ["barboach", "corphish"],
+    route115: ["slowpoke"],
+    route118: ["feebas"],
+    route125: ["spheal", "seel", "shellder", "lapras"],
+    route127: ["clamperl", "relicanth", "chinchou"],
+    route132: ["horsea", "mantine", "kabuto"],
+    route133: ["corsola", "omanyte", "qwilfish"],
+    route134: ["wailmer", "carvanha", "remoraid"],
+    safari_northwest: ["totodile"],
+  },
   // They only wait for a trainer with all eight Badges.
   legends: ["articuno", "zapdos", "moltres", "mewtwo", "mew", "raikou", "entei", "suicune", "lugia", "ho_oh", "celebi",
     "regirock", "regice", "registeel", "latias", "latios", "kyogre", "groudon", "rayquaza", "jirachi", "deoxys"],
@@ -697,8 +617,8 @@ export default {
     // The song each map plays in the game; Route 118 has none of its own and borrows Route 119's.
     towns: { littleroot: 6, oldale: 14, petalburg: 20, rustboro: 27, dewford: 33, slateport: 35, mauville: 27,
       verdanturf: 43, fallarbor: 46, lavaridge: 14, fortree: 54, pacifidlog: 58,
-      route101: 12, route102: 12, route103: 12, route104: 22, route104_north: 22, petalburg_woods: 23, granite_cave: 23, granite_cave_steven: 23, route105: 22, route106: 22, route107: 22, route108: 22, route109: 22, route110: 38, route111: 51, route112: 38, route113: 44, route114: 38, route115: 22, route116: 22,
-      route117: 38, route118: 53, route119: 53, route120: 55, route121: 55, safari_south: 56, safari_southwest: 56, safari_southeast: 56, safari_north: 56, safari_northwest: 56, safari_northeast: 56, route122: 4, route123: 4, route124: 55, route125: 55, lilycove: 58, mossdeep: 27, route126: 55, route127: 55, route128: 55, route129: 53, route130: 53, route131: 53, route132: 53, route133: 53, route134: 53, sootopolis: 79, ever_grande: 83 },
+      route103: 12, route104: 22, route104_north: 22, route109: 22, route111: 51, route114: 38, route115: 22, route117_field: 38, route118: 53, route120: 55,
+      route125: 55, route127: 55, route132: 53, route133: 53, route134: 53, safari_southeast: 56, safari_northwest: 56 },
     // Under Rayquaza's cutscene, by the picture it starts at: the flood, and Rayquaza as it takes flight.
     film: [[0, 77], [159, 80]],
     battles: { leader: 30, elite: 90, champion: 92 },

@@ -7,13 +7,12 @@ import emerald from "./editions/emerald.js";
 import { monLabel } from "./editions/pokedex.js";
 import { LEADERS, ROAD_WILD } from "./editions/battle-data.js";
 import { BADGES, edit, gain, hasRoster, itemName, itemsText, midTask, randomItem, reward, say } from "./roster.js";
-import { dayOf, inSafari, landPool } from "./scenes.js";
+import { inSafari, landPool } from "./scenes.js";
 import { hash, pick } from "./shiny.js";
 
 const place = (name, town, items) => ({ name, town, items });
 const townOf = (leader) => emerald.towns.find((town) => town.leader === leader).name;
-const cityOf = (city) => emerald.locations.find(({ key }) => key === city).name;
-const HALL = cityOf("ever_grande");
+const HALL = emerald.cities.ever_grande;
 const PLACES = {
   roxanne: place("杜娟", townOf("roxanne"), { rare_candy: 1, protein: 1 }),
   brawly: place("藤樹", townOf("brawly"), { rare_candy: 1, macho_brace: 1 }),
@@ -21,8 +20,8 @@ const PLACES = {
   flannery: place("亞莎", townOf("flannery"), { rare_candy: 2, fire_stone: 1 }),
   norman: place("千里", townOf("norman"), { rare_candy: 2, exp_share: 1 }),
   winona: place("娜琪", townOf("winona"), { rare_candy: 3, carbos: 2 }),
-  tate_and_liza: place("小楓與小南", cityOf("mossdeep"), { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
-  juan: place("亞當", cityOf("sootopolis"), { master_ball: 1, water_stone: 1 }),
+  tate_and_liza: place("小楓與小南", emerald.cities.mossdeep, { rare_candy: 3, moon_stone: 1, sun_stone: 1 }),
+  juan: place("亞當", emerald.cities.sootopolis, { master_ball: 1, water_stone: 1 }),
   sidney: place("花月", HALL, { rare_candy: 3, link_cable: 1 }),
   phoebe: place("芙蓉", HALL, { rare_candy: 3, link_cable: 1 }),
   glacia: place("波妮", HALL, { rare_candy: 3, link_cable: 1 }),
@@ -107,9 +106,9 @@ export function grownMon(species, level, rand16) {
 }
 
 /** One to three of the road's Pokémon, from three levels below your party's average to one above. */
-export function rivalParty(X, roster, { key, road }, now) {
+export function rivalParty(X, roster, { key, road }) {
   let n = 0;
-  const rand16 = () => hash(`${n++}:${key}`) & 0xFFFF, pool = landPool(X, road, dayOf(now));
+  const rand16 = () => hash(`${n++}:${key}`) & 0xFFFF, pool = landPool(X, road);
   const levels = roster.team.map((id) => roster.mons[id]).filter((mon) => !mon.egg).map(({ level }) => level);
   const average = Math.round(levels.reduce((a, b) => a + b, 0) / levels.length);
   return Array.from({ length: 1 + rand16() % 3 }, () => {
@@ -123,7 +122,7 @@ export function rivalParty(X, roster, { key, road }, now) {
 export function battleRival(roster, X, rival, env) {
   const mine = roster.team.map((id) => roster.mons[id]).filter(({ id, egg }) => !egg && !midTask(roster, id)), ctx = { evolved: [] };
   if (!mine.length || roster.rivals[rival.key]) return { roster, evolved: [], battle: null };
-  const foes = rivalParty(X, roster, rival, env.at), { won, rounds } = fight(mine, foes, env.rand16);
+  const foes = rivalParty(X, roster, rival), { won, rounds } = fight(mine, foes, env.rand16);
   const next = edit(roster, (r) => {
     r.rivals = { ...Object.fromEntries(Object.entries(r.rivals).filter(([, at]) => env.at - at < RIVAL_MS)), [rival.key]: env.at };
     for (const { species } of foes) r.dex.seen[species] ??= env.at;

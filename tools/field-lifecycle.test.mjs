@@ -687,20 +687,20 @@ test("the grass and strolls bring the Pokémon of the road you are on", () => {
   delete world.syncPlayer;
   field.walk = field.walk.map(([x, y]) => [x, y, 1]);
   f.X.wild = ["mewtwo"];
-  f.X.towns = [{ key: "town", route: "route112" }];
-  f.X.links = [[["route112", "up"], ["unbaked", "down"]]];
-  f.X.locations.push({ key: "route112", name: "ROUTE 112" });
-  f.X.art.locations.route112 = field;
+  f.X.towns = [{ key: "town", route: "route118" }];
+  f.X.links = [[["route118", "up"], ["unbaked", "down"]]];
+  f.X.locations.push({ key: "route118", name: "ROUTE 118" });
+  f.X.art.locations.route118 = field;
   f.walk(Field.walkSetOf(field));
   f.state.roster = { ...own, duty: { "a:b": { mon: own.team[0], working: false } } };
   f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle", rollKey: "a:b", monId: own.team[0], x: 8, y: 6 })];
   f.state.random = 0;
   f.render(world, 0);
   f.id("hm-map").props.on_mouse_down({ local_position: { x: 95, y: 85 }, bounds: { width: 120, height: 120 } }, f.cx);
-  assert.ok(["numel", "marill"].includes(world.walkTo.met.foe.species));
+  assert.ok(ROAD_WILD.route118.includes(world.walkTo.met.foe.species));
   world.walkTo = null;
   for (let at = 0; at < 60000 && !world.strollFights.size; at += Field.STROLL_STEP_MS) f.render(world, at);
-  assert.ok(["numel", "marill"].includes(world.strollFights.get("b").foe.species));
+  assert.ok(ROAD_WILD.route118.includes(world.strollFights.get("b").foe.species));
 });
 
 test("a strolling Pokémon meets a wild one, fights where it stands, and walks home", () => {
@@ -734,53 +734,50 @@ test("walking off the edge takes the whole space where that way leads, in at its
   const f = fieldFixture(), world = f.make("world");
   delete world.syncPlayer;
   f.walk(Field.walkSetOf(map()));
-  f.X.towns = [{ key: "town", name: "TOWN", route: "route102" }];
-  f.X.locations.push({ key: "route102", name: "ROUTE 102" }, { key: "route111", name: "ROUTE 111" });
-  Object.assign(f.X.art.locations, { route102: map(), route111: map() });
-  f.X.links = [[["route102", "right"], ["route111", "left", [3, 5]]], [["route111", "up"], ["town", "down"]], [["route102", "left"], ["route103", "right"]]];
-  f.X.outbreaks = ["treecko"];
-  // One when they swarm on the other road.
-  const day = Array.from({ length: 99 }, (_, i) => new Date(2026, 11, 24 + i, 12).getTime()).find((at) => Scenes.outbreakOn(f.X, Scenes.dayOf(at)).road === "route111");
-  f.sharedState.set(Scenes.ROADS_KEY, { closed: "route102" });
+  f.X.towns = [{ key: "town", name: "TOWN", route: "route118" }];
+  f.X.locations.push({ key: "route118", name: "ROUTE 118" }, { key: "route111", name: "ROUTE 111" });
+  Object.assign(f.X.art.locations, { route118: map(), route111: map() });
+  f.X.links = [[["route118", "right"], ["route111", "left", [3, 5]]], [["route111", "up"], ["town", "down"]], [["route118", "left"], ["route103", "right"]]];
+  f.sharedState.set(Scenes.ROADS_KEY, { closed: "route118" });
   f.state.cast = [person("a", { status: "idle", focused: true }), person("b", { status: "idle" })];
   const press = (x, y) => f.id("hm-map").props.on_mouse_down({ local_position: { x, y }, bounds: { width: 120, height: 120 } }, f.cx);
-  f.render(world, day + 0);
-  assert.equal(world.player.townKey, "route102");
+  f.render(world, 0);
+  assert.equal(world.player.townKey, "route118");
   assert.ok(f.has("hm-exit-0") && !f.has("hm-exit-1"), "no arrow where nothing is, nor to a map without art");
   press(10, 75);
   assert.equal(world.walkTo.exit, null, "nor a way out");
   press(119, 75);
-  f.render(world, day + 1);
+  f.render(world, 1);
   assert.equal(f.sharedState.get(Scenes.ROADS_KEY).s, undefined, "not before the player gets there");
-  f.render(world, day + 9000);
+  f.render(world, 9000);
   assert.deepEqual({ ...f.sharedState.get(Scenes.ROADS_KEY) }, { s: "route111" }, "closed spaces are dropped");
-  assert.match(world.messageAt(day + 9000).text, /ROUTE 111 了！今天這裡有大量的 treecko 出沒/);
-  f.render(world, day + 9020);
+  assert.match(world.messageAt(9000).text, /ROUTE 111/);
+  f.render(world, 9020);
   assert.deepEqual([world.player.townKey, world.player.mode, world.player.path[0][0]], ["route111", "run", 3], "in at the one tile it leads to");
   assert.ok(f.has("hm-exit-0") && f.has("hm-exit-1") && !f.has("hm-exit-2"));
   assert.ok(f.has("hm-a-p") && f.has("hm-b-p"));
-  f.render(world, day + 20000);
+  f.render(world, 20000);
   assert.deepEqual([world.player.townKey, world.player.x, world.player.y], ["route111", 2, 8]);
   const reloaded = f.make("world");
   delete reloaded.syncPlayer;
-  f.render(reloaded, day + 20001);
+  f.render(reloaded, 20001);
   assert.equal(reloaded.player.townKey, "route111");
 
   const cross = (x, y, at) => { press(x, y); f.render(reloaded, at); f.render(reloaded, at + 9000); f.render(reloaded, at + 9020); f.render(reloaded, at + 18000); return reloaded.player.townKey; };
   f.state.roster = newGame();
-  assert.equal(cross(75, 5, day + 30000), "town", "a town can be walked into");
+  assert.equal(cross(75, 5, 30000), "town", "a town can be walked into");
   assert.match(textOf(f.id("hm-map")), /map\.png/);
   assert.ok(!f.has("hm-rival"), "no trainers there");
-  assert.equal(cross(75, 119, day + 60000), "route111");
-  assert.equal(cross(35, 55, day + 90000), "route102", "back by the same tile");
+  assert.equal(cross(75, 119, 60000), "route111");
+  assert.equal(cross(35, 55, 90000), "route118", "back by the same tile");
   assert.ok(f.has("hm-rival"), "but one here");
 
   for (const options of [{ demo: true }, { check: true }]) {
     const quiet = fieldFixture(options), view = quiet.make("world");
     delete view.syncPlayer;
-    quiet.X.locations.push({ key: "route102", name: "ROUTE 102" });
-    quiet.X.art.locations.route102 = map();
-    quiet.X.links = [[["town", "down"], ["route102", "up"]]];
+    quiet.X.locations.push({ key: "route118", name: "ROUTE 118" });
+    quiet.X.art.locations.route118 = map();
+    quiet.X.links = [[["town", "down"], ["route118", "up"]]];
     quiet.state.cast = [person("a", { status: "idle", focused: true })];
     quiet.render(view, 0);
     assert.equal(quiet.has("hm-map"), !!options.demo);
@@ -888,13 +885,13 @@ test("a trainer stands on the road: a press walks you over, the battle is saved 
   const start = (busy) => {
     const f = fieldFixture(), world = f.make("world"), own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: () => 7 }), id = own.team[0];
     delete world.syncPlayer;
-    f.X.towns = [{ key: "town", route: "route102" }];
-    f.X.locations.push({ key: "route102", name: "ROUTE 102" });
-    f.X.art.locations.route102 = map();
+    f.X.towns = [{ key: "town", route: "route118" }];
+    f.X.locations.push({ key: "route118", name: "ROUTE 118" });
+    f.X.art.locations.route118 = map();
     f.X.trainers = ["brendan", "may", "lass", "camper"];
     f.X.art.locations.route103 = map();
     f.X.locations.push({ key: "route103", name: "ROUTE 103" });
-    f.X.links = ["left", "right"].map((side) => [["route102", side], ["route103", side]]);
+    f.X.links = ["left", "right"].map((side) => [["route118", side], ["route103", side]]);
     f.walk(Field.walkSetOf(map()));
     f.state.roster = { ...own, mons: { [id]: Growth.makeMon({ id, species: "treecko", level: 15, how: "starter", at: 0 }, () => 65535) }, duty: busy ? { "a:b": { mon: id, working: true } } : {} };
     f.state.cast = [person("a", { status: "idle", focused: true, monId: id })];
@@ -961,7 +958,7 @@ test("no weather shows inside a cave", () => {
 
 /** The road where Wallace stands (or `road`), with room, the player beside agent `a`. The film shows picture 0 twice, then 1, 2 and so on. */
 const guideRoad = ({ road = Story.GUIDE.where, own = newGame(), ...options } = {}) => {
-  const f = fieldFixture(options), places = [...new Set(["route102", Story.GUIDE.where])];
+  const f = fieldFixture(options), places = [...new Set(["route118", Story.GUIDE.where])];
   Object.assign(f.X, { key: "emerald", towns: [{ key: "town", name: "TOWN", route: road }], trainers: ["lass"], links: places.map((key) => [[key, "up"], ["unbaked", "down"]]),
     locations: places.map((key) => ({ key, name: key.toUpperCase() })), soundtrack: { film: emerald.soundtrack.film } });
   f.X.art.locations = Object.fromEntries(places.map((key) => [key, map()]));
@@ -1000,7 +997,7 @@ test("Wallace stands on his map whatever your Badges, and nowhere else; elsewher
   const champion = { ...newGame(), gym: { badges: Object.fromEntries(League.LEAGUE.map(({ key }) => [key, 1])), rest: false } };
   const seen = (options) => { const f = guideRoad(options); f.open(0); return f.who(); };
   for (const own of [Roster.readRoster(null), newGame(), champion]) assert.equal(seen({ own }), WALLACE);
-  assert.equal(seen({ road: "route102" }), "路上的訓練家 · 點一下對戰");
+  assert.equal(seen({ road: "route118" }), "路上的訓練家 · 點一下對戰");
   for (const options of [{ demo: true }, { check: true }]) assert.equal(seen(options), undefined);
 });
 

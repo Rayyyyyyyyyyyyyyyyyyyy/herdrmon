@@ -12,6 +12,7 @@ import { GROWTH, MOVES } from "../mods/herdrmon/editions/growth-data.js";
 import { POKEDEX, EVOLUTIONS, monLabel } from "../mods/herdrmon/editions/pokedex.js";
 import emerald from "../mods/herdrmon/editions/emerald.js";
 import * as S from "../mods/herdrmon/scenes.js";
+import { isWaterMon } from "../mods/herdrmon/editions/pokedex.js";
 import { evolutionDisplay, evolutionLineKey, everstoneFor, speciesAt, EVO_LEAD_MS } from "../mods/herdrmon/evolution.js";
 
 const lcg = (seed = 1) => () => (seed = (Math.imul(seed, 0x41C64E6D) + 0x6073) >>> 0) >>> 16;
@@ -418,62 +419,49 @@ test("a resting Pokémon's battle on a stroll pays once per five minutes, and ne
   assert.ok(R.battleOnStroll({ ...own, duty: {} }, id, pool, env(START)), "one without a session meets them too");
 });
 
-const ROADS = Object.keys(ROAD_WILD), SEAS = [105, 106, 107, 108, 109, 122, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134].map((n) => `route${n}`);
-const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries([...ROADS, ...SEAS].map((key) => [key, { key }])) } };
-const DAY = S.dayOf(new Date(2026, 11, 24, 15).getTime());
-/** A day without a swarm on `road`. */
-const quietDay = (road) => { let day = DAY; while (S.outbreakOn(HOENN, day).road === road) day++; return day; };
+const ROADS = Object.keys(ROAD_WILD), SEAS = ["route109", "route125", "route127", "route132", "route133", "route134"];
+const LAKE = { slots: ["tentacool", "wingull", "goldeen", "psyduck", "wooper"].map((species, i) => ({ species, rate: [60, 30, 5, 4, 1][i] })) }; // whom only the game's own waters have
+const HOENN = { ...emerald, art: { towns: {}, locations: Object.fromEntries([...ROADS, ...SEAS].map((key) => [key, emerald.waterGuests[key] ? { key, waterWild: LAKE } : { key }])) } };
+const waterOf = (key) => S.speciesIn(S.waterPool(HOENN, key, HOENN.art.locations[key]));
 
-test("each road has its own Pokémon, and together with swarms, evolution, eggs and legends they make 386", () => {
-  const homes = Object.fromEntries(ROADS.map((road) => [road, new Set(S.landPool(HOENN, road, quietDay(road)))]));
-  const reach = new Set(Object.values(homes).flatMap((pool) => [...pool]));
+test("every species has a home: the maps, evolution, eggs and legends make 386", () => {
+  const reach = new Set([...ROADS.flatMap((road) => S.landPool(HOENN, road)), ...Object.keys(emerald.waterGuests).flatMap(waterOf)]);
   assert.deepEqual(emerald.wild.filter((species) => !reach.has(species)), []);
-  assert.deepEqual(ROADS.flatMap((road) => ROADS.filter((other) => road !== other && [...homes[road]].every((species) => homes[other].has(species))).map((other) => `${road} in ${other}`)),
-    ["granite_cave in route116", "granite_cave_steven in route116", "route104_north in route104", "route123 in route121", "safari_south in safari_southwest", "safari_southwest in safari_south"],
-    "but for the cave's, who are guests on Route 116, the two parts of Route 104, and Route 123 and the south of the Safari Zone, which have those of the map beside them in the game");
-  const grow = (set) => { for (const species of set) {
-    for (const [, , to] of GROWTH[species].evo ?? []) set.add(to);
-    if (!GROWTH[species].groups.includes("no_eggs_discovered")) set.add(G.babyOf(species));
-  } return set; };
-  grow(reach);
-  assert.deepEqual(emerald.outbreaks.filter((species) => reach.has(species) || emerald.legends.includes(species)), [], "swarms bring what you can't get otherwise");
-  assert.deepEqual(POKEDEX.filter((species) => !grow(new Set([...reach, ...emerald.outbreaks, ...emerald.legends])).has(species)), []);
-  assert.ok(["azurill", "wynaut", "treecko"].every((species) => emerald.outbreaks.includes(species)));
-  const pool = S.landPool(HOENN, "route101", quietDay("route101")), times = (species) => pool.filter((other) => other === species).length;
-  assert.deepEqual([times("wurmple"), times("pikachu")], [3, 1], "a road's own come more often than its guests");
-  assert.equal(S.landPool(HOENN, "gym", DAY), emerald.wild, "off the roads everyone lives everywhere");
-  assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "treecko")], [["113 號道路"], []]);
-});
-
-test("the Safari Zone has its own Pokémon, but no swarms and no trainers", () => {
-  const areas = ROADS.filter((key) => key.startsWith("safari_"));
-  assert.equal(areas.length, 6);
-  assert.ok(S.landPool(HOENN, "safari_southeast", DAY).includes("mareep") && S.landPool(HOENN, "safari_northeast", DAY).includes("teddiursa"));
-  for (const road of areas) {
-    assert.ok(Array.from({ length: 365 }, (_, i) => S.outbreakOn(HOENN, DAY + i).road).every((other) => other !== road));
-    assert.equal(rivalOn(HOENN, starter(), { spaceId: "s", road, now: START }), null);
+  const guests = [...Object.values(emerald.roadGuests), ...Object.values(emerald.waterGuests)].flat();
+  assert.equal(new Set(guests).size, guests.length, "one home each");
+  assert.deepEqual(guests.filter((species) => Object.values(ROAD_WILD).flat().includes(species) || emerald.legends.includes(species)), []);
+  assert.ok(Object.values(emerald.waterGuests).flat().every((species) => isWaterMon(species)));
+  const all = new Set([...reach, ...emerald.legends]);
+  for (const species of all) {
+    for (const [, , to] of GROWTH[species].evo ?? []) all.add(to);
+    if (!GROWTH[species].groups.includes("no_eggs_discovered")) all.add(G.babyOf(species));
   }
+  assert.deepEqual(POKEDEX.filter((species) => !all.has(species)), []);
+  assert.deepEqual([S.homesOf(HOENN, "slugma"), S.homesOf(HOENN, "lapras"), S.homesOf(HOENN, "mewtwo")], [["111 號道路"], ["125 號水路"], []]);
 });
 
-test("a swarm fills half of one road for a local day, and every species has its turn before one returns", () => {
-  const { road, species } = S.outbreakOn(HOENN, DAY), pool = S.landPool(HOENN, road, DAY);
-  assert.equal(pool.filter((other) => other === species).length, pool.length / 2);
-  assert.ok(ROADS.filter((other) => other !== road).every((other) => !S.landPool(HOENN, other, DAY).includes(species)));
-  const at = (...time) => S.dayOf(new Date(2026, 11, 24, ...time).getTime());
-  assert.deepEqual([at(0, 0), at(23, 59), at(24, 0)], [DAY, DAY, DAY + 1]);
-  const round = emerald.outbreaks.map((_, i) => S.outbreakOn(HOENN, DAY + i));
-  assert.equal(new Set(round.map((day) => day.species)).size, emerald.outbreaks.length);
-  assert.equal(new Set(Array.from({ length: 365 }, (_, i) => S.outbreakOn(HOENN, DAY + i).road)).size, ROADS.filter((road) => !S.inSafari(HOENN, road)).length, "the road is drawn anew each day");
-  assert.equal(S.outbreakOn({ ...HOENN, art: { locations: {} } }, DAY), null, "art without roads");
+test("half of what comes is the map's own and half its guests, on land and water", () => {
+  const share = (pool, guests) => pool.filter((species) => guests.includes(species)).length / pool.length;
+  for (const road of ROADS) assert.equal(share(S.landPool(HOENN, road), emerald.roadGuests[road]), 0.5, road);
+  for (const [key, guests] of Object.entries(emerald.waterGuests)) assert.equal(share(waterOf(key), guests), 0.5, key);
+  assert.deepEqual([waterOf("route120"), S.waterPool(HOENN, "route117_field", { waterWild: LAKE })], [undefined, LAKE], "dry, and nobody moved in");
+  assert.equal(S.landPool(HOENN, "gym"), emerald.wild, "off the roads everyone lives everywhere");
 });
 
-test("a water route can be walked to, but has no trainers and no swarms, and its land has everyone", () => {
+test("a water route can be walked to and has no trainers; whoever comes ashore is from its water, and no two are alike", () => {
   for (const key of SEAS) {
     assert.equal(S.mapAt(HOENN, key).map, HOENN.art.locations[key]);
-    assert.equal(S.landPool(HOENN, key, DAY), emerald.wild);
+    assert.deepEqual(S.landPool(HOENN, key), waterOf(key));
     assert.equal(rivalOn(HOENN, starter(), { spaceId: "s", road: key, now: START }), null);
-    assert.ok(emerald.outbreaks.every((_, i) => S.outbreakOn(HOENN, DAY + i).road !== key));
   }
+  assert.equal(new Set(SEAS.map((key) => String([...new Set(waterOf(key))].sort()))).size, SEAS.length);
+});
+
+test("the Safari Zone has its own Pokémon, but no trainers", () => {
+  const areas = ROADS.filter((key) => key.startsWith("safari_"));
+  assert.equal(areas.length, 2);
+  assert.ok(S.landPool(HOENN, "safari_southeast").includes("mareep") && S.landPool(HOENN, "safari_northwest").includes("rhyhorn"));
+  for (const road of areas) assert.equal(rivalOn(HOENN, starter(), { spaceId: "s", road, now: START }), null);
 });
 
 test("the PC sorts and filters, newest first by default, and an egg keeps its secret", () => {

@@ -153,7 +153,7 @@ export function wildEncounter(pool, rolls, person, odds, demo = false, seen = nu
   if (!(land ? pool.length : slots?.length)) return null;
   const speciesAt = (draw16) => {
     if (land) return pool[draw16 % pool.length];
-    let remaining = draw16 % 100;
+    let remaining = draw16 % slots.reduce((sum, { rate }) => sum + rate, 0);
     for (const { species, rate } of slots) {
       remaining -= rate;
       if (remaining < 0) return species;

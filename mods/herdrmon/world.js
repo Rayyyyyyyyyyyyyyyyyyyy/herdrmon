@@ -41,7 +41,7 @@ import { dialogWithSubagent, openSubagentPane, shortSubId, stopSubagent, subagen
 import { battleSpots, besideTiles, bfsPath, cameraOn, evolutionAnchor, faceToward, fieldPresentation, keyOf, nearestWalkable, placeCast, rivalTile, roamHomes, strollAt, strollFoeSpot, surfSetOf, trainerLines, travelSet, walkSetOf } from "./field.js";
 import { sfx, tune } from "./music.js";
 import { ROAD_RATE } from "./editions/battle-data.js";
-import { ROADS_KEY, dayOf, exitsOf, fieldMapOf, gatesOf, landPool, mapAt, moveToRoad, outbreakOn, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode } from "./scenes.js";
+import { ROADS_KEY, exitsOf, fieldMapOf, gatesOf, landPool, mapAt, moveToRoad, sceneLocationFor, resolveScene, resolveWorldView, resolveWorldWeather, sceneTransitionMode, speciesIn, waterPool } from "./scenes.js";
 import { planScene, sceneFrame } from "./scene-choreography.js";
 import { buildInteractionIndex, fieldSpriteBox, interactionFacing, interactionStagger, INTERACTION_CUE_MS, linkDots } from "./interactions.js";
 import { walkerCols, walkerFrames } from "./walker-frames.js";
@@ -1369,7 +1369,7 @@ export default class World {
     const x = Math.round(this.player.x), y = Math.round(this.player.y);
     const ground = travelSet(walkSet, surfSet, { x, y }, to);
     const path = bfsPath(ground, x, y, to.x, to.y, entityTiles) ?? bfsPath(ground, x, y, to.x, to.y);
-    const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, surfSet, entityTiles, target, landPool(this.X, mapKey, dayOf(Date.now())), Math.round(GRASS_ODDS * 20 / (ROAD_RATE[mapKey] ?? 20))) : null;
+    const met = allowEncounters && path ? this.meetOnPath(path, town, walkSet, surfSet, entityTiles, target, landPool(this.X, mapKey), speciesIn(waterPool(this.X, mapKey, town)), Math.round(GRASS_ODDS * 20 / (ROAD_RATE[mapKey] ?? 20))) : null;
     if (met) to = { x: path[met.step][0], y: path[met.step][1] };
     const [px, py] = (met ? path[met.step - 1] : path?.at(-2)) ?? [x, y];
     this.sendPlayer({ spaceId, mapKey, address: target.address, ...to, met,
@@ -1520,8 +1520,7 @@ export default class World {
     const same = all.filter((tile) => wet.has(keyOf(tile.x, tile.y)) === left), gates = same.length ? same : all, gate = gates[Math.floor(gates.length / 2)];
     setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), spaceList, spaceId, next));
     this.entering = { spaceId, mapKey: next, x: gate?.x, y: gate?.y };
-    const swarm = outbreakOn(X, dayOf(now));
-    this.say(`來到 ${mapAt(X, next).name} 了！${swarm?.road === next ? `今天這裡有大量的 ${monLabel(swarm.species)} 出沒！` : ""}`, now);
+    this.say(`來到 ${mapAt(X, next).name} 了！`, now);
     cx.timer.after(16, (c) => c.notify());
   }
 
@@ -1542,9 +1541,8 @@ export default class World {
   }
 
   /** The first step on the way, in grass, on deep sand or cave floor (2 in `walk`), or on water, where a wild Pokémon of that terrain jumps out, or null. */
-  meetOnPath(path, town, walkSet, surfSet, entityTiles, target, grassPool, grassOdds) {
+  meetOnPath(path, town, walkSet, surfSet, entityTiles, target, grassPool, waterPool, grassOdds) {
     const grass = new Set(town.walk.filter(([, , g]) => g).map(([x, y]) => `${x},${y}`));
-    const waterPool = town.waterWild?.slots.flatMap(({ species, rate }) => Array(rate).fill(species));
     for (let step = 1; step < path.length; step++) {
       const [x, y] = path[step], wet = surfSet.has(keyOf(x, y)), pool = wet ? waterPool : grassPool;
       if (!(wet ? pool : grass.has(keyOf(x, y))) || rand16() % (wet ? WATER_ODDS : grassOdds)) continue;
@@ -1579,7 +1577,7 @@ export default class World {
   /** A strolling Pokémon may meet a wild one where it pauses. Saved at once; the view then plays it. */
   startStrollBattle(p, home, stroll, ground, mapKey, now, cx) {
     const spot = strollFoeSpot(home, stroll, ground), own = roster();
-    const met = spot && battleOnStroll(own, p.monId, landPool(this.X, mapKey, dayOf(now)),
+    const met = spot && battleOnStroll(own, p.monId, landPool(this.X, mapKey),
       { at: now, hour: new Date(now).getHours(), rand16, odds: shinyOdds(), ball: p.modelBall });
     if (!met) return null;
     saveRoster(met.roster, met.evolved, now);
@@ -2269,7 +2267,7 @@ export default class World {
           : item.kind === "ball-fx"
             ? renderBallFx(X, item.fx, now, "hm")
             : this.person(showPartner(item.p), drawSpots[item.p.address], anim, target?.address === item.p.address && facing, groundedPlayer,
-              allowEncounters, { ...encounters, map: town }, {
+              allowEncounters, { ...encounters, map: { waterWild: waterPool(X, mapKey, town) } }, {
                 greetingTarget: item.p.address === greetAddress, ballHidden: ballHiddenAddrs.has(item.p.address),
                 townspersonFlying: townsfolkArriving.has(item.p.address), interactionFaces, interactingVisible, look,
               })))
@@ -2283,7 +2281,7 @@ export default class World {
       .children(this.renderInteractionCues(ixCues, ixDrawn))
       .when(!!this.selectedSub, (e) => e.children(this.renderSelectedSubBubble(ixDrawn, camX, camY, vw, vh, now)));
 
-    const sceneLabel = ambientSootopolis ? X.locations.find(({ key }) => key === "sootopolis")?.name : locationInfo?.name;
+    const sceneLabel = ambientSootopolis ? X.cities.sootopolis : locationInfo?.name;
     return div().id("hm-world").relative().size_full().overflow_hidden().bg(P.night)
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .child(anim ? mapEl.transition("left", { duration: 700, easing: "ease-out" }).transition("top", { duration: 700, easing: "ease-out" }) : mapEl)

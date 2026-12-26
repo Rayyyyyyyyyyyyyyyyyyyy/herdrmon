@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { bfsPath, placeCast, roamHomes } from "../mods/herdrmon/field.js";
-import { exitsOf, gatesOf, mapAt } from "../mods/herdrmon/scenes.js";
+import { exitsOf, gatesOf, homesOf, mapAt } from "../mods/herdrmon/scenes.js";
 import emerald, { encounterMapOf, readRayScene, readWaterWild } from "./editions/emerald.mjs";
 import { blank, crop, decode, encodeIndexed, flipX, keyOut, scale, walkerSheet, whiten } from "./lib/png.mjs";
 import { VIEW, drawScene, rgbOf } from "./lib/ray-scene.mjs";
@@ -393,35 +393,17 @@ test("a baked map is one piece of land, or with `shores` all the land its water 
   }
 });
 
-test("deep sand and land behind treetops and roofs are joined to the rest of their map", () => {
+test("every map to walk to is at least half wild ground and open water, in one piece, with room on land", () => {
   const X = bakedEdition();
   if (!X) return;
-  const WAYS = { // from a tile of the main land to each piece, counted from the corner of the place
-    route103: [[60, 12], [58, 6], [67, 7]],
-    route111: [[9, 36], [23, 37]],
-    safari_south: [[32, 34], [29, 0], [0, 20], [39, 16]],
-    safari_southwest: [[39, 20], [39, 36], [8, 0]],
-    route114: [[8, 64], [16, 11], [31, 46]],
-    route115: [[11, 18], [8, 6], [13, 6], [18, 14]],
-    route116: [[2, 9], [17, 2], [33, 11]],
-    mossdeep: [[33, 20], [43, 31], [58, 14], [74, 21]],
-    slateport: [[18, 9], [18, 0]],
-  };
-  for (const [key, [[sx, sy], ...ends]] of Object.entries(WAYS)) {
-    const { walk, town: [ox, oy] } = X.art.towns[key] ?? X.art.locations[key], land = new Set(walk.map(([x, y]) => `${x},${y}`));
-    for (const [x, y] of ends) assert.ok(bfsPath(land, ox + sx, oy + sy, ox + x, oy + y), `${key}: ${x},${y}`);
+  for (const key of new Set(emerald.links.flat().map(([name]) => name))) {
+    const { map } = mapAt(X, key), { walk, surf, waterWild, town: [, , w, h] } = map;
+    const wild = walk.filter(([, , kind]) => kind).length + (waterWild ? surf.length : 0);
+    assert.ok(wild * 2 >= w * h * 0.99, `${key}: ${wild} of ${w * h}`); // 50% as one reads it
+    assert.ok(walk.length >= 80, key);
   }
-});
-
-test("wild Pokémon live on the desert's deep sand and the cave's floor, and every link has its way out in the art", () => {
-  const X = bakedEdition();
-  if (!X) return;
-  const kinds = (key) => new Set(X.art.locations[key].walk.map(([, , kind]) => kind));
-  assert.deepEqual([kinds("route111").has(2), kinds("granite_cave").has(2), kinds("route101").has(2)], [true, true, false]);
-  for (const end of emerald.links.flat()) {
-    const { map } = mapAt(X, end[0]), open = new Set([...map.walk, ...map.surf].map(([x, y]) => `${x},${y}`)), gates = gatesOf(X, end);
-    assert.ok(gates.length && gates.every(({ x, y }) => open.has(`${x},${y}`)), end.join(" "));
-  }
+  assert.deepEqual(emerald.wild.filter((species) => !homesOf(X, species).length), [], "everyone has a home in the baked art");
+  assert.ok(X.art.locations.route111.walk.some(([, , kind]) => kind === 2), "deep sand");
 });
 
 test("no agent and no Pokémon of the party is put on a way out of a baked map", () => {

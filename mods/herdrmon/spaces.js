@@ -33,7 +33,7 @@ export const HOENN_MAP = Object.freeze({
     pacifidlog: { x: 11, y: 7 },
   },
   destinations: {
-    sootopolis: { key: "sootopolis", locationKey: "legends", x: 13, y: 5, short: "琉璃", name: emerald.locations.find(({ key }) => key === "sootopolis").name },
+    sootopolis: { key: "sootopolis", locationKey: "legends", x: 13, y: 5, short: "琉璃", name: emerald.cities.sootopolis },
   },
 });
 

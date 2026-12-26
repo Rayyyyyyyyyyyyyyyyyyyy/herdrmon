@@ -2,7 +2,7 @@
 import { hash } from "./shiny.js";
 
 /** `where` is the map he stands on, `look` his picture. */
-export const GUIDE = Object.freeze({ id: "rayquaza", where: "sootopolis", look: "wallace", name: "米可利",
+export const GUIDE = Object.freeze({ id: "rayquaza", where: "route127", look: "wallace", name: "米可利",
   text: "米可利：固拉多與蓋歐卡激烈衝突！\n能讓牠們停下來的，只有烈空坐。" });
 
 /** Wallace on his map, as rivalOn() has a trainer, with GUIDE as `story`. Null elsewhere, and while the art has no picture of him. */

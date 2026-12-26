@@ -191,7 +191,7 @@ Pokémon belong to the player and sessions only borrow them.
 - In the active minute, `Bar` stores a separate PID and species draw for working agents and
   working sub-agents. `World` and `Sanctuary` share these entries and never draw during rendering.
   `wildEncounter()` indexes the unchanged land array by `draw16 % length` or selects one of the
-  five ordered `waterWild.slots` by `draw16 % 100`. Both use the same existing PID for shininess;
+  `waterPool()` slots by `draw16` modulo the sum of their rates (100 where nobody moved in). Both use the same existing PID for shininess;
   the target tile chooses the pool. Static demo encounters substitute a fixed hash for the draw
   without reading live roll data.
 - **Herdrmon → Tools → Trainer Card** shows the current space's five-digit public ID and the

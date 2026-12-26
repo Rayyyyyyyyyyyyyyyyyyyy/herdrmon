@@ -868,7 +868,7 @@ function dialogueWorldFixture({ demo = false, demoGreet = false, check = false, 
     roster: () => Roster.readRoster(sharedState.get(Roster.ROSTER_KEY)), cancelMonEvolution: Roster.cancelMonEvolution,
     saveRoster: (next) => sharedState.set(Roster.ROSTER_KEY, next),
     RNG_REPORT_KEY, ROLLS_KEY, weather: () => ({ kind: "clear" }), resolveWorldWeather, colorway: () => ({ key: "green" }),
-    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, mapAt: SceneRoads.mapAt, exitsOf: () => [], ROADS_KEY: SceneRoads.ROADS_KEY, dayOf: SceneRoads.dayOf, landPool: SceneRoads.landPool, rivalOn, storyOn,
+    resolveWorldView: interactionsLive ? resolveWorldView : () => ({ id: scene }), resolveScene: () => ({}), sceneLocationFor, fieldMapOf, mapAt: SceneRoads.mapAt, exitsOf: () => [], ROADS_KEY: SceneRoads.ROADS_KEY, landPool: SceneRoads.landPool, waterPool: SceneRoads.waterPool, speciesIn: SceneRoads.speciesIn, rivalOn, storyOn,
     nearestWalkable: Field.nearestWalkable, battleSpots: Field.battleSpots, strollAt: Field.strollAt, strollFoeSpot: Field.strollFoeSpot, trainerLines: Field.trainerLines,
     planScene: interactionsLive ? Choreography.planScene : ({ focusedPerson }) => ({ entityTiles: [], motionActive: false, focusedPerson }),
     sceneFrame: interactionsLive ? Choreography.sceneFrame : (plan, tick) => ({ actors: sceneActors?.(plan, tick) ?? [], effects: [] }),
@@ -2325,8 +2325,8 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   const known = [{ id: "s1", active: true }];
   const person = { kind: "agent", address: "t1", status: "working", spaceKey: null };
   const people = [person], road = (key) => ({ key, name: key });
-  const X = { wild: ["ralts"], towns: [{ key: "a", route: "route102" }, { key: "b", route: "route112" }], locations: [road("route102"), road("route112")], links: [[["route102", "up"], ["route112", "down"]]],
-    art: { towns: {}, locations: { route102: {}, route112: {} } } };
+  const X = { wild: ["ralts"], towns: [{ key: "a", route: "route103" }, { key: "b", route: "route111" }], locations: [road("route103"), road("route111")], links: [[["route103", "up"], ["route111", "down"]]],
+    art: { towns: {}, locations: { route103: {}, route111: {} } } };
   const Bar = roleWithStubs("bar", { syncBadgeCase() {},
     Date: class extends Date { static now() { return now; } },
     checking: () => checking,
@@ -2360,7 +2360,7 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   const rolled = store.get(ROLLS_KEY);
   assert.equal(rolled.salt, 0);
   assert.deepEqual(rolled.entries, { "a:t1": { pid: 0xE97E0000, frame: 0, ball: "poke", space: "s1", at: 0 } });
-  assert.deepEqual(rolled.wild.by["a:t1"], { pid: 0x8E4231B0, frame: 3, draw16: 0xE2CC, spaceKey: "s1", land: ["numel", "marill"][0xE2CC % 6 % 2] },
+  assert.deepEqual(rolled.wild.by["a:t1"], { pid: 0x8E4231B0, frame: 3, draw16: 0xE2CC, spaceKey: "s1", land: ["sandshrew", "trapinch", "baltoy", "cacnea"][0xE2CC % 4] },
     "the same draws, on the space's own road");
   bar.reconcileRolls();
   assert.equal(writes.length, 2, "steady-state reconciliation does not flush");
@@ -2377,7 +2377,7 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   });
   assert.deepEqual(second.wild.by, {
     ...rolled.wild.by,
-    "a:t2": { pid: 0x993DEBD6, frame: 12, draw16: 0x7ABC, spaceKey: "s1", land: ["numel", "marill"][0x7ABC % 6 % 2] },
+    "a:t2": { pid: 0x993DEBD6, frame: 12, draw16: 0x7ABC, spaceKey: "s1", land: ["sandshrew", "trapinch", "baltoy", "cacnea"][0x7ABC % 4] },
   });
   for (const actor of people) actor.status = "idle";
   now = 60000;
@@ -2401,10 +2401,10 @@ test("Bar batches roll writes even in Max panes; late level writes do not migrat
   people.length = 1;
   Object.assign(person, { rollKey: "a:t1", rawStatus: "working", status: "working", modelBall: "master", subs: [{ rollKey: "h:t1:x", status: "done", spaceKey: "s1" }] });
   store.set(Roster.ROSTER_KEY, Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 1, rand16: () => 9 }));
-  store.set(SceneRoads.ROADS_KEY, { s1: "route102" });
+  store.set(SceneRoads.ROADS_KEY, { s1: "route103" });
   bar.reconcileRolls();
-  const walked = store.get(ROLLS_KEY).wild.by["a:t1"], r102 = ["poochyena", "wurmple", "lotad", "zigzagoon", "ralts", "seedot"];
-  assert.equal(walked.land, r102[walked.draw16 % 18 % 6], "the road the player walked to");
+  const walked = store.get(ROLLS_KEY).wild.by["a:t1"], r103 = ["poochyena", "wingull", "zigzagoon"];
+  assert.equal(walked.land, r103[walked.draw16 % 3], "the road the player walked to");
   const seen = wildFoeOver(store)(X, { terrain: "land" }, person, { rolls: readRolls(store.get(ROLLS_KEY)), odds: 0, map: {} });
   assert.equal(seen.species, walked.land, "every view meets that one");
   assert.equal(saves.length, 1);
@@ -3833,32 +3833,20 @@ test("canonical and legacy layouts expose the hidden utility stack and matching 
   assert.deepEqual(keys["layout:herdrmon"], keys["layout:Herdrmon-Emerald"]);
 });
 
-test("the maps are joined as in the game: every one can be reached, and each way leads back", () => {
+test("the roads are one ring with the Safari Zone beside it, and each way leads back", () => {
   // Every map all ground and as large as the largest, so that each end has its tiles.
-  const walk = Array.from({ length: 84 * 140 }, (_, i) => [i % 84 + 2, Math.floor(i / 84) + 3]), map = { town: [2, 3, 84, 140], walk };
-  const roads = emerald.locations.map(({ key }) => key).filter((key) => /^(route|granite_cave|safari_)/.test(key) || ["petalburg_woods", "lilycove", "mossdeep", "sootopolis", "ever_grande"].includes(key)), towns = emerald.towns.map(({ key }) => key);
+  const walk = Array.from({ length: 84 * 84 }, (_, i) => [i % 84 + 2, Math.floor(i / 84) + 3]), map = { town: [2, 3, 84, 84], walk };
+  const maps = emerald.locations.map(({ key }) => key).filter((key) => /^(route|safari_)/.test(key) && key !== "route117"), towns = emerald.towns.map(({ key }) => key);
   const all = (keys) => Object.fromEntries(keys.map((key) => [key, map]));
-  const X = { ...emerald, art: { towns: all(towns), locations: all(roads) } };
-  const next = Object.fromEntries([...towns, ...roads].map((key) => [key, SceneRoads.exitsOf(X, key)]));
-  const reached = new Set(["littleroot"]);
-  for (const key of reached) for (const { to } of next[key]) reached.add(to[0]);
-  assert.deepEqual([...reached].sort(), [...towns, ...roads].sort());
-  assert.ok(reached.has(GUIDE.where), "Wallace too");
+  const X = { ...emerald, art: { towns: all(towns), locations: all(maps) } };
+  const next = Object.fromEntries(maps.map((key) => [key, SceneRoads.exitsOf(X, key)]));
   const beside = (key) => [...new Set(next[key].map(({ to }) => to[0]))].sort();
-  assert.deepEqual(beside("route119"), ["fortree", "route118"]);
-  assert.ok(!beside("route118").includes("fortree"), "only by Route 119");
-  assert.deepEqual([beside("petalburg_woods"), beside("rustboro")], [["route104", "route104_north"], ["route104_north", "route115", "route116"]]);
-  assert.deepEqual([beside("route115"), beside("route114"), beside("fallarbor")], [["route114", "rustboro"], ["fallarbor", "route115"], ["route113", "route114"]]);
-  assert.deepEqual([beside("granite_cave"), beside("granite_cave_steven")], [["granite_cave_steven", "route106"], ["granite_cave"]]);
-  assert.deepEqual([beside("route122"), beside("route123")], [["route121", "route123"], ["route118", "route122"]]);
-  assert.deepEqual([beside("route121"), beside("lilycove")], [["lilycove", "route120", "route122", "safari_south"], ["route121", "route124"]]);
-  assert.deepEqual(["south", "southwest", "southeast", "north", "northwest", "northeast"].map((area) => beside(`safari_${area}`)),
-    [["route121", "safari_north", "safari_southeast", "safari_southwest"], ["safari_northwest", "safari_south"], ["safari_northeast", "safari_south"], ["safari_south"], ["safari_southwest"], ["safari_southeast"]]);
-  assert.deepEqual([beside("route124"), beside("mossdeep"), beside("route125")], [["lilycove", "mossdeep", "route126"], ["route124", "route125", "route127"], ["mossdeep"]]);
-  assert.deepEqual([beside("route126"), beside("sootopolis")], [["route124", "route127", "sootopolis"], ["route126"]]);
-  assert.deepEqual([beside("route127"), beside("route128"), beside("ever_grande")], [["mossdeep", "route126", "route128"], ["ever_grande", "route127", "route129"], ["route128"]]);
-  assert.deepEqual(["route129", "route130", "route131", "pacifidlog"].map(beside), [["route128", "route130"], ["route129", "route131"], ["pacifidlog", "route130"], ["route131", "route132"]], "no boat");
-  assert.deepEqual(["route132", "route133", "route134", "slateport"].map(beside), [["pacifidlog", "route133"], ["route132", "route134"], ["route133", "slateport"], ["route109", "route110", "route134"]]);
+  const reached = new Set([emerald.towns[0].route]);
+  for (const key of reached) for (const other of beside(key)) reached.add(other);
+  assert.deepEqual([...reached].sort(), [...maps].sort());
+  assert.ok(reached.has(GUIDE.where), "Wallace too");
+  assert.deepEqual([beside("route120"), beside("safari_southeast"), beside("safari_northwest")], [["route118", "route125", "safari_southeast"], ["route120", "safari_northwest"], ["safari_southeast"]]);
+  for (const key of maps.filter((key) => key.startsWith("route") && key !== "route120")) assert.equal(beside(key).length, 2, key);
   for (const [key, exits] of Object.entries(next)) {
     assert.equal(new Set(exits.map(({ x, y }) => `${x},${y}`)).size, exits.length, `each tile of ${key} leads one way`);
     for (const to of new Set(exits.map((exit) => exit.to))) {
@@ -3866,12 +3854,18 @@ test("the maps are joined as in the game: every one can be reached, and each way
       assert.ok(gates.length && gates.every(({ x, y }) => next[to[0]].some((exit) => exit.x === x && exit.y === y && exit.to[0] === key)), `${key} and ${to[0]}`);
     }
   }
-  const tile = next.route116.filter(({ to }) => to[0] === "verdanturf");
-  assert.deepEqual(tile.map(({ x, y, side }) => [x, y, side]), [[49, 12, "up"]], "counted from the crop's corner");
-  assert.deepEqual([...new Set(next.route103.map(({ to, side }) => `${side} ${to[0]}`))].sort(), ["down oldale", "right route110"], "no way out where the table has none");
-  const half = { ...X, art: { towns: all(["mauville"]), locations: all(["route110"]) } };
-  assert.deepEqual([...new Set(SceneRoads.exitsOf(half, "mauville").map(({ to }) => to[0]))], ["route110"], "nor to a map that isn't baked");
-  for (const key of ["gym", "legends"]) assert.deepEqual(SceneRoads.exitsOf(X, key), []);
+  const tiled = { ...X, links: [[["route103", "up", [5, 7]], ["route104", "down"]]] };
+  assert.deepEqual(SceneRoads.exitsOf(tiled, "route103").map(({ x, y, side }) => [x, y, side]), [[7, 10, "up"]], "counted from the crop's corner");
+  const half = { ...X, art: { towns: {}, locations: all(["route103", "route104"]) } };
+  assert.deepEqual([...new Set(SceneRoads.exitsOf(half, "route103").map(({ to }) => to[0]))], ["route104"], "nor to a map that isn't baked");
+  for (const key of ["gym", "legends", "route117", "oldale"]) assert.deepEqual(SceneRoads.exitsOf(X, key), []);
+});
+
+test("a space left on a map or in a town that is gone is on its own road, and all others keep their place", () => {
+  const X = { ...emerald, art: { towns: {}, locations: Object.fromEntries(emerald.locations.map(({ key }) => [key, { key }])) } };
+  const [town] = emerald.towns.filter(({ key }) => key === "fortree"), on = (walkedTo) => SceneRoads.fieldMapOf(X, town, walkedTo).key;
+  assert.deepEqual(["ever_grande", "route119", "safari_south", "lilycove", "fortree", "route117", null].map(on), Array(7).fill("route120"));
+  assert.deepEqual(["route115", "safari_northwest", "route127"].map(on), ["route115", "safari_northwest", "route127"]);
 });
 
 test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact sparse paths from upstream metadata", async () => {
@@ -3881,25 +3875,24 @@ test("Emerald declares its scene maps, one per Hoenn Gym, and derives exact spar
   const locations = runtime.default.locations;
   const gyms = ["gym", "gym_petalburg", "gym_dewford", "gym_mauville", "gym_lavaridge", "gym_fortree", "gym_mossdeep", "gym_sootopolis"];
   const arenas = ["arena", "arena_dome", "arena_factory", "arena_tower"];
-  const roads = [101, 102, 103, 104, "104_north", 110, 111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 123].map((n) => `route${n}`), seas = [105, 106, 107, 108, 109, 122, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134].map((n) => `route${n}`);
-  const caves = ["granite_cave", "granite_cave_steven"], safari = ["south", "southwest", "southeast", "north", "northwest", "northeast"].map((area) => `safari_${area}`), cities = ["lilycove", "mossdeep", "sootopolis", "ever_grande"];
-  // Every town has its own road, and the field shows it once it is baked. Routes 111, 114, 115, 119 and 123 and the north of Route 104 belong to none.
+  const roads = ["route103", "route104", "route104_north", "route111", "route114", "route115", "route117_field", "route118", "route120"], seas = [109, 125, 127, 132, 133, 134].map((n) => `route${n}`);
+  const safari = ["safari_southeast", "safari_northwest"];
+  // Every town has a road, and the field shows it once it is baked.
   const { towns, links } = runtime.default, { fieldMapOf } = await import(pathToFileURL(path.join(root, "mods", "herdrmon", "scenes.js")));
-  assert.deepEqual([...towns.map((town) => town.route), "route111", "route114", "route115", "route119", "route123", "route104_north"].sort(), [...roads, "route117"].sort());
-  const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" }, route101: { id: "walked" } } }, oldale = towns.find(({ key }) => key === "oldale");
+  assert.ok(towns.every(({ route }) => [...roads, ...seas].includes(route)));
+  const art = { towns: { oldale: { id: "town" } }, locations: { route103: { id: "road" }, route118: { id: "walked" } } }, oldale = towns.find(({ key }) => key === "oldale");
   assert.deepEqual(fieldMapOf({ towns, locations, links, art }, oldale), { key: "route103", name: "103 號道路", map: art.locations.route103 });
-  assert.equal(fieldMapOf({ towns, locations, links, art }, oldale, "route101").map, art.locations.route101);
+  assert.equal(fieldMapOf({ towns, locations, links, art }, oldale, "route118").map, art.locations.route118);
   assert.equal(fieldMapOf({ towns, locations, links, art }, oldale, "gym").key, "route103", "only roads and towns can be walked to");
-  assert.deepEqual([towns.length, towns.filter(({ key }) => cities.includes(key))], [12, []], "spaces keep the towns they have");
-  assert.deepEqual(fieldMapOf({ towns, locations, links, art: { ...art, locations: { ...art.locations, route105: { id: "sea" } } } }, oldale, "route105"), { key: "route105", name: "105 號水路", map: { id: "sea" } }, "water too");
-  assert.deepEqual(fieldMapOf({ towns, locations, links, art }, towns[0], "oldale"), { key: "oldale", name: "古玫鎮", map: art.towns.oldale });
+  assert.equal(towns.length, 12, "spaces keep the towns they have");
+  assert.deepEqual(fieldMapOf({ towns, locations, links, art: { ...art, locations: { ...art.locations, route125: { id: "sea" } } } }, oldale, "route125"), { key: "route125", name: "125 號水路", map: { id: "sea" } }, "water too");
   assert.deepEqual(fieldMapOf({ towns, locations, links, art: { ...art, locations: {} } }, oldale), { key: "oldale", name: "古玫鎮", map: art.towns.oldale });
   for (const key of arenas) {
     const zones = locations.find((location) => location.key === key).scene.zones;
     assert.deepEqual(Object.keys(zones).sort(), ["focused", "neutral", "opposing", "player"], key);
   }
-  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...seas, "petalburg_woods", ...caves, ...safari, ...cities, ...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
-  assert.deepEqual(locations.filter((location) => location.interior).map((location) => location.key), [...caves, ...gyms, "center", "house", "lab", "mart", ...arenas]);
+  assert.deepEqual(locations.map((location) => location.key), ["route117", ...roads, ...seas, ...safari, ...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
+  assert.deepEqual(locations.filter((location) => location.interior).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas]);
   assert.deepEqual(locations.filter((location) => location.compact).map((location) => location.key), [...gyms, "center", "house", "lab", "mart", ...arenas, "legends"]);
   // Every town with a leader owns its Gym, and that Gym's leader is the town's.
   for (const town of runtime.default.towns.filter((t) => t.leader)) {
@@ -5234,7 +5227,8 @@ test("every track has its song, and every road and town its own theme", async ()
   assert.equal(art.songs.length, soundtrack.tracks.length);
   for (const { key, route } of towns) assert.ok(soundtrack.towns[key] && soundtrack.towns[route], `${key} and ${route}`);
   const X = { ...art, art: { towns: {}, locations: Object.fromEntries(towns.map(({ route }) => [route, {}])) } };
-  assert.deepEqual(themeOf(X, towns.find(({ key }) => key === "oldale"), "route101"), { name: "101 號道路", track: number("Route 101") });
+  for (const [key] of art.links.flat()) assert.ok(soundtrack.towns[key], key);
+  assert.deepEqual(themeOf(X, towns.find(({ key }) => key === "oldale"), "route118"), { name: "118 號道路", track: number("Route 119") });
   assert.deepEqual(themeOf({ ...X, art: { towns: {}, locations: { route111: {} } } }, towns[0], "route111"), { name: "111 號道路", track: number("Desert") });
   assert.deepEqual(Object.values(soundtrack.battles), [number("Gym Leader Battle"), number("Elite 4 Battle"), number("Champ Battle")]);
 });

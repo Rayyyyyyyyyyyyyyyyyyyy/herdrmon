@@ -46,7 +46,7 @@ const textOf = (node) => typeof node === "string" ? node : (node?.kids ?? []).ma
 function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Roster.readRoster(null), "treecko", { at: 0, rand16: lcg(3) }), animate = false, ...props } = {}) {
   const state = { now: NOON, own, animate, random: null, timers: [], store: new Map(), sounds: [], town: emerald.towns[0] };
   const spaces = [{ id: "s", active: true }];
-  const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: Object.fromEntries(emerald.towns.map(({ key }) => [key, {}])), locations: Object.fromEntries(emerald.towns.map(({ route }) => [route, {}])), mons: {} } };
+  const X = { ...emerald, frameN: () => 1, dir: "art", art: { pc: { wallpapers: Object.fromEntries(PcModel.DEFAULT_WALLPAPERS.map((name) => [name, { file: `pc/${name}.png` }])), hand: { file: "pc/hand.png", frames: 4 } }, towns: Object.fromEntries(emerald.towns.map(({ key }) => [key, {}])), locations: Object.fromEntries(emerald.links.flat().map(([key]) => [key, {}])), mons: {} } };
   const globals = {
     ...Attacks, ...Films, image: (file) => div().id(file), frame: () => [], customSprite: () => div(), renderAttack: () => [], ...Balls, ...Battle, ...League, ...Growth, ...Scenes, ...PcModel, ...Roster, ...Dex, ...Names, MOVE_STATS, MOVES, MOVE_TEXT, ABILITY_TEXT, PathBuilder, window: { paint_path: ({ points }) => div().points(points) }, div, P: {}, ScrollHandle: { new: () => ({ release() {} }) }, checking: () => checking, closeOverlay() {}, props: () => ({}),
     focused: () => ({ space: "s" }), spaces: () => spaces, shared: (key) => state.store.get(key), setShared: (key, value) => state.store.set(key, value),
@@ -72,26 +72,25 @@ function fixture({ demo = false, checking = false, own = Roster.chooseStarter(Ro
     can: (id) => !!find(id)?.props.on_click, click(id) { const node = find(id); assert.ok(node?.props.on_click, `${id} can be clicked`); node.props.on_click({}, cx); } };
 }
 
-test("the 野生 tab names today's swarm and takes the space to its road", () => {
-  const f = fixture(), today = Scenes.outbreakOn(f.X, Scenes.dayOf(NOON));
-  f.state.town = f.X.towns.find(({ route }) => route !== today.road);
-  f.click("hm-mon-tab-wild");
-  assert.match(f.text(), new RegExp(`今天 ${today.road.replace("route", "")} 號道路.* 有大量的 ${Dex.monLabel(today.species)} 出沒`));
-  f.state.store.set(Scenes.ROADS_KEY, { closed: "route101" });
-  f.click("hm-mon-swarm");
-  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: today.road });
-  assert.ok(!f.can("hm-mon-swarm"), "already there");
+test("the 道館 tab takes the space into the Safari Zone", () => {
+  const f = fixture();
+  f.state.store.set(Scenes.ROADS_KEY, { closed: "route103" });
+  f.click("hm-mon-tab-gym");
+  assert.match(f.text(), /前往狩獵地帶/);
+  f.click("hm-mon-safari");
+  assert.deepEqual({ ...f.state.store.get(Scenes.ROADS_KEY) }, { s: "safari_southeast" });
+  assert.ok(!f.can("hm-mon-safari"), "already there");
 });
 
 test("the Pokédex says where a species lives once you have seen it", () => {
   const f = fixture();
   f.state.own = { ...f.state.own, dex: { seen: { ...f.state.own.dex.seen, oddish: 1, bulbasaur: 1, charmander: 1 }, caught: { ...f.state.own.dex.caught, charmander: 1 } } };
   f.click("hm-mon-tab-dex");
-  assert.match(f.tip("hm-mon-d-bulbasaur"), /還沒抓到\n只在大量出沒時出現$/);
-  assert.match(f.tip("hm-mon-d-charmander"), /只在大量出沒時出現\n→ 火恐龍/);
+  assert.match(f.tip("hm-mon-d-bulbasaur"), /還沒抓到\n出沒道路：104 號道路$/);
+  assert.match(f.tip("hm-mon-d-charmander"), /出沒道路：111 號道路\n→ 火恐龍/);
   assert.equal(f.tip("hm-mon-d-squirtle"), undefined);
   f.click("hm-mon-next");
-  assert.match(f.tip("hm-mon-d-oddish"), /出沒道路：117 號道路.*110 號道路.*120 號道路.*121 號道路/);
+  assert.match(f.tip("hm-mon-d-oddish"), /出沒道路：117 號道路.*120 號道路.*狩獵地帶/);
 });
 
 /** The starter plus `list` ([species, level, extra]) in the PC, with ids from 2. */

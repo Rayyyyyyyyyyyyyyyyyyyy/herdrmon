@@ -7,7 +7,7 @@ import { checking, closeOverlay, focused, props, setShared, shared, spaces } fro
 import { P, animPref, effect, front, icon, renderBallFx, txt, uiFont, uiSz } from "./kit.js";
 import { CAUGHT_MS, THROW_MS } from "./balls.js";
 import { roster, saveRoster, shinyOdds, towns } from "./model.js";
-import { ROADS_KEY, dayOf, fieldMapOf, homesOf, moveToRoad, outbreakOn } from "./scenes.js";
+import { ROADS_KEY, fieldMapOf, homesOf, moveToRoad } from "./scenes.js";
 import { monLabel } from "./editions/pokedex.js";
 import { MOVE_STATS } from "./editions/battle-data.js";
 import { MOVES } from "./editions/growth-data.js";
@@ -297,23 +297,14 @@ export default class Pokemon {
     cx.timer.after(40, tick);
   }
 
-  /** A button that takes the space you are in to a road or town. */
-  goTo(id, key) {
+  /** A button that takes the space you are in to a road. */
+  goTo(id, key, name) {
     const X = this.X, all = this.live ? spaces() : [], at = this.live ? focused()?.space : null, space = all.find((s) => s.id === at) ?? all.find((s) => s.active);
     const there = !!space && fieldMapOf(X, towns(X, all)[space.id] ?? X.towns[0], shared(ROADS_KEY)?.[space.id]).key === key;
-    return button(id, there ? "已經在那裡" : "前往", (_e, cx) => {
+    return button(id, there ? `在${name}` : `前往${name}`, (_e, cx) => {
       setShared(ROADS_KEY, moveToRoad(shared(ROADS_KEY), all, space.id, key));
       cx.notify();
     }, { on: !!space && !there, active: !there });
-  }
-
-  /** Today's swarm, and the way to its road. */
-  swarm() {
-    const X = this.X, today = outbreakOn(X, dayOf(Date.now()));
-    return today && div().flex().items_center().gap(8).p(6).rounded(5).bg(P.seaHi).border(2).border_color(P.gold)
-      .child(icon(X, today.species, false, "hm-mon-swarm-i", 1.1))
-      .child(label(`今天 ${X.locations.find(({ key }) => key === today.road).name} 有大量的 ${monLabel(today.species)} 出沒！`).flex_1().min_w(0).whitespace_normal())
-      .child(this.goTo("hm-mon-swarm", today.road));
   }
 
   wild(own) {
@@ -328,9 +319,7 @@ export default class Pokemon {
         .child(div().flex().items_center().justify_between().child(label(name(foe), { size: 12.5, color: P.line })).child(label(`Lv ${foe.level}`, { size: 11.5, color: P.line })))
         .child(label(sub, { size: 10.5, color: "#5a5a4a" }))
         .children(buttons.length ? [div().flex().gap(4).children(buttons)] : []));
-    const swarm = this.swarm();
     return div().flex().flex_col().gap(10)
-      .when(!!swarm, (e) => e.child(swarm))
       .child(div().flex().items_center().justify_between()
         .child(label(`每隻只能丟一次球，抓到的會放進電腦。最多等你 ${WILD_CAP} 隻，再多時最舊的先離開，異色和傳說的不會走。異色必定抓到。`, { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
         .child(button("hm-mon-throw-all", "全部丟球", (_e, cx) => this.throwAt(ordinary(this.own), cx), { on: ordinary(own).length > 0 && !rolling, active: true, tip: "傳說的寶可夢要一隻一隻丟" })))
@@ -565,6 +554,9 @@ export default class Pokemon {
       .when(!!this.fight, (e) => e.child(div().id("hm-mon-fight-over").p(8).rounded(5).bg(this.fight.won ? P.pick : P.pickLo).border(2).border_color(this.fight.won ? P.gold : P.line)
         .children(this.fight.news.map((text) => label(text).whitespace_normal()))))
       .child(label(`隊伍第一隻先上場，招式和換誰上場由你決定。徽章 ${badgeCount(own)} / ${BADGES}${next ? "" : " · 你是冠軍！"}`, { size: 11, color: "#d4e8fc" }))
+      .child(div().flex().items_center().justify_between().gap(8)
+        .child(label("狩獵地帶住著別處沒有的寶可夢。也可以從 120 號道路走過去。", { size: 11, color: "#d4e8fc" }).flex_1().min_w(0).whitespace_normal())
+        .child(this.goTo("hm-mon-safari", "safari_southeast", "狩獵地帶")))
       .children(LEAGUE.toSorted((a, b) => place(a) - place(b)).map((leader) => {
         const i = LEAGUE.indexOf(leader), block = leaderBlock(own, leader.key), badge = i < BADGES, again = isRematch(own, leader.key), won = again || block === "won";
         const status = { won: `已取得徽章 · ${dateOf(own.gym.badges[leader.key])}`, locked: `要先打贏 ${next?.name}`,
@@ -582,7 +574,7 @@ export default class Pokemon {
 
   homes(species) {
     const roads = homesOf(this.X, species);
-    return roads.length ? `出沒道路：${roads.join("、")}` : this.X.outbreaks.includes(species) ? "只在大量出沒時出現" : null;
+    return roads.length ? `出沒道路：${roads.join("、")}` : null;
   }
 
   hints(species) { return evolutionHints(species, itemName).map(({ to, text }) => `→ ${monLabel(to)}：${text}`); }

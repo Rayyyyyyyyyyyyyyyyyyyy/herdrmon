@@ -49,34 +49,18 @@ export const LEADERS = [
 
 // The land Pokémon of each road, most common first.
 export const ROAD_WILD = {
-  granite_cave: ["makuhita","zubat","abra","geodude"],
-  granite_cave_steven: ["makuhita","zubat","abra","aron"],
-  petalburg_woods: ["poochyena","wurmple","shroomish","silcoon","cascoon","taillow","slakoth"],
-  route101: ["wurmple","poochyena","zigzagoon"],
-  route102: ["poochyena","wurmple","lotad","zigzagoon","ralts","seedot"],
   route103: ["poochyena","wingull","zigzagoon"],
   route104: ["poochyena","wurmple","marill","taillow","wingull"],
   route104_north: ["poochyena","wurmple","marill","taillow","wingull"],
-  route110: ["electrike","poochyena","gulpin","minun","oddish","wingull","plusle"],
   route111: ["sandshrew","trapinch","baltoy","cacnea"],
-  route112: ["numel","marill"],
-  route113: ["spinda","slugma","skarmory"],
   route114: ["swablu","lotad","lombre","seviper","nuzleaf"],
   route115: ["taillow","swablu","swellow","jigglypuff","wingull"],
-  route116: ["poochyena","whismur","nincada","taillow","abra","skitty"],
-  route117: ["oddish","poochyena","illumise","marill","volbeat","seedot"],
+  route117_field: ["oddish","poochyena","illumise","marill","volbeat","seedot"],
   route118: ["zigzagoon","electrike","wingull","linoone","manectric","kecleon"],
-  route119: ["zigzagoon","linoone","oddish","tropius","kecleon"],
   route120: ["mightyena","oddish","poochyena","marill","absol","kecleon","seedot"],
-  route121: ["shuppet","poochyena","mightyena","oddish","wingull","gloom","kecleon"],
-  route123: ["shuppet","poochyena","mightyena","oddish","wingull","gloom","kecleon"],
-  safari_north: ["phanpy","oddish","natu","gloom","xatu","heracross"],
-  safari_northeast: ["aipom","teddiursa","sunkern","ledyba","hoothoot","pineco","houndour","miltank"],
   safari_northwest: ["rhyhorn","oddish","doduo","gloom","dodrio","pinsir"],
-  safari_south: ["oddish","girafarig","natu","doduo","wobbuffet","gloom","pikachu"],
   safari_southeast: ["sunkern","mareep","aipom","spinarak","hoothoot","snubbull","stantler","gligar"],
-  safari_southwest: ["oddish","girafarig","natu","doduo","wobbuffet","gloom","pikachu"],
 };
 
 // How often they come: 20 is a step in nine.
-export const ROAD_RATE = {"granite_cave":10,"granite_cave_steven":10,"petalburg_woods":20,"route101":20,"route102":20,"route103":20,"route104":20,"route104_north":20,"route110":20,"route111":10,"route112":20,"route113":20,"route114":20,"route115":20,"route116":20,"route117":20,"route118":20,"route119":15,"route120":20,"route121":20,"route123":20,"safari_north":25,"safari_northeast":25,"safari_northwest":25,"safari_south":25,"safari_southeast":25,"safari_southwest":25};
+export const ROAD_RATE = {"route103":20,"route104":20,"route104_north":20,"route111":10,"route114":20,"route115":20,"route117_field":20,"route118":20,"route120":20,"safari_northwest":25,"safari_southeast":25};

@@ -3,7 +3,6 @@
 import { buildInteractionIndex, declaredLinks, declaredSides, talkComponent } from "./interactions.js";
 import { ROAD_WILD } from "./editions/battle-data.js";
 import { roadExits } from "./field.js";
-import { hash } from "./shiny.js";
 export { parseInteraction } from "./interactions.js";
 
 export const SCENE_IDS = Object.freeze(["town", "route", "gym", "center", "house", "lab", "mart", "arena", "legends"]);
@@ -139,8 +138,7 @@ export function sceneLocationFor(locations, kind, { town = null, seed = "", avai
 
 /** { [spaceId]: road or town key }: where the player walked with that space. Missing: the road beside its town. */
 export const ROADS_KEY = "herdrmon.roads";
-const roadsOf = (X) => Object.keys(ROAD_WILD).filter((key) => X.art.locations?.[key] && !inSafari(X, key));
-/** In the Safari Zone, where no trainers and no swarms come. */
+/** In the Safari Zone, where no trainers come. */
 export const inSafari = (X, key) => !!X.locations?.find((place) => place.key === key)?.safari;
 
 /** A map in the edition's `links`: { key, name, map }. Null for any other and before it is baked. */
@@ -180,30 +178,28 @@ export function moveToRoad(raw, spaceList, spaceId, road) {
 
 // ---- who lives where ----------------------------------------------------------------------------
 
-/** The local calendar day as a number, the same from midnight to midnight. */
-export function dayOf(now) {
-  const d = new Date(now);
-  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+/** Who comes out of the water of map `key`: { slots } as in the game, half of it guests where there are some; undefined without water. */
+export function waterPool(X, key, map) {
+  const own = map?.waterWild, guests = X.waterGuests?.[key] ?? [];
+  if (!own || !guests.length) return own;
+  const total = own.slots.reduce((sum, { rate }) => sum + rate, 0);
+  return { slots: [...own.slots.map((slot) => ({ ...slot, rate: slot.rate * guests.length })), ...guests.map((species) => ({ species, rate: total }))] };
+}
+/** The same as a list to draw from, each as often as it comes. */
+export const speciesIn = (pool) => pool?.slots.flatMap(({ species, rate }) => Array(rate).fill(species));
+
+/** Who can jump out on dry land: half of it the road's own Pokémon, half its guests. A water route has those of its water,
+ *  and off the roads it is everyone. */
+export function landPool(X, road) {
+  if (!Object.hasOwn(ROAD_WILD, road ?? "")) return speciesIn(waterPool(X, road, mapAt(X, road)?.map)) ?? X.wild;
+  const own = ROAD_WILD[road], guests = X.roadGuests?.[road] ?? [];
+  return guests.length ? [...own.flatMap((species) => guests.map(() => species)), ...guests.flatMap((species) => own.map(() => species))] : own;
 }
 
-/** Today's swarm, worked out from the date: { road, species }, or null without roads. Every species has
- *  its turn before one comes back. */
-export function outbreakOn(X, day) {
-  const roads = roadsOf(X), order = [...(X.outbreaks ?? [])].sort((a, b) => hash(a) - hash(b));
-  return roads.length && order.length ? { road: roads[hash(`outbreak:${day}`) % roads.length], species: order[day % order.length] } : null;
-}
-
-/** Who can jump out on dry land: a road's own Pokémon three times each and its guests once, half of it
- *  today's swarm if there is one. Off the roads, everyone. */
-export function landPool(X, road, day) {
-  if (!Object.hasOwn(ROAD_WILD, road ?? "")) return X.wild;
-  const own = ROAD_WILD[road], pool = [...own, ...own, ...own, ...(X.roadGuests?.[road] ?? [])], swarm = outbreakOn(X, day);
-  return swarm?.road === road ? [...pool, ...pool.map(() => swarm.species)] : pool;
-}
-
-/** The names of the roads where a species lives. */
+/** The names of the roads where a species lives, on land or water. */
 export const homesOf = (X, species) => X.locations
-  .filter(({ key }) => ROAD_WILD[key]?.includes(species) || X.roadGuests[key]?.includes(species)).map(({ name }) => name);
+  .filter(({ key }) => ROAD_WILD[key]?.includes(species) || X.roadGuests[key]?.includes(species)
+    || (mapAt(X, key) && waterPool(X, key, mapAt(X, key).map)?.slots.some((slot) => slot.species === species))).map(({ name }) => name);
 
 export function resolveWorldView({ regionCast = [], focusedAddress = null, spaceId = null, flyDestination = null, talk = [], now, index } = {}) {
   const resolved = resolveScene(regionCast, { focusedAddress, talk, now, index });
